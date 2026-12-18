@@ -27,7 +27,7 @@ Default shortcuts: `Ctrl+K` command palette · `Alt+O` settings · `Alt+L` cinem
 |---|---|---|
 | <img src="docs/screenshots/cinematic-clock.png" width="260"> | <img src="docs/screenshots/playback-center.png" width="130"> | <img src="docs/screenshots/settings.png" width="260"> |
 
-Screenshots were taken from the running application (Polish interface). More are welcome via issues.
+Screenshots were taken from the running application (English interface, Cascadia Code, default dark appearance). More are welcome via issues.
 
 ## Requirements
 

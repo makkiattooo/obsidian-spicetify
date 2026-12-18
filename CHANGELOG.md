@@ -14,6 +14,7 @@ First public beta. Build on 5.3.0; no features were removed.
 **Fixes**
 - Library-tab observer replaced instead of stacked when Spotify re-renders its filter chips (no growing observer count).
 - Layout diagnostics no longer report a false 2 px overlap when the library is hidden.
+- Artist biographies no longer show HTML entities such as &amp;.
 - Light schemes: dark scrims on Home and filter chips, unreadable playlist header text.
 
 ---

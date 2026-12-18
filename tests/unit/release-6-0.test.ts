@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { computeLayoutGeometry, LAYOUT_BOUNDS } from "../../src/layout/geometry.ts";
+import { decodeEntities } from "../../src/platform/spotify.ts";
 import { DEFAULT_CONFIG, validateConfig, resetCategory } from "../../src/state/config.ts";
 
 describe("5.3.0 layout: native icon rail", () => {
@@ -48,5 +49,12 @@ describe("5.3.0 configuration: new fields are backward compatible", () => {
     const reset = resetCategory(changed, "layout");
     assert.equal(reset.sidebarFullHeight, "none");
     assert.equal(reset.leftWidth, DEFAULT_CONFIG.leftWidth);
+  });
+});
+
+describe("artist biography text", () => {
+  it("decodes HTML entities as plain text", () => {
+    assert.equal(decodeEntities("R&amp;B, Pop &amp; hip-hop &#39;x&#39; &quot;y&quot; &lt;b&gt; &#x41;"), "R&B, Pop & hip-hop 'x' \"y\" <b> A");
+    assert.equal(decodeEntities("&unknown; &#99999999;"), "&unknown; &#99999999;");
   });
 });

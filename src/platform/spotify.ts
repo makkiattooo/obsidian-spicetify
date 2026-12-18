@@ -32,6 +32,18 @@ export interface PlayerSnapshot {
   contextUri: string;
 }
 
+/** Spotify biographies arrive HTML-escaped ("R&amp;B"). Decode the common entities as text (never through innerHTML). */
+export function decodeEntities(v: string): string {
+  const map: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+  return v.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] === "#") {
+      const code = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : m;
+    }
+    return map[e.toLowerCase()] ?? m;
+  });
+}
+
 export interface ArtistInfo {
   monthlyListeners: number | null;
   followers: number | null;
@@ -366,7 +378,7 @@ export class SpotifyPlatform {
             const a = r?.data?.artistUnion;
             if (!a) return null;
             const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-            const bio = typeof a.profile?.biography?.text === "string" ? sanitizeText(a.profile.biography.text.replace(/<[^>]+>/g, ""), 1200) : "";
+            const bio = typeof a.profile?.biography?.text === "string" ? sanitizeText(decodeEntities(a.profile.biography.text.replace(/<[^>]+>/g, "")), 1200) : "";
             return { monthlyListeners: n(a.stats?.monthlyListeners), followers: n(a.stats?.followers), bio: bio || null, verified: a.profile?.verified === true };
           })
           .catch(() => null);
