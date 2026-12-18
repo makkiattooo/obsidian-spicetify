@@ -16,16 +16,15 @@ export class LibraryTabs {
   private strip: HTMLElement | null = null;
   private raf = 0;
   private sig = "";
+  private observed = new WeakSet<Element>();
 
   init(): void {
     if (typeof document === "undefined") return;
-    let tries = 0;
-    const stop = this.scope.interval(() => {
-      tries++;
-      if (this.mount()) stop();
-      else if (tries > 60) stop();
-    }, 400);
     this.mount();
+    // Spotify re-renders the library header (collapse/expand, locale, filters): keep the strip alive.
+    this.scope.interval(() => {
+      if (!this.bar || !this.bar.isConnected || !this.strip?.isConnected) this.mount();
+    }, 1500);
   }
 
   private options(): HTMLElement[] {
@@ -48,7 +47,8 @@ export class LibraryTabs {
     }
     this.sync(true);
     // Scoped: chip container only (Spotify re-renders chips on filter changes / library updates).
-    this.scope.observe(holder, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-checked", "aria-pressed", "class"] }, () => this.schedule());
+    if (!this.observed.has(holder)) this.scope.observe(holder, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-checked", "aria-pressed", "class"] }, () => this.schedule());
+    this.observed.add(holder);
     return true;
   }
 

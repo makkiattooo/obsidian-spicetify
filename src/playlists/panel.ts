@@ -70,15 +70,12 @@ export async function openShufflePreviewModal(platform: SpotifyPlatform, store: 
       },
     );
 
+    const SHOWN = 8;
     body.append(
-      h("p", { style: "margin:0;color:var(--ob-subtext)" }, t("shuffle_preview_desc")),
-      h("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap" },
-        modeSelect,
-        Button(t("shuffle_regenerate"), () => rebuild(tracks), { iconName: "refresh" }),
-      ),
-      h("div", { class: "ob-card", style: "font-size:12.5px" }, t(res.explanation), res.relaxed ? h("div", { style: "margin-top:6px;color:var(--ob-warning)" }, t("shuffle_relaxed_note")) : null),
-      h("div", { class: "ob-rank-list" },
-        ...generated.map((c, idx) => {
+      h("div", { class: "ob-shuffle-head" }, modeSelect, Button(t("shuffle_regenerate"), () => rebuild(tracks), { iconName: "refresh" })),
+      h("p", { class: "ob-shuffle-note" }, t(res.explanation), res.relaxed ? ` ${t("shuffle_relaxed_note")}` : ""),
+      h("div", { class: "ob-rank-list ob-shuffle-list" },
+        ...generated.slice(0, SHOWN).map((c, idx) => {
           const tr = byUri.get(c.uri);
           return h("div", { class: "ob-queue-row" },
             h("span", { class: "ob-rank-num" }, String(idx + 1)),
@@ -89,6 +86,7 @@ export async function openShufflePreviewModal(platform: SpotifyPlatform, store: 
             tr?.durationMs ? h("span", { class: "ob-queue-dur" }, formatClock(tr.durationMs)) : null,
           );
         }),
+        generated.length > SHOWN ? h("div", { class: "ob-shuffle-more" }, `+${generated.length - SHOWN}`) : null,
       ),
     );
   };

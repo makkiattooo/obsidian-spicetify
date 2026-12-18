@@ -95,7 +95,7 @@ export const pl: Record<string, string> = {
   cat_layout: "Układ i panele boczne",
   layout_swap: "Zamień lewy i prawy panel boczny",
   layout_swap_desc: "Przenosi Centrum odtwarzania na lewą stronę, a Bibliotekę na prawą.",
-  layout_left_collapse: "Zwiń panel Biblioteki",
+  layout_left_collapse: "Biblioteka: ikony → ukryj → pokaż",
   layout_left_expand: "Rozwiń panel Biblioteki",
   layout_right_collapse: "Zwiń Centrum odtwarzania",
   layout_right_expand: "Rozwiń Centrum odtwarzania",

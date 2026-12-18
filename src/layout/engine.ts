@@ -105,6 +105,14 @@ export class LayoutEngine {
       };
       read();
       this.scope.observe(lib, { attributes: true, attributeFilter: ["class"] }, read);
+      const nav = lib.closest<HTMLElement>(".Root__nav-bar");
+      if (nav) {
+        // Spotify's "Expand Your Library" makes the nav wider than its grid track (it overlays the main view on purpose).
+        this.scope.resize(nav, () => {
+          const wide = nav.getBoundingClientRect().width > this.geometry.leftWidth + 40 && this.geometry.leftWidth > 0;
+          document.documentElement.toggleAttribute("data-ob-left-wide", wide);
+        });
+      }
       return true;
     };
     if (hook()) return;
@@ -198,6 +206,27 @@ export class LayoutEngine {
 
   get geometry(): LayoutGeometry {
     return this.lastGeom ?? this.effective();
+  }
+
+  /** Native "Collapse Your Library" toggle (rail <-> full). */
+  private clickNativeLibraryToggle(): void {
+    document.querySelector<HTMLElement>(".main-yourLibraryX-collapseButton button")?.click();
+  }
+
+  /**
+   * One collapse control for the Library: expanded -> icon rail (Spotify's own collapse) -> hidden -> expanded.
+   * (Before, the top-bar button and Spotify's header button were two unrelated collapses.)
+   */
+  cycleLeft(): void {
+    this.leftMax = false;
+    if (this.store.get().leftCollapsed) {
+      this.store.update({ leftCollapsed: false });
+      if (this.nativeIconOnly) this.clickNativeLibraryToggle();
+    } else if (this.nativeIconOnly) {
+      this.store.update({ leftCollapsed: true });
+    } else {
+      this.clickNativeLibraryToggle();
+    }
   }
 
   toggleLeft(): void {

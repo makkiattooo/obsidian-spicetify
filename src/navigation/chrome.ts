@@ -109,7 +109,7 @@ export class ChromeController {
         this.barEl = h(
           "div",
           { class: "ob-chrome-actions", role: "toolbar", "aria-label": t("app_name") },
-          mk("leftClose", t("layout_left_collapse"), () => this.layout.toggleLeft()),
+          mk("leftClose", t("layout_left_collapse"), () => this.layout.cycleLeft()),
           mk("rightClose", t("layout_right_collapse"), () => this.layout.toggleRight()),
           mk("palette", t("nav_palette"), () => this.actions.openPalette()),
           mk("cinematic", t("nav_cinematic"), () => this.actions.openCinematic()),

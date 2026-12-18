@@ -247,3 +247,8 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-entityHeader-withBackgroundImage::after {
   background: linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,0) 75%), linear-gradient(to top, rgba(0,0,0,.6) 0%, rgba(0,0,0,0) 55%) !important;
 }
+
+/* Long lists: Spotify virtualises rows; keep each row cheap (no per-row transitions/shadows, isolated layout). */
+.main-trackList-trackListRow { transition: none !important; contain: layout style; }
+.main-trackList-trackListRow:hover { box-shadow: none; }
+.main-trackList-indexable { scroll-behavior: auto; }

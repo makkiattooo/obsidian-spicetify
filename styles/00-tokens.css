@@ -366,3 +366,6 @@ html.ob-is-resizing-v, html.ob-is-resizing-v * { cursor: row-resize !important; 
 html[data-ob-fullh="left"] .ob-resize-handle-v.is-left, html[data-ob-fullh="both"] .ob-resize-handle-v.is-left,
 html[data-ob-fullh="right"] .ob-resize-handle-v.is-right, html[data-ob-fullh="both"] .ob-resize-handle-v.is-right { bottom: 2px; }
 html[data-ob-left-collapsed="true"] .ob-resize-handle-v.is-left, html[data-ob-right-collapsed="true"] .ob-resize-handle-v.is-right, html[data-ob-left-icons] .ob-resize-handle-v.is-left { display: none; }
+
+/* Spotify's expanded ("wide") library overlays the main view: side/height handles make no sense there */
+html[data-ob-left-wide] .ob-resize-handle.is-left, html[data-ob-left-wide] .ob-resize-handle-v.is-left { display: none; }

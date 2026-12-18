@@ -268,7 +268,7 @@
     cat_layout: "Layout & Sidebars",
     layout_swap: "Swap left and right sidebars",
     layout_swap_desc: "Moves the Playback Center to the left side and Library to the right side.",
-    layout_left_collapse: "Collapse Library sidebar",
+    layout_left_collapse: "Library: icons → hide → show",
     layout_left_expand: "Expand Library sidebar",
     layout_right_collapse: "Collapse Playback Center",
     layout_right_expand: "Expand Playback Center",
@@ -837,7 +837,7 @@
     cat_layout: "Układ i panele boczne",
     layout_swap: "Zamień lewy i prawy panel boczny",
     layout_swap_desc: "Przenosi Centrum odtwarzania na lewą stronę, a Bibliotekę na prawą.",
-    layout_left_collapse: "Zwiń panel Biblioteki",
+    layout_left_collapse: "Biblioteka: ikony → ukryj → pokaż",
     layout_left_expand: "Rozwiń panel Biblioteki",
     layout_right_collapse: "Zwiń Centrum odtwarzania",
     layout_right_expand: "Rozwiń Centrum odtwarzania",
@@ -2994,6 +2994,13 @@
         };
         read();
         this.scope.observe(lib, { attributes: true, attributeFilter: ["class"] }, read);
+        const nav = lib.closest(".Root__nav-bar");
+        if (nav) {
+          this.scope.resize(nav, () => {
+            const wide = nav.getBoundingClientRect().width > this.geometry.leftWidth + 40 && this.geometry.leftWidth > 0;
+            document.documentElement.toggleAttribute("data-ob-left-wide", wide);
+          });
+        }
         return true;
       };
       if (hook()) return;
@@ -3079,6 +3086,25 @@
     }
     get geometry() {
       return this.lastGeom ?? this.effective();
+    }
+    /** Native "Collapse Your Library" toggle (rail <-> full). */
+    clickNativeLibraryToggle() {
+      document.querySelector(".main-yourLibraryX-collapseButton button")?.click();
+    }
+    /**
+     * One collapse control for the Library: expanded -> icon rail (Spotify's own collapse) -> hidden -> expanded.
+     * (Before, the top-bar button and Spotify's header button were two unrelated collapses.)
+     */
+    cycleLeft() {
+      this.leftMax = false;
+      if (this.store.get().leftCollapsed) {
+        this.store.update({ leftCollapsed: false });
+        if (this.nativeIconOnly) this.clickNativeLibraryToggle();
+      } else if (this.nativeIconOnly) {
+        this.store.update({ leftCollapsed: true });
+      } else {
+        this.clickNativeLibraryToggle();
+      }
     }
     toggleLeft() {
       this.leftMax = false;
@@ -4065,7 +4091,7 @@
           this.barEl = h(
             "div",
             { class: "ob-chrome-actions", role: "toolbar", "aria-label": t("app_name") },
-            mk("leftClose", t("layout_left_collapse"), () => this.layout.toggleLeft()),
+            mk("leftClose", t("layout_left_collapse"), () => this.layout.cycleLeft()),
             mk("rightClose", t("layout_right_collapse"), () => this.layout.toggleRight()),
             mk("palette", t("nav_palette"), () => this.actions.openPalette()),
             mk("cinematic", t("nav_cinematic"), () => this.actions.openCinematic()),
@@ -4114,15 +4140,13 @@
     strip = null;
     raf = 0;
     sig = "";
+    observed = /* @__PURE__ */ new WeakSet();
     init() {
       if (typeof document === "undefined") return;
-      let tries = 0;
-      const stop = this.scope.interval(() => {
-        tries++;
-        if (this.mount()) stop();
-        else if (tries > 60) stop();
-      }, 400);
       this.mount();
+      this.scope.interval(() => {
+        if (!this.bar || !this.bar.isConnected || !this.strip?.isConnected) this.mount();
+      }, 1500);
     }
     options() {
       const root = q("leftSidebar");
@@ -4142,7 +4166,8 @@
         host.insertBefore(this.bar, holder);
       }
       this.sync(true);
-      this.scope.observe(holder, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-checked", "aria-pressed", "class"] }, () => this.schedule());
+      if (!this.observed.has(holder)) this.scope.observe(holder, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-checked", "aria-pressed", "class"] }, () => this.schedule());
+      this.observed.add(holder);
       return true;
     }
     schedule() {
@@ -7170,19 +7195,14 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
           rebuild(tracks2);
         }
       );
+      const SHOWN = 8;
       body.append(
-        h("p", { style: "margin:0;color:var(--ob-subtext)" }, t("shuffle_preview_desc")),
+        h("div", { class: "ob-shuffle-head" }, modeSelect, Button(t("shuffle_regenerate"), () => rebuild(tracks2), { iconName: "refresh" })),
+        h("p", { class: "ob-shuffle-note" }, t(res.explanation), res.relaxed ? ` ${t("shuffle_relaxed_note")}` : ""),
         h(
           "div",
-          { style: "display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap" },
-          modeSelect,
-          Button(t("shuffle_regenerate"), () => rebuild(tracks2), { iconName: "refresh" })
-        ),
-        h("div", { class: "ob-card", style: "font-size:12.5px" }, t(res.explanation), res.relaxed ? h("div", { style: "margin-top:6px;color:var(--ob-warning)" }, t("shuffle_relaxed_note")) : null),
-        h(
-          "div",
-          { class: "ob-rank-list" },
-          ...generated.map((c, idx) => {
+          { class: "ob-rank-list ob-shuffle-list" },
+          ...generated.slice(0, SHOWN).map((c, idx) => {
             const tr = byUri.get(c.uri);
             return h(
               "div",
@@ -7196,7 +7216,8 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
               ),
               tr?.durationMs ? h("span", { class: "ob-queue-dur" }, formatClock(tr.durationMs)) : null
             );
-          })
+          }),
+          generated.length > SHOWN ? h("div", { class: "ob-shuffle-more" }, `+${generated.length - SHOWN}`) : null
         )
       );
     };

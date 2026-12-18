@@ -369,6 +369,9 @@ html[data-ob-fullh="left"] .ob-resize-handle-v.is-left, html[data-ob-fullh="both
 html[data-ob-fullh="right"] .ob-resize-handle-v.is-right, html[data-ob-fullh="both"] .ob-resize-handle-v.is-right { bottom: 2px; }
 html[data-ob-left-collapsed="true"] .ob-resize-handle-v.is-left, html[data-ob-right-collapsed="true"] .ob-resize-handle-v.is-right, html[data-ob-left-icons] .ob-resize-handle-v.is-left { display: none; }
 
+/* Spotify's expanded ("wide") library overlays the main view: side/height handles make no sense there */
+html[data-ob-left-wide] .ob-resize-handle.is-left, html[data-ob-left-wide] .ob-resize-handle-v.is-left { display: none; }
+
 /* ---- 01-chrome-nav.css ---- */
 /*
  * Window Chrome & Global Navigation
@@ -939,6 +942,11 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-entityHeader-withBackgroundImage::after {
   background: linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,0) 75%), linear-gradient(to top, rgba(0,0,0,.6) 0%, rgba(0,0,0,0) 55%) !important;
 }
+
+/* Long lists: Spotify virtualises rows; keep each row cheap (no per-row transitions/shadows, isolated layout). */
+.main-trackList-trackListRow { transition: none !important; contain: layout style; }
+.main-trackList-trackListRow:hover { box-shadow: none; }
+.main-trackList-indexable { scroll-behavior: auto; }
 
 /* ---- 04-menus-controls.css ---- */
 /*
@@ -2839,3 +2847,8 @@ html[data-ob-cine-island="solid"] .ob-cine[data-bg="amoled"] .ob-cine-foot {
 .ob-table .ob-badge + .ob-badge { color: var(--ob-muted); margin-inline-start: 8px; }
 .ob-table .ob-badge + .ob-badge::before { content: "· "; }
 .ob-workspace .ob-ws-container { max-width: none; }
+
+/* Intelligent Shuffle preview: compact (mode + regenerate, one-line note, 8 rows, "+N") */
+.ob-shuffle-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ob-s3); }
+.ob-shuffle-note { margin: 0; font-size: 12.5px; color: var(--ob-subtext); line-height: 1.45; }
+.ob-shuffle-more { padding: 6px var(--ob-s3); font-size: 12px; color: var(--ob-muted); }

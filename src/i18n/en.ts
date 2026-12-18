@@ -81,7 +81,7 @@ export const en: Record<string, string> = {
   cat_layout: "Layout & Sidebars",
   layout_swap: "Swap left and right sidebars",
   layout_swap_desc: "Moves the Playback Center to the left side and Library to the right side.",
-  layout_left_collapse: "Collapse Library sidebar",
+  layout_left_collapse: "Library: icons → hide → show",
   layout_left_expand: "Expand Library sidebar",
   layout_right_collapse: "Collapse Playback Center",
   layout_right_expand: "Expand Playback Center",
