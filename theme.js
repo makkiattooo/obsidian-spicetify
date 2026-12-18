@@ -5135,6 +5135,7 @@
       this.scope.add(this.platform.events.on("progress", (ms) => this.clock.set(ms, !this.platform.snapshot().isPaused)));
       this.scope.interval(() => this.tick(), 200);
       document.body.append(this.root);
+      document.documentElement.classList.add("ob-cine-open");
       this.syncTrack(this.platform.snapshot());
       this.resetIdle();
       exitBtn.focus();
@@ -5254,6 +5255,7 @@
       }
     }
     close() {
+      document.documentElement.classList.remove("ob-cine-open");
       if (this.idleTimer) {
         clearTimeout(this.idleTimer);
         this.idleTimer = null;

@@ -306,3 +306,10 @@ html[data-ob-amoled="true"] .ob-cine-foot,
 .ob-cine-foot .ob-dock-seek-row .ob-seek { flex: 1 1 auto; width: auto; min-width: 0; }
 .ob-cine-controls .ob-icon-btn.is-active { color: var(--ob-accent); background-color: rgba(255,255,255,0.10); }
 .ob-cine-controls .ob-icon-btn { width: 44px; height: 44px; }
+
+/* Chromium builds the window drag region from element geometry and ignores z-order, so the nav bar's
+   drag area (y 0-64) and any drag-flagged element under the overlay punch holes in our controls:
+   only the edges of buttons clicked. While cinematic is open nothing outside it may be draggable. */
+html.ob-cine-open body > *:not(.ob-cine),
+html.ob-cine-open body > *:not(.ob-cine) * { -webkit-app-region: no-drag !important; }
+.ob-cine, .ob-cine * { -webkit-app-region: no-drag; }

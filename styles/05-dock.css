@@ -28,7 +28,6 @@ html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-now
   border-top: 1px solid var(--ob-border-subtle);
   box-sizing: border-box;
   user-select: none;
-  -webkit-app-region: drag;
 }
 
 .ob-dock button,
