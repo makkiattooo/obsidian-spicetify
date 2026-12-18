@@ -37,3 +37,9 @@ Git checkpoints are available locally (`v5.0.0-archive`, `v4.0.0-baseline`), and
 git checkout v4.0.0-baseline -- theme.js user.css color.ini manifest.json README.md CHANGELOG.md
 spicetify apply
 ```
+
+## 5.3.0 highlights
+
+Floating dock with three regions, Library tabs and a single collapse cycle, full-height columns (drag a column's bottom edge), Focus Mode with Pomodoro, custom Connect device picker, Picture-in-Picture mini player, cinematic island styles + clock settings, Basic/Advanced settings, font for the whole app, artist/album facts in the Playback Center (real Spotify data only).
+
+Runtime check: launch Spotify with `--remote-debugging-port=9222`, run `await __OBSIDIAN__.diagnostics()` and `__OBSIDIAN__.hitTest()` in DevTools. See `CHECKLIST-5.2.0.md` for verification status and known gaps.

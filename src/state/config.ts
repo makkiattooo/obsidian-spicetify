@@ -161,6 +161,8 @@ export interface Config {
   cinematicBrightness: number;
   cinematicBlur: number;
   cinematicFullscreen: boolean;
+  cinematicArtSize: number;
+  cinematicShowArtist: boolean;
   sidebarFullHeight: E<"sidebarFullHeight">;
   cinematicIslandStyle: E<"cinematicIslandStyle">;
   cinematicIslandOpacity: number;
@@ -271,6 +273,8 @@ export const DEFAULT_CONFIG: Config = {
   cinematicBrightness: 0.5,
   cinematicBlur: 48,
   cinematicFullscreen: false,
+  cinematicArtSize: 400,
+  cinematicShowArtist: true,
   sidebarFullHeight: "none",
   cinematicIslandStyle: "glass",
   cinematicIslandOpacity: 0.35,
@@ -528,6 +532,8 @@ export function validateConfig(raw: unknown): Config {
     cinematicBrightness: clamp(s.cinematicBrightness, 0.15, 1, d.cinematicBrightness),
     cinematicBlur: clamp(s.cinematicBlur, 0, 120, d.cinematicBlur),
     cinematicFullscreen: bool(s.cinematicFullscreen, d.cinematicFullscreen),
+    cinematicArtSize: Math.round(clamp(s.cinematicArtSize, 160, 560, d.cinematicArtSize)),
+    cinematicShowArtist: bool(s.cinematicShowArtist, d.cinematicShowArtist),
     sidebarFullHeight: pick(s.sidebarFullHeight, ENUMS.sidebarFullHeight, d.sidebarFullHeight),
     cinematicIslandStyle: pick(s.cinematicIslandStyle, ENUMS.cinematicIslandStyle, d.cinematicIslandStyle),
     cinematicIslandOpacity: clamp(s.cinematicIslandOpacity, 0.05, 0.95, d.cinematicIslandOpacity),
@@ -572,7 +578,7 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   playlists: ["playlistHeader", "playlistLayout", "showAlbumColumn", "showDateAddedColumn"],
   dock: ["dockEnabled", "dockLayout", "dockHeight", "dockArtwork", "progressStyle", "timeDisplay"],
   center: ["centerEnabled", "centerDefaultTab", "centerLyricsSize"],
-  cinematic: ["cinematicMode", "cinematicBg", "cinematicStaticColor", "cinematicAlign", "cinematicFontSize", "cinematicLineHeight", "cinematicInactiveOpacity", "cinematicOffsetMs", "cinematicIdleSec", "cinematicBrightness", "cinematicBlur", "cinematicFullscreen", "cinematicIslandStyle", "cinematicIslandOpacity", "cinematicClockFormat", "cinematicClockSeconds", "cinematicClockDate", "cinematicClockSize"],
+  cinematic: ["cinematicMode", "cinematicBg", "cinematicStaticColor", "cinematicAlign", "cinematicFontSize", "cinematicLineHeight", "cinematicInactiveOpacity", "cinematicOffsetMs", "cinematicIdleSec", "cinematicBrightness", "cinematicBlur", "cinematicFullscreen", "cinematicIslandStyle", "cinematicIslandOpacity", "cinematicClockFormat", "cinematicClockSeconds", "cinematicClockDate", "cinematicClockSize", "cinematicArtSize", "cinematicShowArtist"],
   shuffle: ["shuffleMode", "shuffleWeights"],
   history: ["historyEnabled", "historyRetentionDays"],
   accessibility: ["textContrast", "focusRing", "scrollbarStyle"],

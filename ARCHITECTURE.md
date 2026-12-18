@@ -37,3 +37,14 @@ Obsidian/
 4. **No Destructive React Tree Edits**: Obsidian never mutates Spotify's internal React fiber trees. Workspaces mount as overlay regions inside `.Root__main-view`, and the Playback Dock / Playback Center preserve native elements for fallback and native triggers.
 5. **Fault Isolation**: `ObsidianApp.bootModule()` wraps each subsystem in try/catch and records initialization status and duration in `Profiler`. One failing module cannot break Spotify playback or navigation.
 6. **Extensibility**: Because `HistoryService`, `SpotifyPlatform`, and `ConfigStore` communicate through typed `Emitter` events, optional future integrations (such as JamRelay) can subscribe cleanly without coupling to UI modules. Obsidian remains 100% standalone.
+
+## 5.3.0 additions
+
+- **Title bar / hit testing** (`navigation/titlebar.ts`): audits every nav control with `elementFromPoint` and app-region resolution *in DOM order* (a later `drag` layer overrides an earlier `no-drag`). Exposed as `__OBSIDIAN__.hitTest()` and in `diagnostics()`.
+- **Layout** (`layout/engine.ts`, `layout/geometry.ts`): grid track is the only width authority; follows Spotify's native library rail (`ICON_ONLY`), side handles (snap / pull-to-collapse) and bottom handles (`sidebarFullHeight`); discrete changes run in a View Transition. Spotify's grid rows (`top-banner`, `global-nav`) must be preserved.
+- **Queue** (`queue/parse.ts`): occurrence-aware current/next model (uid based; repeated tracks kept), sections queue/context/autoplay.
+- **Connect / mini player / focus** (`platform/spotify.ts` `connectDevices`, `miniplayer/mini.ts`, `playback/focusMode.ts`).
+- **Library tabs** (`navigation/libTabs.ts`) drive Spotify's own chips; **settings** have Basic/Advanced modes and grouped navigation.
+- **Metadata**: `artistInfo` / `albumInfo` via `Spicetify.GraphQL` (monthly listeners, bio, verified only when `profile.verified === true`, year/type/tracks/duration); never invented.
+- **Performance rule**: no `:has()` page selectors over live virtualised lists (measured ~60–147 ms → ~7 ms median frame in a 684-track scroll test); route kind is a root attribute (`data-ob-route`).
+- **Limitations**: Spotify exposes no API to unpin library items; native popovers cannot be re-anchored (hence the custom Connect picker); Document PiP needs a user gesture; follow/unfollow of artists is not implemented.

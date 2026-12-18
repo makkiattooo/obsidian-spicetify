@@ -259,16 +259,44 @@ export class PlaybackCenter {
       });
       return ph;
     };
-    const artistRows = tr.artists.filter((a) => a.uri).map((a) =>
-      h("button", { type: "button", class: "ob-np-link", title: a.name, onClick: () => go(a.uri) },
+    const compact = new Intl.NumberFormat(locale(), { notation: "compact", maximumFractionDigits: 1 });
+    const bioBox = h("div", { class: "ob-np-bio", hidden: true });
+    const artistRows = tr.artists.filter((a) => a.uri).map((a) => {
+      const sub = h("span", { class: "ob-np-link-sub" });
+      const nameEl = h("span", { class: "ob-np-link-name" }, a.name);
+      if (tr.artists.length === 1) {
+        this.platform.artistInfo(a.uri).then((info) => {
+          if (!info || !nameEl.isConnected) return;
+          if (info.verified) nameEl.append(" ", icon("check", { size: 16 }));
+          if (info.monthlyListeners !== null) sub.textContent = t("center_monthly", { n: compact.format(info.monthlyListeners) });
+          if (info.bio) {
+            const txt = h("p", { class: "ob-np-bio-text" }, info.bio);
+            const more = h("button", { type: "button", class: "ob-np-bio-more" }, t("center_bio_more"));
+            more.addEventListener("click", () => { const open = txt.classList.toggle("is-open"); more.textContent = open ? t("center_bio_less") : t("center_bio_more"); });
+            bioBox.append(h("div", { class: "ob-np-link-kicker" }, t("center_bio")), txt, more);
+            bioBox.hidden = false;
+          }
+        });
+      }
+      return h("button", { type: "button", class: "ob-np-link", title: a.name, onClick: () => go(a.uri) },
         artistAvatar(a.uri),
-        h("span", { class: "ob-np-link-text" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), h("span", { class: "ob-np-link-name" }, a.name)),
+        h("span", { class: "ob-np-link-text" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), nameEl, sub),
         icon("chevronRight", { size: 20 }),
-      ));
+      );
+    });
+    const albumSub = h("span", { class: "ob-np-link-sub" });
+    if (tr.albumUri) {
+      this.platform.albumInfo(tr.albumUri).then((info) => {
+        if (!info || !albumSub.isConnected) return;
+        const typeLbl = ({ ALBUM: t("album_type_album"), SINGLE: t("album_type_single"), EP: "EP", COMPILATION: t("album_type_compilation") } as Record<string, string>)[info.type] ?? "";
+        const parts = [info.year ? String(info.year) : "", typeLbl, info.tracks ? tp("tracks", info.tracks) : "", info.durationMs ? formatDuration(info.durationMs, locale()) : ""].filter(Boolean);
+        albumSub.textContent = parts.join(" · ");
+      });
+    }
     const albumRow = tr.albumUri && tr.album
       ? h("button", { type: "button", class: "ob-np-link", title: tr.album, onClick: () => go(tr.albumUri) },
           tr.image ? h("img", { class: "ob-np-link-art", src: tr.image, alt: "" }) : h("span", { class: "ob-np-link-ic" }, icon("album", { size: 20 })),
-          h("span", { class: "ob-np-link-text" }, h("span", { class: "ob-np-link-kicker" }, t("center_album")), h("span", { class: "ob-np-link-name" }, tr.album)),
+          h("span", { class: "ob-np-link-text" }, h("span", { class: "ob-np-link-kicker" }, t("center_album")), h("span", { class: "ob-np-link-name" }, tr.album), albumSub),
           icon("chevronRight", { size: 20 }),
         )
       : null;
@@ -280,7 +308,7 @@ export class PlaybackCenter {
       ? h("div", { class: "ob-np-artists" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), h("div", { class: "ob-np-chips" }, ...artistChips))
       : artistRows[0] ?? null;
     const cfgC = this.store.get();
-    const links = h("div", { class: "ob-np-links" }, cfgC.centerShowArtist ? artistBlock : null, cfgC.centerShowAlbum ? albumRow : null);
+    const links = h("div", { class: "ob-np-links" }, cfgC.centerShowArtist ? artistBlock : null, cfgC.centerShowAlbum ? albumRow : null, cfgC.centerShowArtist ? bioBox : null);
 
     const nextTrack = this.store.get().centerShowNext ? queue.model.next : null;
     const upNextCard = nextTrack
@@ -436,6 +464,8 @@ export class PlaybackCenter {
     }
   }
 
+  private dragIdx = -1;
+
   private renderQueueRow(tr: Track, editable: boolean, idx: number, list: Track[]): HTMLElement {
     const caps = this.platform.capabilities();
     const actions = editable
@@ -444,8 +474,8 @@ export class PlaybackCenter {
           caps.queueRemove ? IconButton("close", t("center_queue_remove"), () => this.platform.removeFromQueue([tr]), { size: 16 }) : null,
         )
       : null;
-    return h("div", { class: "ob-queue-row" },
-      tr.image ? h("img", { src: tr.image, alt: "", loading: "lazy" }) : h("img", { alt: "" }),
+    const row = h("div", { class: `ob-queue-row${editable && caps.queueReorder ? " is-draggable" : ""}`, title: tr.title },
+      tr.image ? h("img", { src: tr.image, alt: "", loading: "lazy", draggable: "false" }) : h("img", { alt: "", draggable: "false" }),
       h("div", { class: "ob-queue-meta" },
         h("div", { class: "ob-queue-title" }, tr.title || t("unknown_track")),
         h("div", { class: "ob-queue-artist" }, artistLine(tr) || t("unknown_artist")),
@@ -453,6 +483,42 @@ export class PlaybackCenter {
       tr.durationMs ? h("span", { class: "ob-queue-dur" }, formatClock(tr.durationMs)) : null,
       actions,
     );
+    if (editable && caps.queueReorder) {
+      // Reorders the PLAYBACK queue only (PlayerAPI.reorderQueue); the underlying playlist is never touched.
+      row.draggable = true;
+      row.addEventListener("dragstart", (e) => {
+        e.dataTransfer?.setData("text/plain", tr.uid ?? tr.uri);
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+        row.classList.add("is-dragging");
+        this.dragIdx = idx;
+      });
+      row.addEventListener("dragend", () => {
+        row.classList.remove("is-dragging");
+        this.bodyEl?.querySelectorAll(".is-drop-before, .is-drop-after").forEach((el) => el.classList.remove("is-drop-before", "is-drop-after"));
+        this.dragIdx = -1;
+      });
+      row.addEventListener("dragover", (e) => {
+        if (this.dragIdx < 0 || this.dragIdx === idx) return;
+        e.preventDefault();
+        const r = row.getBoundingClientRect();
+        const after = e.clientY > r.top + r.height / 2;
+        row.classList.toggle("is-drop-after", after);
+        row.classList.toggle("is-drop-before", !after);
+      });
+      row.addEventListener("dragleave", () => row.classList.remove("is-drop-before", "is-drop-after"));
+      row.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const from = this.dragIdx;
+        const after = row.classList.contains("is-drop-after");
+        row.classList.remove("is-drop-before", "is-drop-after");
+        if (from < 0 || from === idx) return;
+        const moving = list[from];
+        const before = after ? (list[idx + 1] ?? null) : tr;
+        if (!moving || before === moving) return;
+        void this.platform.moveInQueue(moving, before);
+      });
+    }
+    return row;
   }
 
   dispose(): void {

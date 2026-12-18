@@ -988,6 +988,32 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-trackList-trackListRow:hover { box-shadow: none; }
 .main-trackList-indexable { scroll-behavior: auto; }
 
+/* ---- Light schemes: Spotify paints dark scrims over the home header and filter chips (made for dark UIs) ---- */
+html[data-ob-scheme="light"] .main-home-homeHeader { background-image: none !important; background-color: var(--ob-bg) !important; }
+html[data-ob-scheme="light"] .main-home-filterChipsSection::after,
+html[data-ob-scheme="light"] .main-home-filterChipsSection::before { display: none !important; }
+html[data-ob-scheme="light"] .main-entityHeader-container .main-entityHeader-title,
+html[data-ob-scheme="light"] .main-entityHeader-container h1 { color: var(--ob-text) !important; text-shadow: none; }
+html[data-ob-scheme="light"] .main-entityHeader-withBackgroundImage::after { background: linear-gradient(to top, rgba(255,255,255,.65), rgba(255,255,255,0) 60%) !important; }
+html[data-ob-scheme="light"] .main-entityHeader-withBackgroundImage .main-entityHeader-title,
+html[data-ob-scheme="light"] .main-entityHeader-withBackgroundImage h1 { color: #fff !important; text-shadow: 0 2px 22px rgba(0,0,0,.55); }
+html[data-ob-scheme="light"] [class*="legacy-chip"]:not([aria-checked="true"]):not([class*="selected"]) { background-color: var(--ob-surface-3) !important; color: var(--ob-text) !important; }
+html[data-ob-scheme="light"] .notistack-Snackbar [class*="legacy-box--elevated"] { background-color: var(--ob-surface-1) !important; }
+html[data-ob-scheme="light"] .ob-focus-bar, html[data-ob-scheme="light"] .ob-menu { background-color: var(--ob-surface-1); color: var(--ob-text); }
+html[data-ob-scheme="light"] .main-entityHeader-container:not(.main-entityHeader-withBackgroundImage),
+html[data-ob-scheme="light"] .main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) * { --text-subdued: var(--ob-subtext); }
+html[data-ob-scheme="light"] .main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) .main-entityHeader-metaData,
+html[data-ob-scheme="light"] .main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) [class*="metaData"] { color: var(--ob-subtext) !important; }
+html[data-ob-scheme="light"] .main-actionBar-ActionBarRow, html[data-ob-scheme="light"] .main-actionBar-ActionBarRow button, html[data-ob-scheme="light"] .main-actionBar-ActionBarRow svg { color: var(--ob-text) !important; }
+
+/* Browse / search category tiles: quieter colour, consistent radius, full colour on hover */
+.Root__main-view a[href*="/genre/"], .Root__main-view a[href^="/section/"] { border-radius: var(--ob-radius); overflow: hidden; }
+.Root__main-view a[href*="/genre/"] > *, .Root__main-view a[href^="/section/"] > * { filter: saturate(.62) brightness(.9); transition: filter var(--ob-dur-norm) var(--ob-ease); }
+.Root__main-view a[href*="/genre/"]:hover > *, .Root__main-view a[href^="/section/"]:hover > * { filter: none; }
+/* Home shelves: even card surfaces and spacing */
+.main-card-card, [data-testid="card"] { border-radius: var(--ob-radius); transition: background-color var(--ob-dur-fast) var(--ob-ease); }
+.main-card-card:hover { background-color: var(--ob-surface-2); }
+
 /* ---- 04-menus-controls.css ---- */
 /*
  * Unified Component System: Context Menus, Custom Dropdowns, Popover Menus,
@@ -2091,6 +2117,21 @@ html[data-ob-center-active="true"] .Root__right-sidebar > :not(.ob-center):not(.
 
 .ob-np-art { max-width: var(--ob-center-art-max, 480px); margin-inline: auto; }
 
+.ob-np-link-sub { font-size: 12px; color: var(--ob-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob-np-link-sub:empty { display: none; }
+.ob-np-link-name svg { vertical-align: -3px; color: var(--ob-accent); margin-inline-start: 2px; }
+.ob-np-bio { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.ob-np-bio[hidden] { display: none; }
+.ob-np-bio-text { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ob-subtext); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ob-np-bio-text.is-open { -webkit-line-clamp: unset; display: block; }
+.ob-np-bio-more { align-self: flex-start; border: 0; background: transparent; padding: 0; color: var(--ob-text); font-size: 12px; font-weight: 600; cursor: pointer; }
+
+.ob-queue-row.is-draggable { cursor: grab; }
+.ob-queue-row.is-dragging { opacity: .45; }
+.ob-queue-row.is-drop-before::before, .ob-queue-row.is-drop-after::after { content: ""; position: absolute; inset-inline: 8px; height: 2px; border-radius: 2px; background: var(--ob-accent); }
+.ob-queue-row.is-drop-before::before { top: -1px; }
+.ob-queue-row.is-drop-after::after { bottom: -1px; }
+
 /* ---- 07-cinematic.css ---- */
 /*
  * Cinematic Experience 3.0
@@ -2429,6 +2470,9 @@ html[data-ob-cine-island="solid"] .ob-cine[data-bg="amoled"] .ob-cine-foot {
 .ob-cine[data-mode="clock"] .ob-cine-clock { display: flex; }
 .ob-cine-clock-date { font-size: .16em; font-weight: 500; letter-spacing: 0; color: var(--ob-subtext); text-transform: capitalize; }
 .ob-cine-clock-date[hidden] { display: none; }
+
+.ob-cine:not([data-mode="clock"]) .ob-cine-art { width: min(var(--ob-cine-art, 400px), 100%, 56vh); }
+html[data-ob-cine-artist="false"] .ob-cine-artist { display: none; }
 
 /* ---- 08-workspaces.css ---- */
 /*
@@ -2892,3 +2936,21 @@ html[data-ob-cine-island="solid"] .ob-cine[data-bg="amoled"] .ob-cine-foot {
 .ob-shuffle-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ob-s3); }
 .ob-shuffle-note { margin: 0; font-size: 12.5px; color: var(--ob-subtext); line-height: 1.45; }
 .ob-shuffle-more { padding: 6px var(--ob-s3); font-size: 12px; color: var(--ob-muted); }
+
+/* ---- Sleep timer control surface ---- */
+.ob-sleep { display: flex; flex-direction: column; gap: var(--ob-s5); max-width: 640px; }
+.ob-sleep-hero { display: flex; align-items: center; gap: var(--ob-s6); padding: var(--ob-s5); border-radius: var(--ob-radius); background-color: var(--ob-surface-2); }
+.ob-sleep-ring { --p: 0%; flex: none; width: 168px; height: 168px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--ob-accent) var(--p), var(--ob-surface-3) 0); transition: background var(--ob-dur-norm) linear; }
+.ob-sleep-ring-in { width: 148px; height: 148px; border-radius: 50%; background-color: var(--ob-surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 14px; }
+.ob-sleep-clock { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.ob-sleep-sub { font-size: 11.5px; color: var(--ob-subtext); text-transform: uppercase; letter-spacing: .06em; margin-top: 2px; }
+.ob-sleep-hint { margin: 0; color: var(--ob-subtext); line-height: 1.5; max-width: 32ch; }
+.ob-sleep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--ob-s3); }
+.ob-sleep-tile { display: flex; align-items: center; gap: var(--ob-s3); padding: 14px 16px; border: 1px solid var(--ob-border-subtle); border-radius: var(--ob-radius-sm); background: var(--ob-surface-2); color: var(--ob-text); font-size: 14px; font-weight: 600; text-align: start; cursor: pointer; transition: background-color var(--ob-dur-fast) var(--ob-ease), border-color var(--ob-dur-fast) var(--ob-ease); }
+.ob-sleep-tile:hover { background: var(--ob-surface-3); }
+.ob-sleep-tile.is-on { border-color: var(--ob-accent); }
+.ob-sleep-custom { display: flex; align-items: center; gap: var(--ob-s4); flex-wrap: wrap; padding: var(--ob-s4); border-radius: var(--ob-radius-sm); background: var(--ob-surface-2); }
+.ob-sleep-custom-lbl { font-weight: 600; margin-inline-end: auto; }
+.ob-sleep-stepper { display: inline-flex; align-items: center; gap: var(--ob-s2); }
+.ob-sleep-custom-val { min-width: 72px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -28,3 +28,10 @@ Launch `Spotify.exe --remote-debugging-port=9222 --remote-allow-origins=*`, copy
 - RV Connect picker (ConnectDevicesAPI); transfer itself not exercised. RV vertical column drag (down: full height, up: give back).
 - RV Focus Mode v2 (free / Pomodoro / custom timer, bar with ring, break restores UI, Esc exits) - timer phases not run to completion.
 - MEASURED long-playlist scroll (684 tracks, 60 x 400px steps, synthetic): median frame 59.8-146.6 ms with `:has()` page rules -> ~7 ms median / p95 ~111-128 ms after replacing `:has()` with a root route attribute. Single machine, noisy; not a benchmark suite.
+
+## Final pass (5.3.0)
+- RV Sleep timer control surface (ring, presets, end of track/queue, custom stepper, cancel).
+- RV Light scheme (Arctic): home scrims/chips, playlist header text, action bar; `data-ob-scheme` attribute.
+- RV Center: real artist facts (monthly listeners, bio, verified only if the API says so), album year/type/tracks/duration; queue drag-and-drop reorder implemented (not exercised with a live queue).
+- I Browse tiles muted; cinematic art size / artist toggle; tests 44 passing.
+- NOT DONE: follow/unfollow artist, unpinning library items, click-to-play queue item, per-row column picker for playlists.

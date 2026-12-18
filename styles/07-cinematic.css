@@ -335,3 +335,6 @@ html[data-ob-cine-island="solid"] .ob-cine[data-bg="amoled"] .ob-cine-foot {
 .ob-cine[data-mode="clock"] .ob-cine-clock { display: flex; }
 .ob-cine-clock-date { font-size: .16em; font-weight: 500; letter-spacing: 0; color: var(--ob-subtext); text-transform: capitalize; }
 .ob-cine-clock-date[hidden] { display: none; }
+
+.ob-cine:not([data-mode="clock"]) .ob-cine-art { width: min(var(--ob-cine-art, 400px), 100%, 56vh); }
+html[data-ob-cine-artist="false"] .ob-cine-artist { display: none; }

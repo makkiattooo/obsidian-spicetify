@@ -32,6 +32,19 @@ export interface PlayerSnapshot {
   contextUri: string;
 }
 
+export interface ArtistInfo {
+  monthlyListeners: number | null;
+  followers: number | null;
+  bio: string | null;
+  verified: boolean;
+}
+export interface AlbumInfo {
+  type: string;
+  year: number | null;
+  tracks: number | null;
+  durationMs: number | null;
+}
+
 export interface QueueSnapshot {
   current: Track | null;
   next: Track[];
@@ -337,6 +350,53 @@ export class SpotifyPlatform {
           .catch(() => "");
     if (this.artistCache.size > 80) this.artistCache.delete(this.artistCache.keys().next().value as string);
     this.artistCache.set(id, p);
+    return p;
+  }
+
+  private artistInfoCache = new Map<string, Promise<ArtistInfo | null>>();
+  /** Real artist metadata from Spotify's own GraphQL (monthly listeners, followers, bio). Nothing is invented: missing fields stay null. */
+  artistInfo(uri: string): Promise<ArtistInfo | null> {
+    const hit = this.artistInfoCache.get(uri);
+    if (hit) return hit;
+    const G = S()?.GraphQL;
+    const p: Promise<ArtistInfo | null> = typeof G?.Request !== "function" || !G?.Definitions?.queryArtistOverview
+      ? Promise.resolve(null)
+      : Promise.resolve(G.Request(G.Definitions.queryArtistOverview, { uri, locale: "", includePrerelease: true }))
+          .then((r: any) => {
+            const a = r?.data?.artistUnion;
+            if (!a) return null;
+            const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+            const bio = typeof a.profile?.biography?.text === "string" ? sanitizeText(a.profile.biography.text.replace(/<[^>]+>/g, ""), 1200) : "";
+            return { monthlyListeners: n(a.stats?.monthlyListeners), followers: n(a.stats?.followers), bio: bio || null, verified: a.profile?.verified === true };
+          })
+          .catch(() => null);
+    if (this.artistInfoCache.size > 60) this.artistInfoCache.delete(this.artistInfoCache.keys().next().value as string);
+    this.artistInfoCache.set(uri, p);
+    return p;
+  }
+
+  private albumInfoCache = new Map<string, Promise<AlbumInfo | null>>();
+  /** Album facts (year, type, track count, total duration of the first 50 tracks' sum when complete). */
+  albumInfo(uri: string): Promise<AlbumInfo | null> {
+    const hit = this.albumInfoCache.get(uri);
+    if (hit) return hit;
+    const G = S()?.GraphQL;
+    const p: Promise<AlbumInfo | null> = typeof G?.Request !== "function" || !G?.Definitions?.getAlbum
+      ? Promise.resolve(null)
+      : Promise.resolve(G.Request(G.Definitions.getAlbum, { uri, locale: "", offset: 0, limit: 50 }))
+          .then((r: any) => {
+            const a = r?.data?.albumUnion;
+            if (!a) return null;
+            const total = Number(a.tracksV2?.totalCount) || 0;
+            const items: any[] = a.tracksV2?.items ?? [];
+            const ms = items.reduce((n, i) => n + (Number(i?.track?.duration?.totalMilliseconds) || 0), 0);
+            const iso = String(a.date?.isoString ?? "");
+            const year = Number(a.date?.year) || Number(iso.slice(0, 4)) || null;
+            return { type: String(a.type ?? "").toUpperCase(), year, tracks: total || null, durationMs: items.length === total && ms > 0 ? ms : null };
+          })
+          .catch(() => null);
+    if (this.albumInfoCache.size > 60) this.albumInfoCache.delete(this.albumInfoCache.keys().next().value as string);
+    this.albumInfoCache.set(uri, p);
     return p;
   }
 

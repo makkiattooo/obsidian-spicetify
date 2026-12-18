@@ -291,6 +291,8 @@ function bootstrap(): void {
       openCinematic: () => app.cinematic.open(),
       toggleMini: () => app.mini.toggle(),
       toggleFocus: () => app.focus.toggle(),
+      setPreset: (name: string) => app.store.update({ preset: name } as any),
+      getPreset: () => app.store.get().preset,
       openPalette: () => app.palette.open(),
       swapSidebars: () => app.layout.swapSidebars(),
       resetLayout: () => app.layout.resetLayout(),

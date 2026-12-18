@@ -153,6 +153,7 @@ export class ThemeEngine {
       "--ob-dock-art": `${cfg.dockArtwork}px`,
       "--ob-center-lyrics-size": `${cfg.centerLyricsSize}px`,
       "--ob-cine-font": `${cfg.cinematicFontSize}px`,
+      "--ob-cine-art": `${cfg.cinematicArtSize}px`,
       "--ob-cine-island-alpha": `${cfg.cinematicIslandOpacity}`,
       "--ob-cine-clock-size": `${cfg.cinematicClockSize}px`,
       "--ob-cine-lh": `${cfg.cinematicLineHeight}`,
@@ -199,6 +200,8 @@ export class ThemeEngine {
     setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
     setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
     setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
+    setAttr(root, "data-ob-cine-artist", cfg.cinematicShowArtist ? "true" : "false");
+    setAttr(root, "data-ob-scheme", luminance(p.bg) > 0.5 ? "light" : "dark");
     setAttr(root, "data-ob-font-global", cfg.fontGlobal && cfg.typography !== "system" ? "true" : "false");
     setAttr(root, "data-ob-focus", cfg.focusHide);
     setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");

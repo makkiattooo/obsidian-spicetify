@@ -34,6 +34,7 @@ export const ICON_MAP = {
   download: "download",
   share: "share",
   add: "add",
+  minus: "remove",
   remove: "remove",
   edit: "edit",
   close: "close",

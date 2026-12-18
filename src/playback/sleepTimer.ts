@@ -16,6 +16,7 @@ export class SleepTimer {
   private scope = new Scope("sleep-timer");
   private stopTick: (() => void) | null = null;
   private startTrackUri = "";
+  private total = 0;
 
   private platform: SpotifyPlatform;
   constructor(platform: SpotifyPlatform) {
@@ -34,6 +35,11 @@ export class SleepTimer {
     return this.state;
   }
 
+  /** Length of the running duration timer (for progress rings). */
+  totalMs(): number {
+    return this.state.mode === "duration" ? this.total : 0;
+  }
+
   remainingMs(now = Date.now()): number {
     return this.state.mode === "duration" && this.state.endsAt ? Math.max(0, this.state.endsAt - now) : 0;
   }
@@ -41,6 +47,7 @@ export class SleepTimer {
   startMinutes(minutes: number): void {
     this.cancel(false);
     const ms = Math.max(1, minutes) * 60_000;
+    this.total = ms;
     this.state = { mode: "duration", endsAt: Date.now() + ms };
     this.stopTick = this.scope.interval(() => {
       if (this.remainingMs() <= 0) this.trigger();

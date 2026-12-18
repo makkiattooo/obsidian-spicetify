@@ -18,6 +18,7 @@ import type { SleepTimer } from "../playback/sleepTimer.ts";
 import type { LayoutEngine } from "../layout/engine.ts";
 import { downloadText } from "../history/utils.ts";
 import { renderDiagnosticsPanel } from "../diagnostics/view.ts";
+import { formatClock } from "../core/format.ts";
 import { Button, ColorControl, confirmDialog, IconButton, PresetThumb, Segmented, Select, Slider, Switch, TextField } from "../components/ui.ts";
 
 export interface SettingsDeps {
@@ -240,6 +241,10 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "cinematic", label: t("s_cineBlur"), render: () => Slider(c.cinematicBlur, 0, 120, 4, "px", t("s_cineBlur"), (v) => u({ cinematicBlur: v })) },
       { cat: "cinematic", label: t("s_cineIslandStyle"), desc: t("s_cineIslandStyle_desc"), render: () => Segmented(c.cinematicIslandStyle, [["transparent", t("opt_island_transparent")], ["glass", t("opt_island_glass")], ["solid", t("opt_island_solid")]], (v) => u({ cinematicIslandStyle: v })) },
       ...(c.cinematicIslandStyle === "transparent" ? [] : [{ cat: "cinematic", label: t("s_cineIslandOpacity"), render: () => Slider(c.cinematicIslandOpacity, 0.05, 0.95, 0.05, "", t("s_cineIslandOpacity"), (v) => u({ cinematicIslandOpacity: v })) }]),
+      ...(c.cinematicMode === "clock" ? [] : [
+        { cat: "cinematic", label: t("s_cineArtSize"), desc: t("s_cineArtSize_desc"), render: () => Slider(c.cinematicArtSize, 160, 560, 10, "px", t("s_cineArtSize"), (v) => u({ cinematicArtSize: v })) },
+      ]),
+      { cat: "cinematic", label: t("s_cineShowArtist"), render: () => Switch(c.cinematicShowArtist, t("s_cineShowArtist"), (v) => u({ cinematicShowArtist: v })) },
       ...(c.cinematicMode === "clock" ? [
         { cat: "cinematic", label: t("s_clockFormat"), desc: t("s_clock_group"), render: () => Segmented(c.cinematicClockFormat, [["24h", "24h"], ["12h", "12h"]], (v) => u({ cinematicClockFormat: v })) },
         { cat: "cinematic", label: t("s_clockSeconds"), render: () => Switch(c.cinematicClockSeconds, t("s_clockSeconds"), (v) => u({ cinematicClockSeconds: v })) },
@@ -381,20 +386,47 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
 
     if (activeCat === "sleep") {
       const st = deps.timer.get();
-      const customInp = h("input", { type: "number", class: "ob-input", min: 1, max: 360, value: 30, style: "width:96px" });
+      const active = st.mode !== "off";
+      const clockEl = h("div", { class: "ob-sleep-clock" }, "");
+      const subEl = h("div", { class: "ob-sleep-sub" }, "");
+      const ring = h("div", { class: "ob-sleep-ring" }, h("div", { class: "ob-sleep-ring-in" }, clockEl, subEl));
+      const paint = () => {
+        const cur = deps.timer.get();
+        const rem = deps.timer.remainingMs();
+        clockEl.textContent = cur.mode === "duration" ? formatClock(rem) : cur.mode === "off" ? "—" : "∞";
+        subEl.textContent = cur.mode === "off" ? t("sleep_off") : cur.mode === "end_track" ? t("sleep_end_track_active") : cur.mode === "end_queue" ? t("sleep_end_queue_active") : t("sleep_title");
+        ring.style.setProperty("--p", cur.mode === "duration" && deps.timer.totalMs() > 0 ? `${Math.min(100, (rem / deps.timer.totalMs()) * 100)}%` : cur.mode === "off" ? "0%" : "100%");
+      };
+      paint();
+      const off = deps.timer.events.on("change", () => { if (!ring.isConnected) { off(); return; } paint(); });
+
+      let custom = 30;
+      const customVal = h("span", { class: "ob-sleep-custom-val" }, `${custom} min`);
+      const step = (d: number) => { custom = Math.max(1, Math.min(360, custom + d)); customVal.textContent = `${custom} min`; };
+      const tile = (label: string, ic: Parameters<typeof icon>[0], fn: () => void, on = false) =>
+        h("button", { type: "button", class: `ob-sleep-tile${on ? " is-on" : ""}`, onClick: () => { fn(); renderBody(); } }, icon(ic, { size: 20 }), h("span", null, label));
+
       contentEl.append(
-        h("div", { class: "ob-card", style: "display:flex;align-items:center;justify-content:space-between" },
-          h("strong", null, st.mode === "off" ? t("sleep_off") : st.mode === "end_track" ? t("sleep_end_track_active") : st.mode === "end_queue" ? t("sleep_end_queue_active") : t("sleep_active", { time: `${Math.ceil(deps.timer.remainingMs() / 60_000)} min` })),
-          st.mode !== "off" ? Button(t("cancel"), () => { deps.timer.cancel(); renderBody(); }, { variant: "danger" }) : null,
-        ),
-        h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
-          ...[15, 30, 45, 60, 90].map((m) => Button(`${m} min`, () => { deps.timer.startMinutes(m); renderBody(); })),
-          Button(t("sleep_end_track"), () => { deps.timer.startEndOfTrack(); renderBody(); }, { iconName: "album" }),
-          Button(t("sleep_end_queue"), () => { deps.timer.startEndOfQueue(); renderBody(); }, { iconName: "queue" }),
-        ),
-        h("div", { style: "display:flex;align-items:center;gap:8px" },
-          customInp,
-          Button(t("apply"), () => { deps.timer.startMinutes(Number(customInp.value) || 30); renderBody(); }, { variant: "primary" }),
+        h("div", { class: "ob-sleep" },
+          h("div", { class: "ob-sleep-hero" }, ring,
+            h("div", { class: "ob-sleep-actions" },
+              active ? Button(t("cancel"), () => { deps.timer.cancel(); renderBody(); }, { variant: "danger", iconName: "close" }) : h("p", { class: "ob-sleep-hint" }, t("sleep_hint")),
+            ),
+          ),
+          h("div", { class: "ob-sleep-grid" },
+            ...[15, 30, 45, 60, 90].map((m) => tile(`${m} min`, "timer", () => deps.timer.startMinutes(m))),
+            tile(t("sleep_end_track"), "album", () => deps.timer.startEndOfTrack(), st.mode === "end_track"),
+            tile(t("sleep_end_queue"), "queue", () => deps.timer.startEndOfQueue(), st.mode === "end_queue"),
+          ),
+          h("div", { class: "ob-sleep-custom" },
+            h("span", { class: "ob-sleep-custom-lbl" }, t("sleep_custom")),
+            h("div", { class: "ob-sleep-stepper" },
+              IconButton("minus", "−5", () => step(-5), { size: 16 }),
+              customVal,
+              IconButton("add", "+5", () => step(5), { size: 16 }),
+            ),
+            Button(t("apply"), () => { deps.timer.startMinutes(custom); renderBody(); }, { variant: "primary" }),
+          ),
         ),
       );
       return;

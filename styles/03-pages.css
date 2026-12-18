@@ -252,3 +252,29 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-trackList-trackListRow { transition: none !important; contain: layout style; }
 .main-trackList-trackListRow:hover { box-shadow: none; }
 .main-trackList-indexable { scroll-behavior: auto; }
+
+/* ---- Light schemes: Spotify paints dark scrims over the home header and filter chips (made for dark UIs) ---- */
+html[data-ob-scheme="light"] .main-home-homeHeader { background-image: none !important; background-color: var(--ob-bg) !important; }
+html[data-ob-scheme="light"] .main-home-filterChipsSection::after,
+html[data-ob-scheme="light"] .main-home-filterChipsSection::before { display: none !important; }
+html[data-ob-scheme="light"] .main-entityHeader-container .main-entityHeader-title,
+html[data-ob-scheme="light"] .main-entityHeader-container h1 { color: var(--ob-text) !important; text-shadow: none; }
+html[data-ob-scheme="light"] .main-entityHeader-withBackgroundImage::after { background: linear-gradient(to top, rgba(255,255,255,.65), rgba(255,255,255,0) 60%) !important; }
+html[data-ob-scheme="light"] .main-entityHeader-withBackgroundImage .main-entityHeader-title,
+html[data-ob-scheme="light"] .main-entityHeader-withBackgroundImage h1 { color: #fff !important; text-shadow: 0 2px 22px rgba(0,0,0,.55); }
+html[data-ob-scheme="light"] [class*="legacy-chip"]:not([aria-checked="true"]):not([class*="selected"]) { background-color: var(--ob-surface-3) !important; color: var(--ob-text) !important; }
+html[data-ob-scheme="light"] .notistack-Snackbar [class*="legacy-box--elevated"] { background-color: var(--ob-surface-1) !important; }
+html[data-ob-scheme="light"] .ob-focus-bar, html[data-ob-scheme="light"] .ob-menu { background-color: var(--ob-surface-1); color: var(--ob-text); }
+html[data-ob-scheme="light"] .main-entityHeader-container:not(.main-entityHeader-withBackgroundImage),
+html[data-ob-scheme="light"] .main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) * { --text-subdued: var(--ob-subtext); }
+html[data-ob-scheme="light"] .main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) .main-entityHeader-metaData,
+html[data-ob-scheme="light"] .main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) [class*="metaData"] { color: var(--ob-subtext) !important; }
+html[data-ob-scheme="light"] .main-actionBar-ActionBarRow, html[data-ob-scheme="light"] .main-actionBar-ActionBarRow button, html[data-ob-scheme="light"] .main-actionBar-ActionBarRow svg { color: var(--ob-text) !important; }
+
+/* Browse / search category tiles: quieter colour, consistent radius, full colour on hover */
+.Root__main-view a[href*="/genre/"], .Root__main-view a[href^="/section/"] { border-radius: var(--ob-radius); overflow: hidden; }
+.Root__main-view a[href*="/genre/"] > *, .Root__main-view a[href^="/section/"] > * { filter: saturate(.62) brightness(.9); transition: filter var(--ob-dur-norm) var(--ob-ease); }
+.Root__main-view a[href*="/genre/"]:hover > *, .Root__main-view a[href^="/section/"]:hover > * { filter: none; }
+/* Home shelves: even card surfaces and spacing */
+.main-card-card, [data-testid="card"] { border-radius: var(--ob-radius); transition: background-color var(--ob-dur-fast) var(--ob-ease); }
+.main-card-card:hover { background-color: var(--ob-surface-2); }

@@ -459,3 +459,21 @@
 .ob-shuffle-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ob-s3); }
 .ob-shuffle-note { margin: 0; font-size: 12.5px; color: var(--ob-subtext); line-height: 1.45; }
 .ob-shuffle-more { padding: 6px var(--ob-s3); font-size: 12px; color: var(--ob-muted); }
+
+/* ---- Sleep timer control surface ---- */
+.ob-sleep { display: flex; flex-direction: column; gap: var(--ob-s5); max-width: 640px; }
+.ob-sleep-hero { display: flex; align-items: center; gap: var(--ob-s6); padding: var(--ob-s5); border-radius: var(--ob-radius); background-color: var(--ob-surface-2); }
+.ob-sleep-ring { --p: 0%; flex: none; width: 168px; height: 168px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--ob-accent) var(--p), var(--ob-surface-3) 0); transition: background var(--ob-dur-norm) linear; }
+.ob-sleep-ring-in { width: 148px; height: 148px; border-radius: 50%; background-color: var(--ob-surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 14px; }
+.ob-sleep-clock { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.ob-sleep-sub { font-size: 11.5px; color: var(--ob-subtext); text-transform: uppercase; letter-spacing: .06em; margin-top: 2px; }
+.ob-sleep-hint { margin: 0; color: var(--ob-subtext); line-height: 1.5; max-width: 32ch; }
+.ob-sleep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--ob-s3); }
+.ob-sleep-tile { display: flex; align-items: center; gap: var(--ob-s3); padding: 14px 16px; border: 1px solid var(--ob-border-subtle); border-radius: var(--ob-radius-sm); background: var(--ob-surface-2); color: var(--ob-text); font-size: 14px; font-weight: 600; text-align: start; cursor: pointer; transition: background-color var(--ob-dur-fast) var(--ob-ease), border-color var(--ob-dur-fast) var(--ob-ease); }
+.ob-sleep-tile:hover { background: var(--ob-surface-3); }
+.ob-sleep-tile.is-on { border-color: var(--ob-accent); }
+.ob-sleep-custom { display: flex; align-items: center; gap: var(--ob-s4); flex-wrap: wrap; padding: var(--ob-s4); border-radius: var(--ob-radius-sm); background: var(--ob-surface-2); }
+.ob-sleep-custom-lbl { font-weight: 600; margin-inline-end: auto; }
+.ob-sleep-stepper { display: inline-flex; align-items: center; gap: var(--ob-s2); }
+.ob-sleep-custom-val { min-width: 72px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
