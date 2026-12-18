@@ -30,7 +30,6 @@ html.ob-fullscreen .main-globalNav-globalNav {
 .Root__globalNav [role="combobox"],
 .main-globalNav-historyButtons,
 .main-topBar-historyButtons,
-.main-globalNav-searchSection,
 .main-globalNav-rightSection,
 .main-topBar-topbarContentRight,
 .Root__globalNav [data-testid],
@@ -153,4 +152,17 @@ html.ob-focus-mode .Root__right-sidebar {
 html.ob-focus-mode .Root__nav-bar:hover,
 html.ob-focus-mode .Root__right-sidebar:hover {
   opacity: 1;
+}
+
+/* Spotify's search section is an absolutely positioned full-width layer that sits above the
+   statically positioned history/right sections. It must be click-through; only its search
+   container takes pointer events. (Previously forced to pointer-events:auto, which swallowed
+   every control to its left/right - verified with elementFromPoint at runtime.) */
+.main-globalNav-searchSection {
+  pointer-events: none;
+}
+.main-globalNav-searchContainer,
+.main-globalNav-searchContainer * {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
 }

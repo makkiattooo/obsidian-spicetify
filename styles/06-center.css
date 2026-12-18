@@ -268,3 +268,22 @@ html[data-ob-center-active="true"] .Root__right-sidebar > :not(.ob-center):not(.
 .ob-queue-row:focus-within .ob-queue-actions {
   opacity: 1;
 }
+
+/* Playback Center: icon-only tabs, artist/album link rows */
+.ob-center-tab { min-width: 40px; justify-content: center; padding-inline: 10px; }
+.ob-np-links { display: flex; flex-direction: column; gap: 2px; margin-top: var(--ob-s3); }
+.ob-np-link {
+  display: flex; align-items: center; gap: var(--ob-s3);
+  width: 100%; padding: 8px 10px; border: 0; border-radius: var(--ob-radius-sm);
+  background: transparent; color: var(--ob-text); text-align: start; cursor: pointer;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-np-link:hover { background-color: var(--ob-surface-2); }
+.ob-np-link-ic, .ob-np-link-art {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: var(--ob-radius-sm); background-color: var(--ob-surface-2); color: var(--ob-subtext); object-fit: cover;
+}
+.ob-np-link-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ob-np-link-kicker { font-size: 11px; color: var(--ob-subtext); text-transform: uppercase; letter-spacing: .06em; }
+.ob-np-link-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob-np-link svg:last-child { color: var(--ob-subtext); flex: none; }

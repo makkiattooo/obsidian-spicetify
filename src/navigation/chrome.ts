@@ -125,7 +125,7 @@ export class ChromeController {
       if (container) {
         this.libBarEl?.remove();
         const chip = (ic: Parameters<typeof icon>[0], label: string, fn: () => void) =>
-          h("button", { type: "button", class: "ob-lib-chip", onClick: fn }, icon(ic, { size: 16 }), label);
+          h("button", { type: "button", class: "ob-lib-chip is-icon", title: label, "aria-label": label, onClick: fn }, icon(ic, { size: 20 }));
         this.libBarEl = h(
           "div",
           { class: "ob-lib-shortcuts", role: "navigation", "aria-label": t("app_name") },

@@ -306,6 +306,8 @@
     dock_layout_compact: "Compact single-row",
     // Playback Center
     center_title: "Playback Center",
+    center_artist: "Artist",
+    center_album: "Album",
     center_tab_now: "Now Playing",
     center_tab_lyrics: "Lyrics",
     center_tab_queue: "Queue",
@@ -819,6 +821,8 @@
     dock_layout_compact: "Kompaktowy jednorzędowy",
     // Playback Center
     center_title: "Centrum odtwarzania",
+    center_artist: "Wykonawca",
+    center_album: "Album",
     center_tab_now: "Teraz odtwarzane",
     center_tab_lyrics: "Tekst",
     center_tab_queue: "Kolejka",
@@ -3662,7 +3666,7 @@
         const container = lib?.querySelector(".main-yourLibraryX-libraryContainer") ?? lib;
         if (container) {
           this.libBarEl?.remove();
-          const chip = (ic, label, fn) => h("button", { type: "button", class: "ob-lib-chip", onClick: fn }, icon(ic, { size: 16 }), label);
+          const chip = (ic, label, fn) => h("button", { type: "button", class: "ob-lib-chip is-icon", title: label, "aria-label": label, onClick: fn }, icon(ic, { size: 20 }));
           this.libBarEl = h(
             "div",
             { class: "ob-lib-shortcuts", role: "navigation", "aria-label": t("app_name") },
@@ -4344,6 +4348,7 @@
       const volGroup = h("div", { class: "ob-dock-vol" }, this.volBtn, this.volInput);
       this.timerBadge = h("button", { type: "button", class: "ob-dock-timer-badge", style: "display:none", title: t("sleep_title"), onClick: () => this.cb.openSleepSettings() }, icon("timer", { size: 16 }), h("span", null, ""));
       const lyricsBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_lyrics"), "aria-label": t("dock_lyrics"), onClick: () => this.cb.toggleCenter("lyrics") }, icon("lyrics", { size: 20 }));
+      const cinematicBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_cinematic"), "aria-label": t("dock_cinematic"), onClick: () => this.cb.openCinematic() }, icon("cinematic", { size: 20 }));
       const queueBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_queue"), "aria-label": t("dock_queue"), onClick: () => this.cb.toggleCenter("queue") }, icon("queue", { size: 20 }));
       const connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_connect"), "aria-label": t("dock_connect"), onClick: () => this.platform.clickNative("connectButton") }, icon("connect", { size: 20 }));
       const overflowBtn = h("button", {
@@ -4373,7 +4378,7 @@
           { label: t("nav_focus"), iconName: "focus", onSelect: () => this.cb.toggleFocus() }
         ], "right", true);
       });
-      const utils = h("div", { class: "ob-dock-utils" }, this.timerBadge, lyricsBtn, queueBtn, connectBtn, overflowBtn);
+      const utils = h("div", { class: "ob-dock-utils" }, this.timerBadge, lyricsBtn, queueBtn, cinematicBtn, connectBtn, overflowBtn);
       const trackGroup = h("div", { class: "ob-dock-track" }, artBtn, meta, this.favBtn);
       this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, transport, timeline, volGroup, utils);
     }
@@ -4663,7 +4668,7 @@
       try {
         this.tabBtns.clear();
         const mkTab = (id, ic, label) => {
-          const b = h("button", { type: "button", role: "tab", class: "ob-center-tab", "aria-selected": "false", onClick: () => {
+          const b = h("button", { type: "button", role: "tab", class: "ob-center-tab", title: label, "aria-label": label, "aria-selected": "false", onClick: () => {
             this.nativeMode = false;
             this.activeTab = id;
             this.root?.classList.remove("is-native-mode");
@@ -4671,7 +4676,7 @@
             if (this.bodyEl) this.bodyEl.style.display = "";
             this.updateTabButtons();
             this.renderActive();
-          } }, icon(ic, { size: 16 }), label);
+          } }, icon(ic, { size: 20 }));
           this.tabBtns.set(id, b);
           return b;
         };
@@ -4755,25 +4760,25 @@
       const art = h("div", { class: "ob-np-art" }, tr.image ? h("img", { src: tr.image, alt: tr.album || tr.title }) : null);
       const title = h("h2", { class: "ob-np-title" }, tr.title || t("unknown_track"));
       const sub = h("p", { class: "ob-np-sub" }, `${artistLine(tr) || t("unknown_artist")}${tr.album ? ` · ${tr.album}` : ""}`);
-      const actions = h(
-        "div",
-        { class: "ob-np-actions" },
-        Button(t("center_open_cinematic"), () => this.cb.openCinematic(), { variant: "primary", iconName: "cinematic" }),
-        tr.artists[0]?.uri ? Button(t("center_open_artist"), () => {
-          const p = this.platform.uriToPath(tr.artists[0].uri);
-          if (p) this.platform.navigate(p);
-        }, { iconName: "artist" }) : null,
-        tr.albumUri ? Button(t("center_open_album"), () => {
-          const p = this.platform.uriToPath(tr.albumUri);
-          if (p) this.platform.navigate(p);
-        }, { iconName: "album" }) : null
-      );
-      const insightsCard = h(
-        "div",
-        { class: "ob-card" },
-        h("div", { class: "ob-card-title" }, t("center_insights_title"), h("span", { class: "ob-badge" }, t("local_data_badge"))),
-        h("div", { style: "font-size:12.5px;color:var(--ob-subtext)" }, t("loading"))
-      );
+      const go = (uri) => {
+        const p = this.platform.uriToPath(uri);
+        if (p) this.platform.navigate(p);
+      };
+      const artistRows = tr.artists.filter((a) => a.uri).map((a) => h(
+        "button",
+        { type: "button", class: "ob-np-link", title: a.name, onClick: () => go(a.uri) },
+        h("span", { class: "ob-np-link-ic" }, icon("artist", { size: 20 })),
+        h("span", { class: "ob-np-link-text" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), h("span", { class: "ob-np-link-name" }, a.name)),
+        icon("chevronRight", { size: 20 })
+      ));
+      const albumRow = tr.albumUri && tr.album ? h(
+        "button",
+        { type: "button", class: "ob-np-link", title: tr.album, onClick: () => go(tr.albumUri) },
+        tr.image ? h("img", { class: "ob-np-link-art", src: tr.image, alt: "" }) : h("span", { class: "ob-np-link-ic" }, icon("album", { size: 20 })),
+        h("span", { class: "ob-np-link-text" }, h("span", { class: "ob-np-link-kicker" }, t("center_album")), h("span", { class: "ob-np-link-name" }, tr.album)),
+        icon("chevronRight", { size: 20 })
+      ) : null;
+      const links = h("div", { class: "ob-np-links" }, ...artistRows, albumRow);
       const nextTrack = queue2.model.next;
       const upNextCard = nextTrack ? h(
         "div",
@@ -4781,28 +4786,8 @@
         h("div", { class: "ob-card-title" }, t("center_up_next")),
         this.renderQueueRow(nextTrack, false, -1, [])
       ) : null;
-      this.bodyEl.append(art, h("div", null, title, sub), actions, insightsCard);
+      this.bodyEl.append(art, h("div", null, title, sub), links);
       if (upNextCard) this.bodyEl.append(upNextCard);
-      const signals = await this.history.getSignals();
-      if (!insightsCard.isConnected) return;
-      const s = signals.get(tr.uri);
-      insightsCard.lastElementChild?.remove();
-      if (!s) {
-        insightsCard.append(h("div", { style: "font-size:12.5px;color:var(--ob-subtext)" }, t("center_insights_none")));
-      } else {
-        const loc = locale();
-        const cell = (val, lbl) => h("div", { class: "ob-insight-cell" }, h("span", { class: "ob-insight-val" }, val), h("span", { class: "ob-insight-lbl" }, lbl));
-        insightsCard.append(h(
-          "div",
-          { class: "ob-insights-grid" },
-          cell(String(s.plays), t("center_insights_plays")),
-          cell(formatDuration(s.listenedMs, loc), t("center_insights_time")),
-          cell(formatPercent(s.plays ? s.completed / s.plays : NaN, loc), t("center_insights_completion")),
-          cell(String(s.skips), t("center_insights_skips")),
-          cell(formatDate(s.firstPlayed, loc), t("center_insights_first")),
-          cell(s.lastPlayed ? formatDate(s.lastPlayed, loc) : "—", t("center_insights_last"))
-        ));
-      }
     }
     async renderLyrics(snap) {
       if (!this.bodyEl) return;
@@ -4916,9 +4901,6 @@
         )
       );
       this.bodyEl.append(summary);
-      if (qSnap.current) {
-        this.bodyEl.append(h("div", { class: "ob-card-title" }, t("center_queue_now")), this.renderQueueRow(qSnap.current, false, -1, []));
-      }
       if (qSnap.next.length === 0) {
         this.bodyEl.append(EmptyState(
           "queue",

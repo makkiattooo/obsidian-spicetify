@@ -346,7 +346,6 @@ html.ob-fullscreen .main-globalNav-globalNav {
 .Root__globalNav [role="combobox"],
 .main-globalNav-historyButtons,
 .main-topBar-historyButtons,
-.main-globalNav-searchSection,
 .main-globalNav-rightSection,
 .main-topBar-topbarContentRight,
 .Root__globalNav [data-testid],
@@ -471,6 +470,19 @@ html.ob-focus-mode .Root__right-sidebar:hover {
   opacity: 1;
 }
 
+/* Spotify's search section is an absolutely positioned full-width layer that sits above the
+   statically positioned history/right sections. It must be click-through; only its search
+   container takes pointer events. (Previously forced to pointer-events:auto, which swallowed
+   every control to its left/right - verified with elementFromPoint at runtime.) */
+.main-globalNav-searchSection {
+  pointer-events: none;
+}
+.main-globalNav-searchContainer,
+.main-globalNav-searchContainer * {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+
 /* ---- 02-library.css ---- */
 /* Obsidian Library Explorer (Left Sidebar) */
 .Root__nav-bar,
@@ -571,6 +583,8 @@ html[data-ob-hide-podcasts="true"] section[aria-label*="Podcast"],
 html[data-ob-hide-podcasts="true"] section[aria-label*="podcast"] {
   display: none;
 }
+
+.ob-lib-chip.is-icon { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: var(--ob-radius-sm); border-color: transparent; background: transparent; }
 
 /* ---- 03-pages.css ---- */
 /*
@@ -1701,6 +1715,25 @@ html[data-ob-center-active="true"] .Root__right-sidebar > :not(.ob-center):not(.
 .ob-queue-row:focus-within .ob-queue-actions {
   opacity: 1;
 }
+
+/* Playback Center: icon-only tabs, artist/album link rows */
+.ob-center-tab { min-width: 40px; justify-content: center; padding-inline: 10px; }
+.ob-np-links { display: flex; flex-direction: column; gap: 2px; margin-top: var(--ob-s3); }
+.ob-np-link {
+  display: flex; align-items: center; gap: var(--ob-s3);
+  width: 100%; padding: 8px 10px; border: 0; border-radius: var(--ob-radius-sm);
+  background: transparent; color: var(--ob-text); text-align: start; cursor: pointer;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-np-link:hover { background-color: var(--ob-surface-2); }
+.ob-np-link-ic, .ob-np-link-art {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: var(--ob-radius-sm); background-color: var(--ob-surface-2); color: var(--ob-subtext); object-fit: cover;
+}
+.ob-np-link-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ob-np-link-kicker { font-size: 11px; color: var(--ob-subtext); text-transform: uppercase; letter-spacing: .06em; }
+.ob-np-link-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob-np-link svg:last-child { color: var(--ob-subtext); flex: none; }
 
 /* ---- 07-cinematic.css ---- */
 /*

@@ -135,6 +135,8 @@ export const pl: Record<string, string> = {
 
   // Playback Center
   center_title: "Centrum odtwarzania",
+  center_artist: "Wykonawca",
+  center_album: "Album",
   center_tab_now: "Teraz odtwarzane",
   center_tab_lyrics: "Tekst",
   center_tab_queue: "Kolejka",

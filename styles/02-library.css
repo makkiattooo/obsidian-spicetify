@@ -97,3 +97,5 @@ html[data-ob-hide-podcasts="true"] section[aria-label*="Podcast"],
 html[data-ob-hide-podcasts="true"] section[aria-label*="podcast"] {
   display: none;
 }
+
+.ob-lib-chip.is-icon { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: var(--ob-radius-sm); border-color: transparent; background: transparent; }
