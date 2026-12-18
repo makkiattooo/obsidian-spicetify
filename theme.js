@@ -501,6 +501,8 @@
     group_spotify: "Spotify experience",
     group_playback: "Playback",
     group_application: "Application",
+    library_tabs: "Library filters",
+    library_all: "All",
     settings_search: "Search settings…",
     settings_no_results: "No settings match your search.",
     settings_reset_cat: "Reset section",
@@ -1025,6 +1027,8 @@
     group_spotify: "Spotify",
     group_playback: "Odtwarzanie",
     group_application: "Aplikacja",
+    library_tabs: "Filtry Biblioteki",
+    library_all: "Wszystko",
     settings_search: "Szukaj w ustawieniach…",
     settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
     settings_reset_cat: "Resetuj sekcję",
@@ -3744,6 +3748,116 @@
       this.libBarEl?.remove();
       this.barEl = null;
       this.libBarEl = null;
+      this.scope.dispose();
+    }
+  };
+
+  // src/navigation/libTabs.ts
+  var CHIP = ".legacy-chip, [class*='legacy-chip']";
+  var LibraryTabs = class {
+    scope = new Scope("lib-tabs");
+    bar = null;
+    strip = null;
+    raf = 0;
+    sig = "";
+    init() {
+      if (typeof document === "undefined") return;
+      let tries = 0;
+      const stop = this.scope.interval(() => {
+        tries++;
+        if (this.mount()) stop();
+        else if (tries > 60) stop();
+      }, 400);
+      this.mount();
+    }
+    options() {
+      const root = q("leftSidebar");
+      if (!root) return [];
+      return [...root.querySelectorAll("[role='option']")].filter((o) => o.querySelector(CHIP));
+    }
+    mount() {
+      const opts = this.options();
+      if (!opts.length) return false;
+      const holder = opts[0].parentElement?.parentElement ?? opts[0].parentElement;
+      const host = holder?.parentElement;
+      if (!holder || !host) return false;
+      this.strip = holder;
+      holder.classList.add("ob-native-chips");
+      if (!this.bar || !this.bar.isConnected) {
+        this.bar = h("div", { class: "ob-lib-tabs", role: "tablist", "aria-label": t("library_tabs") });
+        host.insertBefore(this.bar, holder);
+      }
+      this.sync(true);
+      this.scope.observe(holder, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-checked", "aria-pressed", "class"] }, () => this.schedule());
+      return true;
+    }
+    schedule() {
+      if (this.raf) return;
+      this.raf = requestAnimationFrame(() => {
+        this.raf = 0;
+        this.sync(false);
+      });
+    }
+    labelOf(o) {
+      return (o.textContent || "").trim();
+    }
+    checkedOf(o) {
+      const c = o.querySelector(CHIP);
+      return c?.getAttribute("aria-checked") === "true" || c?.getAttribute("aria-pressed") === "true" || /selected|checked/i.test(c?.className ?? "");
+    }
+    /** Full label set, remembered while no chip is active (Spotify hides the other chips once one is selected). */
+    known = (() => {
+      try {
+        const v = JSON.parse(localStorage.getItem("obsidian:lib-tabs") || "[]");
+        return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 12) : [];
+      } catch {
+        return [];
+      }
+    })();
+    select(label) {
+      const find = () => this.options().find((o) => this.labelOf(o) === label);
+      const active = this.options().find((o) => this.checkedOf(o));
+      const target = find();
+      if (active && this.labelOf(active) === label) return;
+      if (active) active.querySelector(CHIP)?.click();
+      const pick2 = (n) => {
+        const o = find();
+        if (o && !this.checkedOf(o)) o.querySelector(CHIP)?.click();
+        else if (!o && n < 8) this.scope.timeout(() => pick2(n + 1), 60);
+      };
+      if (active || !target) this.scope.timeout(() => pick2(0), 60);
+      else target.querySelector(CHIP)?.click();
+    }
+    sync(force) {
+      if (!this.bar) return;
+      const opts = this.options();
+      const anyChecked = opts.some((o) => this.checkedOf(o));
+      if (!anyChecked && opts.length) {
+        this.known = opts.map((o) => this.labelOf(o));
+        try {
+          localStorage.setItem("obsidian:lib-tabs", JSON.stringify(this.known));
+        } catch {
+        }
+      }
+      const labels = this.known.length ? this.known : opts.map((o) => this.labelOf(o));
+      const activeLabel = opts.find((o) => this.checkedOf(o));
+      const active = activeLabel ? this.labelOf(activeLabel) : "";
+      const sig = `${labels.join("|")}#${active}`;
+      if (!force && sig === this.sig) return;
+      this.sig = sig;
+      while (this.bar.firstChild) this.bar.removeChild(this.bar.firstChild);
+      this.bar.append(h("button", { type: "button", role: "tab", class: `ob-lib-tab${active ? "" : " is-active"}`, "aria-selected": String(!active), onClick: () => {
+        this.options().find((o) => this.checkedOf(o))?.querySelector(CHIP)?.click();
+      } }, t("library_all")));
+      for (const label of labels) {
+        const on = label === active;
+        this.bar.append(h("button", { type: "button", role: "tab", class: `ob-lib-tab${on ? " is-active" : ""}`, "aria-selected": String(on), onClick: () => this.select(label) }, label));
+      }
+    }
+    dispose() {
+      if (this.raf) cancelAnimationFrame(this.raf);
+      this.bar?.remove();
+      this.strip?.classList.remove("ob-native-chips");
       this.scope.dispose();
     }
   };
@@ -6745,6 +6859,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
     chrome;
     titlebar = new TitlebarGuard();
     mini;
+    libTabs = new LibraryTabs();
     dock;
     center;
     cinematic;
@@ -6829,6 +6944,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       this.bootModule("history", () => this.history.init());
       this.bootModule("chrome", () => this.chrome.init());
       this.bootModule("titlebar", () => this.titlebar.init());
+      this.bootModule("libtabs", () => this.libTabs.init());
       this.bootModule("dock", () => this.dock.init());
       this.bootModule("center", () => this.center.init());
       this.scope.add(this.store.events.on("change", ({ next, keys }) => {
@@ -6950,6 +7066,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       this.center.dispose();
       this.mini.dispose();
       this.dock.dispose();
+      this.libTabs.dispose();
       this.titlebar.dispose();
       this.chrome.dispose();
       this.layout.dispose();

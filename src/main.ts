@@ -18,6 +18,7 @@ import { HistoryDB } from "./history/db.ts";
 import { SleepTimer } from "./playback/sleepTimer.ts";
 import { FocusMode } from "./playback/focusMode.ts";
 import { ChromeController, type WorkspaceId } from "./navigation/chrome.ts";
+import { LibraryTabs } from "./navigation/libTabs.ts";
 import { TitlebarGuard } from "./navigation/titlebar.ts";
 import { MiniPlayer } from "./miniplayer/mini.ts";
 import { PlaybackDock } from "./playback/dock.ts";
@@ -42,6 +43,7 @@ export class ObsidianApp {
   readonly chrome: ChromeController;
   readonly titlebar = new TitlebarGuard();
   mini!: MiniPlayer;
+  readonly libTabs = new LibraryTabs();
   readonly dock: PlaybackDock;
   readonly center: PlaybackCenter;
   readonly cinematic: CinematicView;
@@ -134,6 +136,7 @@ export class ObsidianApp {
     this.bootModule("history", () => this.history.init());
     this.bootModule("chrome", () => this.chrome.init());
     this.bootModule("titlebar", () => this.titlebar.init());
+    this.bootModule("libtabs", () => this.libTabs.init());
     this.bootModule("dock", () => this.dock.init());
     this.bootModule("center", () => this.center.init());
 
@@ -252,6 +255,7 @@ export class ObsidianApp {
     this.center.dispose();
     this.mini.dispose();
     this.dock.dispose();
+    this.libTabs.dispose();
     this.titlebar.dispose();
     this.chrome.dispose();
     this.layout.dispose();

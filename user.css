@@ -592,6 +592,20 @@ html[data-ob-hide-podcasts="true"] section[aria-label*="podcast"] {
 
 .ob-lib-chip.is-icon { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: var(--ob-radius-sm); border-color: transparent; background: transparent; }
 
+/* Library tabs (drive the native chips; native chip strip stays in the DOM, hidden) */
+.ob-native-chips { position: absolute !important; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.ob-lib-tabs { display: flex; gap: 2px; padding: 0 var(--ob-s3); overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--ob-border-subtle); }
+.ob-lib-tabs::-webkit-scrollbar { display: none; }
+.ob-lib-tab {
+  position: relative; flex: none; height: 38px; padding: 0 9px; border: 0; background: transparent;
+  color: var(--ob-subtext); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-lib-tab:hover { color: var(--ob-text); }
+.ob-lib-tab.is-active { color: var(--ob-text); }
+.ob-lib-tab.is-active::after { content: ""; position: absolute; inset-inline: 10px; bottom: -1px; height: 2px; border-radius: 2px; background-color: var(--ob-accent); }
+.ob-lib-tabs { mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
+
 /* ---- 03-pages.css ---- */
 /*
  * Home Page Restoration & Cohesive Artist / Album / Playlist Redesign.
@@ -811,6 +825,15 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-entityHeader-metaData > :not([data-separator]):not(:first-child) { margin-inline-start: 14px; }
 .main-entityHeader-metaData > :not([data-separator]):not(:first-child)::before { content: none; }
 .main-entityHeader-container { height: clamp(236px, 25vh, 268px) !important; }
+
+/* ---- Artist hero (5.2.0): readable name over a scrim, bounded height ---- */
+.main-entityHeader-withBackgroundImage { height: clamp(260px, 34vh, 360px) !important; min-height: 0 !important; }
+.main-entityHeader-withBackgroundImage .main-entityHeader-background,
+.main-entityHeader-withBackgroundImage .main-entityHeader-backgroundImage { background-position: center 25% !important; background-size: cover !important; }
+.main-entityHeader-withBackgroundImage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(0,0,0,.72) 0%, rgba(0,0,0,.25) 45%, rgba(0,0,0,0) 100%); }
+.main-entityHeader-withBackgroundImage > * { position: relative; z-index: 1; }
+.main-entityHeader-withBackgroundImage .main-entityHeader-title,
+.main-entityHeader-withBackgroundImage h1 { font-size: clamp(44px, 5.4vw, 84px) !important; line-height: 1 !important; letter-spacing: -0.03em; text-shadow: 0 2px 24px rgba(0,0,0,.45); }
 
 /* ---- 04-menus-controls.css ---- */
 /*
@@ -2613,3 +2636,16 @@ html.ob-cine-open body > *:not(.ob-cine) * { -webkit-app-region: no-drag !import
 .ob-slider-wrap { min-width: 260px; gap: var(--ob-s3); }
 .ob-slider-val { min-width: 52px; text-align: end; font-weight: 600; color: var(--ob-text); font-variant-numeric: tabular-nums; }
 .ob-ws-mode { margin: 0 var(--ob-s2); }
+
+/* ---- History table: readable, quiet status ---- */
+.ob-table { font-size: 14px; border-collapse: separate; border-spacing: 0; }
+.ob-table th { position: sticky; top: 0; z-index: 1; background-color: var(--ob-surface-1); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; padding: var(--ob-s3); }
+.ob-table td { padding: 10px var(--ob-s3); border-bottom: 1px solid var(--ob-border-subtle); }
+.ob-table tbody tr:hover td { background-color: var(--ob-surface-2); }
+.ob-table td:nth-child(3) { text-align: end; width: 90px; }
+.ob-table td:nth-child(4) { white-space: nowrap; }
+.ob-table td:nth-child(5) { white-space: nowrap; width: 150px; }
+.ob-table .ob-badge { background: transparent; border: 0; padding: 0; font-size: 12.5px; color: var(--ob-text); }
+.ob-table .ob-badge + .ob-badge { color: var(--ob-muted); margin-inline-start: 8px; }
+.ob-table .ob-badge + .ob-badge::before { content: "· "; }
+.ob-workspace .ob-ws-container { max-width: none; }

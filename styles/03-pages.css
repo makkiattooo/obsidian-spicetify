@@ -216,3 +216,12 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-entityHeader-metaData > :not([data-separator]):not(:first-child) { margin-inline-start: 14px; }
 .main-entityHeader-metaData > :not([data-separator]):not(:first-child)::before { content: none; }
 .main-entityHeader-container { height: clamp(236px, 25vh, 268px) !important; }
+
+/* ---- Artist hero (5.2.0): readable name over a scrim, bounded height ---- */
+.main-entityHeader-withBackgroundImage { height: clamp(260px, 34vh, 360px) !important; min-height: 0 !important; }
+.main-entityHeader-withBackgroundImage .main-entityHeader-background,
+.main-entityHeader-withBackgroundImage .main-entityHeader-backgroundImage { background-position: center 25% !important; background-size: cover !important; }
+.main-entityHeader-withBackgroundImage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(0,0,0,.72) 0%, rgba(0,0,0,.25) 45%, rgba(0,0,0,0) 100%); }
+.main-entityHeader-withBackgroundImage > * { position: relative; z-index: 1; }
+.main-entityHeader-withBackgroundImage .main-entityHeader-title,
+.main-entityHeader-withBackgroundImage h1 { font-size: clamp(44px, 5.4vw, 84px) !important; line-height: 1 !important; letter-spacing: -0.03em; text-shadow: 0 2px 24px rgba(0,0,0,.45); }

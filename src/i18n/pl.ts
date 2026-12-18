@@ -339,6 +339,8 @@ export const pl: Record<string, string> = {
   group_spotify: "Spotify",
   group_playback: "Odtwarzanie",
   group_application: "Aplikacja",
+  library_tabs: "Filtry Biblioteki",
+  library_all: "Wszystko",
   settings_search: "Szukaj w ustawieniach…",
   settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
   settings_reset_cat: "Resetuj sekcję",

@@ -99,3 +99,17 @@ html[data-ob-hide-podcasts="true"] section[aria-label*="podcast"] {
 }
 
 .ob-lib-chip.is-icon { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: var(--ob-radius-sm); border-color: transparent; background: transparent; }
+
+/* Library tabs (drive the native chips; native chip strip stays in the DOM, hidden) */
+.ob-native-chips { position: absolute !important; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.ob-lib-tabs { display: flex; gap: 2px; padding: 0 var(--ob-s3); overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--ob-border-subtle); }
+.ob-lib-tabs::-webkit-scrollbar { display: none; }
+.ob-lib-tab {
+  position: relative; flex: none; height: 38px; padding: 0 9px; border: 0; background: transparent;
+  color: var(--ob-subtext); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-lib-tab:hover { color: var(--ob-text); }
+.ob-lib-tab.is-active { color: var(--ob-text); }
+.ob-lib-tab.is-active::after { content: ""; position: absolute; inset-inline: 10px; bottom: -1px; height: 2px; border-radius: 2px; background-color: var(--ob-accent); }
+.ob-lib-tabs { mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
