@@ -4,7 +4,7 @@
  * capability first and fails soft (returns null/false) instead of throwing.
  */
 import { Emitter, type Disposer } from "../core/lifecycle.ts";
-import { safeImageUrl } from "../core/dom.ts";
+import { safeImageUrl, sanitizeText } from "../core/dom.ts";
 import { normalizeTrack, trackId, type Track } from "./track.ts";
 import { q, type SelectorKey } from "./selectors.ts";
 import { buildQueueModel, type QueueModel } from "../queue/parse.ts";
@@ -270,6 +270,42 @@ export class SpotifyPlatform {
       return true;
     } catch (e) {
       console.warn("[Obsidian] playInContext failed", e);
+      return false;
+    }
+  }
+
+  /* ---------------- Spotify Connect (real devices; the native popover cannot be anchored to our hidden bar) ---------------- */
+  /** Devices from Platform.ConnectDevicesAPI (name, type, active, enabled). Empty when the API is unavailable. */
+  async connectDevices(): Promise<{ id: string; name: string; type: string; active: boolean; local: boolean; disabled: boolean }[]> {
+    const D = S()?.Platform?.ConnectDevicesAPI;
+    if (typeof D?.getDevices !== "function") return [];
+    try {
+      const list: any[] = (await D.getDevices()) ?? [];
+      return list.map((d) => ({
+        id: String(d.connectStateId || d.id || ""),
+        name: sanitizeText(d.name ?? "", 80) || "—",
+        type: String(d.type ?? "").toLowerCase(),
+        active: !!d.isActive,
+        local: !!d.isLocal,
+        disabled: !!d.isDisabled,
+      })).filter((d) => d.id);
+    } catch (e) {
+      console.warn("[Obsidian] getDevices failed", e);
+      return [];
+    }
+  }
+
+  /** Moves playback to a device (this computer: pull; others: Connect transfer). Returns false on failure. */
+  async connectTransfer(dev: { id: string; local: boolean; active: boolean }): Promise<boolean> {
+    const T = S()?.Platform?.ConnectTransferAPI;
+    if (dev.active) return true;
+    try {
+      if (dev.local && typeof T?.pullToLocalDevice === "function") await T.pullToLocalDevice(undefined, 0);
+      else if (typeof T?.transferPlayback === "function") await T.transferPlayback(dev.id, undefined);
+      else return false;
+      return true;
+    } catch (e) {
+      console.warn("[Obsidian] transfer failed", e);
       return false;
     }
   }

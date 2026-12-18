@@ -527,6 +527,14 @@
     opt_focus_sidebars: "Sidebars",
     opt_focus_all: "Sidebars and top bar",
     s_focusDim: "Focus dimming",
+    dock_this_device: "This computer",
+    dock_no_devices: "No devices found",
+    dock_transfer_failed: "Could not switch device",
+    layout_resize_v: "Resize height",
+    layout_release_extend: "Release to extend to the bottom",
+    layout_release_retract: "Release to give space back",
+    layout_drag_up: "Drag up to shorten",
+    layout_drag_down: "Drag down to extend",
     settings_search: "Search settings…",
     settings_no_results: "No settings match your search.",
     settings_reset_cat: "Reset section",
@@ -1088,6 +1096,14 @@
     opt_focus_sidebars: "Panele boczne",
     opt_focus_all: "Panele i górny pasek",
     s_focusDim: "Przyciemnienie w skupieniu",
+    dock_this_device: "ten komputer",
+    dock_no_devices: "Nie znaleziono urządzeń",
+    dock_transfer_failed: "Nie udało się przełączyć urządzenia",
+    layout_resize_v: "Zmień wysokość",
+    layout_release_extend: "Puść, aby rozciągnąć do dołu",
+    layout_release_retract: "Puść, aby oddać miejsce",
+    layout_drag_up: "Przeciągnij w górę, aby skrócić",
+    layout_drag_down: "Przeciągnij w dół, aby rozciągnąć",
     settings_search: "Szukaj w ustawieniach…",
     settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
     settings_reset_cat: "Resetuj sekcję",
@@ -1698,6 +1714,40 @@
         return true;
       } catch (e) {
         console.warn("[Obsidian] playInContext failed", e);
+        return false;
+      }
+    }
+    /* ---------------- Spotify Connect (real devices; the native popover cannot be anchored to our hidden bar) ---------------- */
+    /** Devices from Platform.ConnectDevicesAPI (name, type, active, enabled). Empty when the API is unavailable. */
+    async connectDevices() {
+      const D = S()?.Platform?.ConnectDevicesAPI;
+      if (typeof D?.getDevices !== "function") return [];
+      try {
+        const list = await D.getDevices() ?? [];
+        return list.map((d) => ({
+          id: String(d.connectStateId || d.id || ""),
+          name: sanitizeText(d.name ?? "", 80) || "—",
+          type: String(d.type ?? "").toLowerCase(),
+          active: !!d.isActive,
+          local: !!d.isLocal,
+          disabled: !!d.isDisabled
+        })).filter((d) => d.id);
+      } catch (e) {
+        console.warn("[Obsidian] getDevices failed", e);
+        return [];
+      }
+    }
+    /** Moves playback to a device (this computer: pull; others: Connect transfer). Returns false on failure. */
+    async connectTransfer(dev) {
+      const T = S()?.Platform?.ConnectTransferAPI;
+      if (dev.active) return true;
+      try {
+        if (dev.local && typeof T?.pullToLocalDevice === "function") await T.pullToLocalDevice(void 0, 0);
+        else if (typeof T?.transferPlayback === "function") await T.transferPlayback(dev.id, void 0);
+        else return false;
+        return true;
+      } catch (e) {
+        console.warn("[Obsidian] transfer failed", e);
         return false;
       }
     }
@@ -2875,6 +2925,8 @@
     rightMax = false;
     lastGeom = null;
     nativeIconOnly = false;
+    vLeft = null;
+    vRight = null;
     constructor(store) {
       this.store = store;
     }
@@ -2921,7 +2973,7 @@
         const stop = this.scope.interval(() => {
           this.mountHandles();
           tries++;
-          if (this.leftHandle && this.rightHandle || tries >= 20) stop();
+          if (this.leftHandle && this.rightHandle && this.vLeft && this.vRight || tries >= 20) stop();
         }, 400);
       }
     }
@@ -3116,12 +3168,103 @@
         this.leftHandle = this.makeHandle("left");
         leftHost.append(this.leftHandle);
       }
+      if (leftHost && (!this.vLeft || !this.vLeft.isConnected)) {
+        this.vLeft?.remove();
+        this.vLeft = this.makeVHandle("left");
+        leftHost.append(this.vLeft);
+      }
       const rightHost = q("rightSidebar");
+      if (rightHost && (!this.vRight || !this.vRight.isConnected)) {
+        this.vRight?.remove();
+        this.vRight = this.makeVHandle("right");
+        rightHost.append(this.vRight);
+      }
       if (rightHost && (!this.rightHandle || !this.rightHandle.isConnected)) {
         this.rightHandle?.remove();
         this.rightHandle = this.makeHandle("right");
         rightHost.append(this.rightHandle);
       }
+    }
+    /** Is this panel currently running down to the window edge (data-ob-fullh)? */
+    isFull(side) {
+      const v = this.store.get().sidebarFullHeight;
+      return v === "both" || v === side;
+    }
+    setFull(side, on) {
+      const l = side === "left" ? on : this.isFull("left");
+      const r = side === "right" ? on : this.isFull("right");
+      this.store.update({ sidebarFullHeight: l && r ? "both" : l ? "left" : r ? "right" : "none" });
+    }
+    /**
+     * Bottom-edge handle: drag DOWN past a threshold to let the column run to the window edge (dock fits between),
+     * drag UP to give the space back. Same interaction model as the side handles: pointer capture, live tooltip,
+     * magnetic threshold, Escape cancels, keyboard Arrow Up/Down.
+     */
+    makeVHandle(side) {
+      const el = h("div", {
+        class: `ob-resize-handle-v is-${side}`,
+        role: "separator",
+        "aria-orientation": "horizontal",
+        "aria-label": t("layout_resize_v"),
+        tabindex: "0"
+      });
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          this.setFull(side, true);
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          this.setFull(side, false);
+        }
+      });
+      el.addEventListener("dblclick", (e) => {
+        e.preventDefault();
+        this.setFull(side, !this.isFull(side));
+      });
+      el.addEventListener("pointerdown", (startEv) => {
+        if (startEv.button !== 0) return;
+        startEv.preventDefault();
+        startEv.stopPropagation();
+        el.setPointerCapture?.(startEv.pointerId);
+        const startY = startEv.clientY;
+        const startFull = this.isFull(side);
+        const THRESH = 36;
+        let want = startFull;
+        el.classList.add("is-dragging");
+        document.documentElement.classList.add("ob-is-resizing-v");
+        const tip = h("div", { class: "ob-resize-tip", "aria-hidden": "true" });
+        document.body.append(tip);
+        const onMove = (ev) => {
+          const dy = ev.clientY - startY;
+          want = startFull ? !(dy < -THRESH) : dy > THRESH;
+          el.classList.toggle("is-armed", want !== startFull);
+          tip.textContent = want !== startFull ? want ? t("layout_release_extend") : t("layout_release_retract") : t(startFull ? "layout_drag_up" : "layout_drag_down");
+          tip.style.left = `${ev.clientX + 14}px`;
+          tip.style.top = `${ev.clientY + 14}px`;
+        };
+        const finish = (ev) => {
+          el.releasePointerCapture?.(startEv.pointerId);
+          tip.remove();
+          el.classList.remove("is-dragging", "is-armed");
+          document.documentElement.classList.remove("ob-is-resizing-v");
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", finish);
+          window.removeEventListener("pointercancel", finish);
+          window.removeEventListener("keydown", onKey, true);
+          if (ev.type !== "pointercancel" && want !== startFull) this.setFull(side, want);
+        };
+        const onKey = (ke) => {
+          if (ke.key === "Escape") {
+            want = startFull;
+            finish(new Event("pointercancel"));
+          }
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", finish);
+        window.addEventListener("pointercancel", finish);
+        window.addEventListener("keydown", onKey, true);
+      });
+      return el;
     }
     makeHandle(side) {
       const el = h("div", {
@@ -3225,7 +3368,10 @@
       this.rightHandle?.remove();
       this.leftHandle = null;
       this.rightHandle = null;
-      document.documentElement.classList.remove("ob-is-resizing");
+      this.vLeft?.remove();
+      this.vRight?.remove();
+      this.vLeft = this.vRight = null;
+      document.documentElement.classList.remove("ob-is-resizing", "ob-is-resizing-v");
       this.scope.dispose();
     }
   };
@@ -4943,7 +5089,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       const cinematicBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_cinematic"), "aria-label": t("dock_cinematic"), onClick: () => this.cb.openCinematic() }, icon("cinematic", { size: 20 }));
       const miniBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_mini"), "aria-label": t("dock_mini"), onClick: () => this.cb.toggleMini() }, icon("mini", { size: 20 }));
       const queueBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_queue"), "aria-label": t("dock_queue"), onClick: () => this.cb.toggleCenter("queue") }, icon("queue", { size: 20 }));
-      const connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_connect"), "aria-label": t("dock_connect"), onClick: () => this.platform.clickNative("connectButton") }, icon("connect", { size: 20 }));
+      const connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_connect"), "aria-label": t("dock_connect"), onClick: () => void this.openDevices(connectBtn) }, icon("connect", { size: 20 }));
       const overflowBtn = h("button", {
         type: "button",
         class: "ob-icon-btn ob-dock-btn",
@@ -4956,7 +5102,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         openPopoverMenu(overflowBtn, [
           { label: t("dock_lyrics"), iconName: "lyrics", onSelect: () => this.cb.toggleCenter("lyrics") },
           { label: t("dock_queue"), iconName: "queue", onSelect: () => this.cb.toggleCenter("queue") },
-          { label: t("dock_connect"), iconName: "connect", disabled: !this.platform.hasNative("connectButton"), onSelect: () => this.platform.clickNative("connectButton") },
+          { label: t("dock_connect"), iconName: "connect", onSelect: () => void this.openDevices(overflowBtn) },
           { label: t("dock_miniplayer"), iconName: "miniplayer", disabled: !this.platform.hasNative("miniplayerButton"), onSelect: () => this.platform.clickNative("miniplayerButton") },
           { label: t("dock_cinematic"), iconName: "cinematic", onSelect: () => this.cb.openCinematic() },
           { label: t("dock_fullscreen"), iconName: "fullscreen", onSelect: () => {
@@ -4974,6 +5120,22 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       const utils = h("div", { class: "ob-dock-utils" }, this.timerBadge, lyricsBtn, queueBtn, cinematicBtn, miniBtn, connectBtn, overflowBtn);
       const trackGroup = h("div", { class: "ob-dock-track" }, artBtn, meta, this.favBtn);
       this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, h("div", { class: "ob-dock-center" }, transport, timeline), h("div", { class: "ob-dock-right" }, volGroup, utils));
+    }
+    async openDevices(anchor) {
+      const devs = await this.platform.connectDevices();
+      const items = devs.length ? devs.map((d) => ({
+        label: `${d.name}${d.local ? ` (${t("dock_this_device")})` : ""}`,
+        iconName: "connect",
+        active: d.active,
+        disabled: d.disabled,
+        onSelect: () => {
+          void this.platform.connectTransfer(d).then((ok) => {
+            if (!ok) this.platform.notify(t("dock_transfer_failed"), true);
+          });
+        }
+      })) : [{ label: t("dock_no_devices"), iconName: "connect", disabled: true, onSelect: () => {
+      } }];
+      openPopoverMenu(anchor, items, "right", true);
     }
     onArtworkClick() {
       const action = this.store.get().artworkClickAction;

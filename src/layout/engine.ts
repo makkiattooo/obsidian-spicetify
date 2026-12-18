@@ -28,6 +28,8 @@ export class LayoutEngine {
   private rightMax = false;
   private lastGeom: LayoutGeometry | null = null;
   private nativeIconOnly = false;
+  private vLeft: HTMLElement | null = null;
+  private vRight: HTMLElement | null = null;
 
   constructor(store: ConfigStore) {
     this.store = store;
@@ -80,7 +82,7 @@ export class LayoutEngine {
       const stop = this.scope.interval(() => {
         this.mountHandles();
         tries++;
-        if ((this.leftHandle && this.rightHandle) || tries >= 20) stop();
+        if ((this.leftHandle && this.rightHandle && this.vLeft && this.vRight) || tries >= 20) stop();
       }, 400);
     }
   }
@@ -298,12 +300,93 @@ export class LayoutEngine {
       this.leftHandle = this.makeHandle("left");
       leftHost.append(this.leftHandle);
     }
+    if (leftHost && (!this.vLeft || !this.vLeft.isConnected)) {
+      this.vLeft?.remove();
+      this.vLeft = this.makeVHandle("left");
+      leftHost.append(this.vLeft);
+    }
     const rightHost = q("rightSidebar");
+    if (rightHost && (!this.vRight || !this.vRight.isConnected)) {
+      this.vRight?.remove();
+      this.vRight = this.makeVHandle("right");
+      rightHost.append(this.vRight);
+    }
     if (rightHost && (!this.rightHandle || !this.rightHandle.isConnected)) {
       this.rightHandle?.remove();
       this.rightHandle = this.makeHandle("right");
       rightHost.append(this.rightHandle);
     }
+  }
+
+  /** Is this panel currently running down to the window edge (data-ob-fullh)? */
+  private isFull(side: "left" | "right"): boolean {
+    const v = this.store.get().sidebarFullHeight;
+    return v === "both" || v === side;
+  }
+
+  private setFull(side: "left" | "right", on: boolean): void {
+    const l = side === "left" ? on : this.isFull("left");
+    const r = side === "right" ? on : this.isFull("right");
+    this.store.update({ sidebarFullHeight: l && r ? "both" : l ? "left" : r ? "right" : "none" });
+  }
+
+  /**
+   * Bottom-edge handle: drag DOWN past a threshold to let the column run to the window edge (dock fits between),
+   * drag UP to give the space back. Same interaction model as the side handles: pointer capture, live tooltip,
+   * magnetic threshold, Escape cancels, keyboard Arrow Up/Down.
+   */
+  private makeVHandle(side: "left" | "right"): HTMLElement {
+    const el = h("div", {
+      class: `ob-resize-handle-v is-${side}`,
+      role: "separator",
+      "aria-orientation": "horizontal",
+      "aria-label": t("layout_resize_v"),
+      tabindex: "0",
+    });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); this.setFull(side, true); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); this.setFull(side, false); }
+    });
+    el.addEventListener("dblclick", (e) => { e.preventDefault(); this.setFull(side, !this.isFull(side)); });
+    el.addEventListener("pointerdown", (startEv) => {
+      if (startEv.button !== 0) return;
+      startEv.preventDefault();
+      startEv.stopPropagation();
+      el.setPointerCapture?.(startEv.pointerId);
+      const startY = startEv.clientY;
+      const startFull = this.isFull(side);
+      const THRESH = 36;
+      let want = startFull;
+      el.classList.add("is-dragging");
+      document.documentElement.classList.add("ob-is-resizing-v");
+      const tip = h("div", { class: "ob-resize-tip", "aria-hidden": "true" });
+      document.body.append(tip);
+      const onMove = (ev: PointerEvent) => {
+        const dy = ev.clientY - startY;
+        want = startFull ? !(dy < -THRESH) : dy > THRESH;
+        el.classList.toggle("is-armed", want !== startFull);
+        tip.textContent = want !== startFull ? (want ? t("layout_release_extend") : t("layout_release_retract")) : t(startFull ? "layout_drag_up" : "layout_drag_down");
+        tip.style.left = `${ev.clientX + 14}px`;
+        tip.style.top = `${ev.clientY + 14}px`;
+      };
+      const finish = (ev: Event) => {
+        el.releasePointerCapture?.((startEv as PointerEvent).pointerId);
+        tip.remove();
+        el.classList.remove("is-dragging", "is-armed");
+        document.documentElement.classList.remove("ob-is-resizing-v");
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", finish);
+        window.removeEventListener("pointercancel", finish);
+        window.removeEventListener("keydown", onKey, true);
+        if (ev.type !== "pointercancel" && want !== startFull) this.setFull(side, want);
+      };
+      const onKey = (ke: KeyboardEvent) => { if (ke.key === "Escape") { want = startFull; finish(new Event("pointercancel")); } };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+      window.addEventListener("keydown", onKey, true);
+    });
+    return el;
   }
 
   private makeHandle(side: "left" | "right"): HTMLElement {
@@ -422,7 +505,10 @@ export class LayoutEngine {
     this.rightHandle?.remove();
     this.leftHandle = null;
     this.rightHandle = null;
-    document.documentElement.classList.remove("ob-is-resizing");
+    this.vLeft?.remove();
+    this.vRight?.remove();
+    this.vLeft = this.vRight = null;
+    document.documentElement.classList.remove("ob-is-resizing", "ob-is-resizing-v");
     this.scope.dispose();
   }
 }

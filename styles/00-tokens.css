@@ -349,3 +349,20 @@ html[data-ob-left-icons] .ob-resize-handle.is-left { pointer-events: none; }
 .main-yourLibraryX-header button[aria-label*="Utwórz"] > span:not(:first-child),
 .main-yourLibraryX-header button[aria-label*="Create"] > span:not(:first-child) { font-size: 0 !important; }
 .main-yourLibraryX-header [data-encore-id="buttonSecondary"] { min-width: 36px; padding-inline: 8px; }
+
+/* Bottom-edge height handle (drag down: column runs to the window edge; drag up: give it back) */
+.ob-resize-handle-v {
+  position: absolute; z-index: 6; inset-inline: 12px; bottom: -4px; height: 12px; cursor: row-resize;
+  -webkit-app-region: no-drag; touch-action: none;
+}
+.ob-resize-handle-v::after {
+  content: ""; position: absolute; inset-inline: 30%; top: 5px; height: 3px; border-radius: 2px;
+  background-color: var(--ob-border-strong); opacity: 0;
+  transition: opacity var(--ob-dur-fast) var(--ob-ease), background-color var(--ob-dur-fast) var(--ob-ease), inset var(--ob-dur-norm) var(--ob-ease);
+}
+.ob-resize-handle-v:hover::after, .ob-resize-handle-v:focus-visible::after, .ob-resize-handle-v.is-dragging::after { opacity: 1; inset-inline: 20%; }
+.ob-resize-handle-v.is-armed::after { background-color: var(--ob-accent); inset-inline: 8%; }
+html.ob-is-resizing-v, html.ob-is-resizing-v * { cursor: row-resize !important; user-select: none !important; }
+html[data-ob-fullh="left"] .ob-resize-handle-v.is-left, html[data-ob-fullh="both"] .ob-resize-handle-v.is-left,
+html[data-ob-fullh="right"] .ob-resize-handle-v.is-right, html[data-ob-fullh="both"] .ob-resize-handle-v.is-right { bottom: 2px; }
+html[data-ob-left-collapsed="true"] .ob-resize-handle-v.is-left, html[data-ob-right-collapsed="true"] .ob-resize-handle-v.is-right, html[data-ob-left-icons] .ob-resize-handle-v.is-left { display: none; }

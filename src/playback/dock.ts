@@ -210,7 +210,7 @@ export class PlaybackDock {
     const cinematicBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_cinematic"), "aria-label": t("dock_cinematic"), onClick: () => this.cb.openCinematic() }, icon("cinematic", { size: 20 }));
     const miniBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_mini"), "aria-label": t("dock_mini"), onClick: () => this.cb.toggleMini() }, icon("mini", { size: 20 }));
     const queueBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_queue"), "aria-label": t("dock_queue"), onClick: () => this.cb.toggleCenter("queue") }, icon("queue", { size: 20 }));
-    const connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_connect"), "aria-label": t("dock_connect"), onClick: () => this.platform.clickNative("connectButton") }, icon("connect", { size: 20 }));
+    const connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_connect"), "aria-label": t("dock_connect"), onClick: () => void this.openDevices(connectBtn) }, icon("connect", { size: 20 }));
 
     const overflowBtn = h("button", {
       type: "button",
@@ -224,7 +224,7 @@ export class PlaybackDock {
       openPopoverMenu(overflowBtn, [
         { label: t("dock_lyrics"), iconName: "lyrics", onSelect: () => this.cb.toggleCenter("lyrics") },
         { label: t("dock_queue"), iconName: "queue", onSelect: () => this.cb.toggleCenter("queue") },
-        { label: t("dock_connect"), iconName: "connect", disabled: !this.platform.hasNative("connectButton"), onSelect: () => this.platform.clickNative("connectButton") },
+        { label: t("dock_connect"), iconName: "connect", onSelect: () => void this.openDevices(overflowBtn) },
         { label: t("dock_miniplayer"), iconName: "miniplayer", disabled: !this.platform.hasNative("miniplayerButton"), onSelect: () => this.platform.clickNative("miniplayerButton") },
         { label: t("dock_cinematic"), iconName: "cinematic", onSelect: () => this.cb.openCinematic() },
         { label: t("dock_fullscreen"), iconName: "fullscreen", onSelect: () => {
@@ -242,6 +242,22 @@ export class PlaybackDock {
 
     const trackGroup = h("div", { class: "ob-dock-track" }, artBtn, meta, this.favBtn);
     this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, h("div", { class: "ob-dock-center" }, transport, timeline), h("div", { class: "ob-dock-right" }, volGroup, utils));
+  }
+
+  private async openDevices(anchor: HTMLElement): Promise<void> {
+    const devs = await this.platform.connectDevices();
+    const items = devs.length
+      ? devs.map((d) => ({
+          label: `${d.name}${d.local ? ` (${t("dock_this_device")})` : ""}`,
+          iconName: "connect" as const,
+          active: d.active,
+          disabled: d.disabled,
+          onSelect: () => {
+            void this.platform.connectTransfer(d).then((ok) => { if (!ok) this.platform.notify(t("dock_transfer_failed"), true); });
+          },
+        }))
+      : [{ label: t("dock_no_devices"), iconName: "connect" as const, disabled: true, onSelect: () => {} }];
+    openPopoverMenu(anchor, items, "right", true);
   }
 
   private onArtworkClick(): void {
