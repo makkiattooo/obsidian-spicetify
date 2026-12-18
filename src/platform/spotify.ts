@@ -211,13 +211,13 @@ export class SpotifyPlatform {
     };
   }
   progress(): number {
-    return Number(S()?.Player?.getProgress?.()) || 0;
+    return safe(() => Number(S()?.Player?.getProgress?.()) || 0, 0);
   }
   duration(): number {
-    return Number(S()?.Player?.getDuration?.()) || 0;
+    return safe(() => Number(S()?.Player?.getDuration?.()) || 0, 0);
   }
   togglePlay(): void {
-    S()?.Player?.togglePlay?.();
+    safe(() => S()?.Player?.togglePlay?.(), undefined);
   }
   pause(): void {
     const P = S()?.Player;
@@ -225,10 +225,10 @@ export class SpotifyPlatform {
     else if (P?.data && !P.data.isPaused) P.togglePlay?.();
   }
   next(): void {
-    S()?.Player?.next?.();
+    safe(() => S()?.Player?.next?.(), undefined);
   }
   prev(): void {
-    S()?.Player?.back?.();
+    safe(() => S()?.Player?.back?.(), undefined);
   }
   seek(ms: number): void {
     const P = S()?.Player;
@@ -239,23 +239,23 @@ export class SpotifyPlatform {
     else P?.seek?.(clamped <= 1 ? 0 : clamped);
   }
   setShuffle(v: boolean): void {
-    S()?.Player?.setShuffle?.(v);
+    safe(() => S()?.Player?.setShuffle?.(v), undefined);
   }
   toggleShuffle(): void {
-    S()?.Player?.toggleShuffle?.();
+    safe(() => S()?.Player?.toggleShuffle?.(), undefined);
   }
   cycleRepeat(): void {
-    const cur = (Number(S()?.Player?.getRepeat?.()) || 0) as RepeatMode;
-    S()?.Player?.setRepeat?.(((cur + 1) % 3) as RepeatMode);
+    const cur = safe(() => Number(S()?.Player?.getRepeat?.()) || 0, 0) as RepeatMode;
+    safe(() => S()?.Player?.setRepeat?.(((cur + 1) % 3) as RepeatMode), undefined);
   }
   setVolume(v: number): void {
-    S()?.Player?.setVolume?.(Math.max(0, Math.min(1, v)));
+    safe(() => S()?.Player?.setVolume?.(Math.max(0, Math.min(1, v))), undefined);
   }
   toggleMute(): void {
-    S()?.Player?.toggleMute?.();
+    safe(() => S()?.Player?.toggleMute?.(), undefined);
   }
   toggleHeart(): void {
-    S()?.Player?.toggleHeart?.();
+    safe(() => S()?.Player?.toggleHeart?.(), undefined);
   }
 
   /** Plays a track inside its context so Spotify keeps continuing the context natively. */
@@ -561,7 +561,8 @@ export class SpotifyPlatform {
   }
 
   notify(msg: string, isError = false): void {
-    S()?.showNotification?.(msg, isError, 2600);
+    if (!msg) return;
+    safe(() => S()?.showNotification?.(String(msg), isError, 2600), undefined);
   }
 
   spotifyLocale(): string | null {

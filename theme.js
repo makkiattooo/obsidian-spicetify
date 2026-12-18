@@ -1685,13 +1685,13 @@
       };
     }
     progress() {
-      return Number(S()?.Player?.getProgress?.()) || 0;
+      return safe(() => Number(S()?.Player?.getProgress?.()) || 0, 0);
     }
     duration() {
-      return Number(S()?.Player?.getDuration?.()) || 0;
+      return safe(() => Number(S()?.Player?.getDuration?.()) || 0, 0);
     }
     togglePlay() {
-      S()?.Player?.togglePlay?.();
+      safe(() => S()?.Player?.togglePlay?.(), void 0);
     }
     pause() {
       const P = S()?.Player;
@@ -1699,10 +1699,10 @@
       else if (P?.data && !P.data.isPaused) P.togglePlay?.();
     }
     next() {
-      S()?.Player?.next?.();
+      safe(() => S()?.Player?.next?.(), void 0);
     }
     prev() {
-      S()?.Player?.back?.();
+      safe(() => S()?.Player?.back?.(), void 0);
     }
     seek(ms) {
       const P = S()?.Player;
@@ -1712,23 +1712,23 @@
       else P?.seek?.(clamped <= 1 ? 0 : clamped);
     }
     setShuffle(v) {
-      S()?.Player?.setShuffle?.(v);
+      safe(() => S()?.Player?.setShuffle?.(v), void 0);
     }
     toggleShuffle() {
-      S()?.Player?.toggleShuffle?.();
+      safe(() => S()?.Player?.toggleShuffle?.(), void 0);
     }
     cycleRepeat() {
-      const cur = Number(S()?.Player?.getRepeat?.()) || 0;
-      S()?.Player?.setRepeat?.((cur + 1) % 3);
+      const cur = safe(() => Number(S()?.Player?.getRepeat?.()) || 0, 0);
+      safe(() => S()?.Player?.setRepeat?.((cur + 1) % 3), void 0);
     }
     setVolume(v) {
-      S()?.Player?.setVolume?.(Math.max(0, Math.min(1, v)));
+      safe(() => S()?.Player?.setVolume?.(Math.max(0, Math.min(1, v))), void 0);
     }
     toggleMute() {
-      S()?.Player?.toggleMute?.();
+      safe(() => S()?.Player?.toggleMute?.(), void 0);
     }
     toggleHeart() {
-      S()?.Player?.toggleHeart?.();
+      safe(() => S()?.Player?.toggleHeart?.(), void 0);
     }
     /** Plays a track inside its context so Spotify keeps continuing the context natively. */
     async playInContext(contextUri, trackUri) {
@@ -2010,7 +2010,8 @@
       return !!q(key);
     }
     notify(msg, isError = false) {
-      S()?.showNotification?.(msg, isError, 2600);
+      if (!msg) return;
+      safe(() => S()?.showNotification?.(String(msg), isError, 2600), void 0);
     }
     spotifyLocale() {
       try {
