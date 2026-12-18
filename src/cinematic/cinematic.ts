@@ -282,7 +282,11 @@ export class CinematicView {
       if (idx !== this.lastLineIdx) {
         this.lastLineIdx = idx;
         this.lineEls.forEach((el, i) => el.classList.toggle("is-active", i === idx));
-        if (idx >= 0) this.lineEls[idx]?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        if (idx >= 0) {
+          const el = this.lineEls[idx];
+          const box = this.lyricsEl;
+          if (el && box) box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2, behavior: "smooth" });
+        }
       }
       if (idx >= 0 && this.lyricsData.lines[idx].syllables) {
         const sIdx = activeSyllable(this.lyricsData.lines[idx], ms + off);

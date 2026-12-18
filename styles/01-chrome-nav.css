@@ -176,3 +176,21 @@ html.ob-focus-mode .Root__right-sidebar:hover {
   pointer-events: auto;
   -webkit-app-region: no-drag;
 }
+
+/* ---- Focus mode (5.2.0): dim only / hide sidebars / hide sidebars and top bar; level from --ob-focus-dim ---- */
+html.ob-focus-mode .Root__nav-bar, html.ob-focus-mode .Root__right-sidebar { opacity: var(--ob-focus-dim, .14); }
+html.ob-focus-mode[data-ob-focus="sidebars"] .Root__nav-bar,
+html.ob-focus-mode[data-ob-focus="sidebars"] .Root__right-sidebar,
+html.ob-focus-mode[data-ob-focus="all"] .Root__nav-bar,
+html.ob-focus-mode[data-ob-focus="all"] .Root__right-sidebar { opacity: 0; pointer-events: none; }
+html.ob-focus-mode[data-ob-focus="all"] .Root__globalNav .main-globalNav-searchSection ~ *,
+html.ob-focus-mode[data-ob-focus="all"] .ob-chrome-actions { opacity: .0; transition: opacity var(--ob-dur-norm) var(--ob-ease); }
+html.ob-focus-mode[data-ob-focus="all"] .Root__globalNav:hover .main-globalNav-searchSection ~ *,
+html.ob-focus-mode[data-ob-focus="all"] .Root__globalNav:hover .ob-chrome-actions { opacity: 1; }
+/* The pill sits at the top centre; never over the search field */
+.ob-focus-pill { top: auto !important; bottom: 96px; }
+.ob-focus-time { color: var(--ob-subtext); font-variant-numeric: tabular-nums; }
+
+/* Right cluster (notifications, activity, avatar) sits against the caption buttons */
+.main-globalNav-contentRight, .main-globalNav-rightSection { margin-inline-start: auto; }
+.Root__globalNav { padding-inline-end: calc(var(--ob-caption-w, 138px) + 4px) !important; }

@@ -18,7 +18,7 @@ import type { SleepTimer } from "../playback/sleepTimer.ts";
 import type { LayoutEngine } from "../layout/engine.ts";
 import { downloadText } from "../history/utils.ts";
 import { renderDiagnosticsPanel } from "../diagnostics/view.ts";
-import { Button, ColorControl, confirmDialog, IconButton, PresetThumb, Segmented, Select, Slider, Switch } from "../components/ui.ts";
+import { Button, ColorControl, confirmDialog, IconButton, PresetThumb, Segmented, Select, Slider, Switch, TextField } from "../components/ui.ts";
 
 export interface SettingsDeps {
   store: ConfigStore;
@@ -163,6 +163,13 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
     const allPresets = [...Object.keys(BUILTIN_PRESETS), ...Object.keys(c.customPresets)].map((k) => [k, BUILTIN_PRESETS[k] ? t(`preset_${k}`) : k] as [string, string]);
     const hdrOpts = ENUMS.headerStyle.map((x) => [x, t(`opt_hdr_${x}`)] as [Config["artistHeader"], string]);
     return [
+      { cat: "center", label: t("s_centerShowArtist"), render: () => Switch(c.centerShowArtist, t("s_centerShowArtist"), (v) => u({ centerShowArtist: v })) },
+      { cat: "center", label: t("s_centerShowAlbum"), render: () => Switch(c.centerShowAlbum, t("s_centerShowAlbum"), (v) => u({ centerShowAlbum: v })) },
+      { cat: "center", label: t("s_centerShowNext"), render: () => Switch(c.centerShowNext, t("s_centerShowNext"), (v) => u({ centerShowNext: v })) },
+      { cat: "center", label: t("s_centerArtMax"), desc: t("s_centerArtMax_desc"), render: () => Slider(c.centerArtMax, 200, 480, 10, "px", t("s_centerArtMax"), (v) => u({ centerArtMax: v })) },
+      // Focus mode
+      { cat: "general", label: t("s_focusHide"), desc: t("s_focusHide_desc"), render: () => Segmented(c.focusHide, [["dim", t("opt_focus_dim")], ["sidebars", t("opt_focus_sidebars")], ["all", t("opt_focus_all")]], (v) => u({ focusHide: v })) },
+      { cat: "general", label: t("s_focusDim"), render: () => Slider(c.focusDim, 0.02, 0.6, 0.02, "", t("s_focusDim"), (v) => u({ focusDim: v })) },
       // Layout & Sidebars
       { cat: "layout", label: t("layout_swap"), desc: t("layout_swap_desc"), render: () => Switch(c.sidebarSwap, t("layout_swap"), (v) => u({ sidebarSwap: v })) },
       { cat: "layout", label: t("layout_left_collapse"), render: () => Switch(c.leftCollapsed, t("layout_left_collapse"), (v) => u({ leftCollapsed: v })) },
@@ -185,7 +192,9 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "colors", label: t("s_accentOverride"), desc: t("s_accentOverride_desc"), render: () => ColorControl(c.accentOverride, "#8ab4ff", (v) => u({ accentOverride: v })) },
       { cat: "colors", label: t("s_dynamicAccent"), desc: t("s_dynamicAccent_desc"), render: () => Switch(c.dynamicAccent, t("s_dynamicAccent"), (v) => u({ dynamicAccent: v })) },
       // Typography
-      { cat: "typography", label: t("s_typography"), render: () => Select(c.typography, [["system", t("opt_system_font")], ["inter", t("opt_inter")], ["geometric", t("opt_geometric")], ["mono", t("opt_mono")]], t("s_typography"), (v) => u({ typography: v })) },
+      ...(c.typography === "custom" ? [{ cat: "typography", label: t("s_customFont"), desc: t("s_customFont_desc"), render: () => TextField(c.customFont, "Inter, Outfit, Segoe UI…", (v) => u({ customFont: v })) }] : []),
+      { cat: "typography", label: t("s_fontGlobal"), desc: t("s_fontGlobal_desc"), render: () => Switch(c.fontGlobal, t("s_fontGlobal"), (v) => u({ fontGlobal: v })) },
+      { cat: "typography", label: t("s_typography"), render: () => Select(c.typography, [["system", t("opt_system_font")], ["inter", t("opt_inter")], ["geometric", t("opt_geometric")], ["mono", t("opt_mono")], ["custom", t("opt_custom_font")]], t("s_typography"), (v) => u({ typography: v })) },
       { cat: "typography", label: t("s_fontScale"), render: () => Slider(c.fontScale, 85, 125, 5, "%", t("s_fontScale"), (v) => u({ fontScale: v })) },
       // Library
       { cat: "library", label: t("s_density"), render: () => Segmented(c.density, [["compact", t("opt_compact")], ["comfortable", t("opt_comfortable")], ["spacious", t("opt_spacious")]], (v) => u({ density: v })) },

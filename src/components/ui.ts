@@ -302,3 +302,12 @@ export function PresetThumb(p: Preset): HTMLElement {
   );
   return h("div", { class: "ob-preset-thumb", style: `background:${p.bg}` }, sidebar, main, dock);
 }
+
+/** Plain text field (committed on change/blur, Enter to apply). */
+export function TextField(value: string, placeholder: string, onChange: (v: string) => void): HTMLElement {
+  const inp = h("input", { type: "text", class: "ob-input", value, placeholder, spellcheck: "false", maxlength: "60" }) as HTMLInputElement;
+  const commit = () => { if (inp.value !== value) onChange(inp.value.trim()); };
+  inp.addEventListener("change", commit);
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } });
+  return h("div", { class: "ob-textfield" }, inp);
+}

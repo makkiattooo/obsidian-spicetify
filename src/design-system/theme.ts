@@ -12,6 +12,7 @@ const FONT_STACKS: Record<Config["typography"], string> = {
   inter: '"Inter", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, sans-serif',
   geometric: '"SF Pro Display", "Segoe UI Variable Display", "Plus Jakarta Sans", "Segoe UI", sans-serif',
   mono: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+  custom: '"Segoe UI Variable Text", "Segoe UI", sans-serif',
 };
 
 const MAX_COLOR_CACHE = 80;
@@ -142,7 +143,9 @@ export class ThemeEngine {
       "--ob-radius": `${cfg.radius}px`,
       "--ob-radius-sm": `${Math.max(4, Math.round(cfg.radius * 0.6))}px`,
       "--ob-radius-lg": `${Math.min(20, Math.round(cfg.radius * 1.4))}px`,
-      "--ob-font": FONT_STACKS[cfg.typography],
+      "--ob-font": cfg.typography === "custom" && cfg.customFont ? `"${cfg.customFont}", ${FONT_STACKS.system}` : FONT_STACKS[cfg.typography === "custom" ? "system" : cfg.typography],
+      "--ob-focus-dim": `${cfg.focusDim}`,
+      "--ob-center-art-max": `${cfg.centerArtMax}px`,
       "--ob-font-scale": `${cfg.fontScale / 100}`,
       "--ob-grid-gap": `${cfg.gridGap}px`,
       "--ob-lib-art": `${cfg.libraryArtwork}px`,
@@ -196,6 +199,8 @@ export class ThemeEngine {
     setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
     setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
     setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
+    setAttr(root, "data-ob-font-global", cfg.fontGlobal ? "true" : "false");
+    setAttr(root, "data-ob-focus", cfg.focusHide);
     setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
     setAttr(root, "data-ob-progress", cfg.progressStyle);
     setAttr(root, "data-ob-center", cfg.centerEnabled ? "true" : "false");

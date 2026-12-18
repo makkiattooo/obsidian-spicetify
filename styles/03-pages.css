@@ -175,7 +175,7 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 }
 
 /* ---- Entity pages (album / playlist / artist): controlled artwork accent (5.2.0) ---- */
-.main-entityHeader-backgroundColor {
+.main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) .main-entityHeader-backgroundColor {
   /* Artwork colour is only an accent: blended into the surface so text keeps contrast on any cover. */
   background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 38%, var(--ob-surface-1)) !important;
   background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, var(--ob-surface-1) 100%) !important;
@@ -197,7 +197,7 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-trackList-playingIcon, .main-trackList-rowPlayPauseButton { color: var(--ob-accent); }
 
 /* ---- 5.2.0 playlist / album hero: editorial, one tint that fades through the action bar ---- */
-.main-entityHeader-backgroundColor {
+.main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) .main-entityHeader-backgroundColor {
   background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)) !important;
   background-image: none !important;
 }
@@ -230,4 +230,20 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-actionBarBackground-background {
   background-image: none !important;
   background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)) !important;
+}
+
+/* Two tones only: one flat tint behind the title block AND the action bar, neutral surface below. */
+:root { --ob-page-tint: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)); }
+[class*="actionBarBackground-background"], .main-actionBarBackground-background {
+  background-image: none !important;
+  background-color: var(--ob-page-tint, var(--ob-surface-2)) !important;
+}
+.main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) .main-entityHeader-backgroundColor { background-color: var(--ob-page-tint, var(--ob-surface-2)) !important; background-image: none !important; }
+.main-trackList-trackListHeader { background-color: var(--ob-surface-1) !important; }
+
+/* Artist name: Spotify nests the name in a span that ignores the title size */
+.main-entityHeader-title > span, .main-entityHeader-title [class*="encore-text-headline"] { font-size: inherit !important; line-height: inherit !important; letter-spacing: inherit !important; }
+.main-entityHeader-headerText { gap: 6px; }
+.main-entityHeader-withBackgroundImage::after {
+  background: linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,0) 75%), linear-gradient(to top, rgba(0,0,0,.6) 0%, rgba(0,0,0,0) 55%) !important;
 }

@@ -113,3 +113,8 @@ html[data-ob-hide-podcasts="true"] section[aria-label*="podcast"] {
 .ob-lib-tab.is-active { color: var(--ob-text); }
 .ob-lib-tab.is-active::after { content: ""; position: absolute; inset-inline: 10px; bottom: -1px; height: 2px; border-radius: 2px; background-color: var(--ob-accent); }
 .ob-lib-tabs { mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
+
+/* "+" create button: a real circle, no text */
+.main-yourLibraryX-header button[aria-label="Utwórz"], .main-yourLibraryX-header button[aria-label="Create"] {
+  width: 36px; height: 36px; min-width: 36px; padding: 0 !important; border-radius: 50% !important; justify-content: center;
+}

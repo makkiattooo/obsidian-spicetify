@@ -511,6 +511,22 @@
     opt_fullh_left: "Library",
     opt_fullh_right: "Playback Center",
     opt_fullh_both: "Both",
+    s_customFont: "Custom font family",
+    s_customFont_desc: "Name of an installed font (e.g. Inter, Outfit). Falls back to the system font if missing.",
+    s_fontGlobal: "Apply font to all of Spotify",
+    s_fontGlobal_desc: "Also changes text in Spotify's own pages, not only Obsidian panels",
+    opt_custom_font: "Custom",
+    s_centerShowArtist: "Show artist section",
+    s_centerShowAlbum: "Show album section",
+    s_centerShowNext: "Show next track",
+    s_centerArtMax: "Maximum artwork size",
+    s_centerArtMax_desc: "Upper limit for the cover in Now Playing",
+    s_focusHide: "Focus mode hides",
+    s_focusHide_desc: "What Focus mode removes from the screen",
+    opt_focus_dim: "Dim only",
+    opt_focus_sidebars: "Sidebars",
+    opt_focus_all: "Sidebars and top bar",
+    s_focusDim: "Focus dimming",
     settings_search: "Search settings…",
     settings_no_results: "No settings match your search.",
     settings_reset_cat: "Reset section",
@@ -1056,6 +1072,22 @@
     opt_fullh_left: "Biblioteka",
     opt_fullh_right: "Centrum odtwarzania",
     opt_fullh_both: "Obie",
+    s_customFont: "Własna czcionka",
+    s_customFont_desc: "Nazwa zainstalowanej czcionki (np. Inter, Outfit). Gdy jej brak, użyta zostanie czcionka systemowa.",
+    s_fontGlobal: "Zastosuj czcionkę w całym Spotify",
+    s_fontGlobal_desc: "Zmienia też tekst na stronach Spotify, nie tylko w panelach Obsidian",
+    opt_custom_font: "Własna",
+    s_centerShowArtist: "Pokaż sekcję wykonawcy",
+    s_centerShowAlbum: "Pokaż sekcję albumu",
+    s_centerShowNext: "Pokaż następny utwór",
+    s_centerArtMax: "Maksymalny rozmiar okładki",
+    s_centerArtMax_desc: "Górny limit okładki w „Teraz odtwarzane”",
+    s_focusHide: "Tryb skupienia ukrywa",
+    s_focusHide_desc: "Co znika z ekranu w trybie skupienia",
+    opt_focus_dim: "Tylko przyciemnij",
+    opt_focus_sidebars: "Panele boczne",
+    opt_focus_all: "Panele i górny pasek",
+    s_focusDim: "Przyciemnienie w skupieniu",
     settings_search: "Szukaj w ustawieniach…",
     settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
     settings_reset_cat: "Resetuj sekcję",
@@ -2039,7 +2071,8 @@
   var ENUMS = {
     language: ["auto", "en-US", "pl-PL"],
     appearanceMode: ["manual", "daynight", "system"],
-    typography: ["system", "inter", "geometric", "mono"],
+    typography: ["system", "inter", "geometric", "mono", "custom"],
+    focusHide: ["dim", "sidebars", "all"],
     density: ["compact", "comfortable", "spacious"],
     libraryMode: ["expanded", "compact", "artwork"],
     headerStyle: ["cinematic", "compact", "dynamic", "monochrome", "amoled"],
@@ -2096,6 +2129,14 @@
     borders: false,
     ambientArtwork: false,
     typography: "system",
+    customFont: "",
+    fontGlobal: false,
+    focusHide: "dim",
+    focusDim: 0.14,
+    centerShowArtist: true,
+    centerShowAlbum: true,
+    centerShowNext: true,
+    centerArtMax: 480,
     fontScale: 100,
     sidebarSwap: false,
     leftCollapsed: false,
@@ -2337,6 +2378,14 @@
       borders: bool(s.borders, d.borders),
       ambientArtwork: bool(s.ambientArtwork, d.ambientArtwork),
       typography: pick(s.typography, ENUMS.typography, d.typography),
+      customFont: typeof s.customFont === "string" ? s.customFont.replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 60) : d.customFont,
+      fontGlobal: bool(s.fontGlobal, d.fontGlobal),
+      focusHide: pick(s.focusHide, ENUMS.focusHide, d.focusHide),
+      focusDim: clamp(s.focusDim, 0.02, 0.6, d.focusDim),
+      centerShowArtist: bool(s.centerShowArtist, d.centerShowArtist),
+      centerShowAlbum: bool(s.centerShowAlbum, d.centerShowAlbum),
+      centerShowNext: bool(s.centerShowNext, d.centerShowNext),
+      centerArtMax: Math.round(clamp(s.centerArtMax, 200, 480, d.centerArtMax)),
       fontScale: clamp(s.fontScale, 85, 125, d.fontScale),
       sidebarSwap: bool(s.sidebarSwap, d.sidebarSwap),
       leftCollapsed: bool(s.leftCollapsed, d.leftCollapsed),
@@ -2411,7 +2460,7 @@
     layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth", "sidebarFullHeight"],
     appearance: ["preset", "appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour", "radius", "borders", "ambientArtwork"],
     colors: ["accentOverride", "dynamicAccent"],
-    typography: ["typography", "fontScale"],
+    typography: ["typography", "fontScale", "customFont", "fontGlobal"],
     library: ["libraryMode", "libraryArtwork", "hidePodcasts", "density"],
     home: ["gridGap"],
     artists: ["artistHeader"],
@@ -2555,7 +2604,8 @@
     system: '"Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif',
     inter: '"Inter", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, sans-serif',
     geometric: '"SF Pro Display", "Segoe UI Variable Display", "Plus Jakarta Sans", "Segoe UI", sans-serif',
-    mono: '"Cascadia Code", "JetBrains Mono", Consolas, monospace'
+    mono: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+    custom: '"Segoe UI Variable Text", "Segoe UI", sans-serif'
   };
   var MAX_COLOR_CACHE = 80;
   var ThemeEngine = class {
@@ -2671,7 +2721,9 @@
         "--ob-radius": `${cfg.radius}px`,
         "--ob-radius-sm": `${Math.max(4, Math.round(cfg.radius * 0.6))}px`,
         "--ob-radius-lg": `${Math.min(20, Math.round(cfg.radius * 1.4))}px`,
-        "--ob-font": FONT_STACKS[cfg.typography],
+        "--ob-font": cfg.typography === "custom" && cfg.customFont ? `"${cfg.customFont}", ${FONT_STACKS.system}` : FONT_STACKS[cfg.typography === "custom" ? "system" : cfg.typography],
+        "--ob-focus-dim": `${cfg.focusDim}`,
+        "--ob-center-art-max": `${cfg.centerArtMax}px`,
         "--ob-font-scale": `${cfg.fontScale / 100}`,
         "--ob-grid-gap": `${cfg.gridGap}px`,
         "--ob-lib-art": `${cfg.libraryArtwork}px`,
@@ -2723,6 +2775,8 @@
       setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
       setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
       setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
+      setAttr(root, "data-ob-font-global", cfg.fontGlobal ? "true" : "false");
+      setAttr(root, "data-ob-focus", cfg.focusHide);
       setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
       setAttr(root, "data-ob-progress", cfg.progressStyle);
       setAttr(root, "data-ob-center", cfg.centerEnabled ? "true" : "false");
@@ -3751,6 +3805,12 @@
   var FocusMode = class {
     active = false;
     pill = null;
+    since = 0;
+    tick = null;
+    label = null;
+    onKey = (e) => {
+      if (e.key === "Escape") this.set(false);
+    };
     get isActive() {
       return this.active;
     }
@@ -3770,10 +3830,20 @@
     mountPill() {
       this.unmountPill();
       const btn = h("button", { type: "button", class: "ob-btn is-ghost", style: "min-height:26px;padding:0 10px", onClick: () => this.set(false) }, t("focus_exit"));
-      this.pill = h("div", { class: "ob-focus-pill", role: "status" }, icon("focus", { size: 16 }), h("span", null, t("focus_banner")), btn);
+      this.since = Date.now();
+      this.label = h("span", { class: "ob-focus-time" }, "0 min");
+      this.pill = h("div", { class: "ob-focus-pill", role: "status" }, icon("focus", { size: 16 }), h("span", null, t("focus_banner")), this.label, btn);
       document.body.append(this.pill);
+      this.tick = setInterval(() => {
+        if (this.label) this.label.textContent = `${Math.floor((Date.now() - this.since) / 6e4)} min`;
+      }, 15e3);
+      document.addEventListener("keydown", this.onKey);
     }
     unmountPill() {
+      if (this.tick) clearInterval(this.tick);
+      this.tick = null;
+      document.removeEventListener("keydown", this.onKey);
+      this.label = null;
       this.pill?.remove();
       this.pill = null;
     }
@@ -4700,6 +4770,20 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
     );
     return h("div", { class: "ob-preset-thumb", style: `background:${p.bg}` }, sidebar, main, dock);
   }
+  function TextField(value, placeholder, onChange) {
+    const inp = h("input", { type: "text", class: "ob-input", value, placeholder, spellcheck: "false", maxlength: "60" });
+    const commit = () => {
+      if (inp.value !== value) onChange(inp.value.trim());
+    };
+    inp.addEventListener("change", commit);
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        commit();
+      }
+    });
+    return h("div", { class: "ob-textfield" }, inp);
+  }
 
   // src/playback/dock.ts
   var PlaybackDock = class {
@@ -4954,11 +5038,14 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
     paintProgress(ms) {
       const clamped = Math.max(0, Math.min(this.durationMs || ms, ms));
       const pct = this.durationMs > 0 ? clamped / this.durationMs * 100 : 0;
+      const live = !(this.durationMs > 0);
+      this.seekInput.disabled = live;
+      this.seekInput.closest(".ob-dock-timeline")?.classList.toggle("is-live", live);
       this.seekInput.value = String(Math.round(pct * 10));
       this.seekInput.style.setProperty("--ob-pct", `${pct.toFixed(2)}%`);
-      setText(this.elapsedEl, formatClock(clamped));
+      setText(this.elapsedEl, live ? "" : formatClock(clamped));
       const rightText = this.store.get().timeDisplay === "remaining" && this.durationMs > 0 ? `-${formatClock(Math.max(0, this.durationMs - clamped))}` : formatClock(this.durationMs);
-      setText(this.totalBtn, rightText);
+      setText(this.totalBtn, live ? "" : rightText);
     }
     paintTimer() {
       if (!this.root) return;
@@ -5297,8 +5384,9 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         h("span", { class: "ob-np-chip-name" }, a.name)
       ));
       const artistBlock = artistRows.length > 1 ? h("div", { class: "ob-np-artists" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), h("div", { class: "ob-np-chips" }, ...artistChips)) : artistRows[0] ?? null;
-      const links = h("div", { class: "ob-np-links" }, artistBlock, albumRow);
-      const nextTrack = queue2.model.next;
+      const cfgC = this.store.get();
+      const links = h("div", { class: "ob-np-links" }, cfgC.centerShowArtist ? artistBlock : null, cfgC.centerShowAlbum ? albumRow : null);
+      const nextTrack = this.store.get().centerShowNext ? queue2.model.next : null;
       const upNextCard = nextTrack ? h(
         "div",
         { class: "ob-card" },
@@ -5380,7 +5468,9 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         el.classList.toggle("is-passed", idx >= 0 && i < idx);
       });
       if (!this.manualScroll && idx >= 0 && !isInstrumental(this.lyricsData.lines, idx, ms)) {
-        this.lyricEls[idx]?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        const el = this.lyricEls[idx];
+        const box = this.bodyEl;
+        if (el && box) box.scrollTo({ top: el.offsetTop - box.offsetTop - box.clientHeight / 2 + el.clientHeight / 2, behavior: "smooth" });
       }
     }
     stopLyricsSync() {
@@ -5718,7 +5808,11 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         if (idx !== this.lastLineIdx) {
           this.lastLineIdx = idx;
           this.lineEls.forEach((el, i) => el.classList.toggle("is-active", i === idx));
-          if (idx >= 0) this.lineEls[idx]?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+          if (idx >= 0) {
+            const el = this.lineEls[idx];
+            const box = this.lyricsEl;
+            if (el && box) box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2, behavior: "smooth" });
+          }
         }
         if (idx >= 0 && this.lyricsData.lines[idx].syllables) {
           const sIdx = activeSyllable(this.lyricsData.lines[idx], ms + off);
@@ -6194,6 +6288,13 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       const allPresets = [...Object.keys(BUILTIN_PRESETS), ...Object.keys(c.customPresets)].map((k) => [k, BUILTIN_PRESETS[k] ? t(`preset_${k}`) : k]);
       const hdrOpts = ENUMS.headerStyle.map((x) => [x, t(`opt_hdr_${x}`)]);
       return [
+        { cat: "center", label: t("s_centerShowArtist"), render: () => Switch(c.centerShowArtist, t("s_centerShowArtist"), (v) => u({ centerShowArtist: v })) },
+        { cat: "center", label: t("s_centerShowAlbum"), render: () => Switch(c.centerShowAlbum, t("s_centerShowAlbum"), (v) => u({ centerShowAlbum: v })) },
+        { cat: "center", label: t("s_centerShowNext"), render: () => Switch(c.centerShowNext, t("s_centerShowNext"), (v) => u({ centerShowNext: v })) },
+        { cat: "center", label: t("s_centerArtMax"), desc: t("s_centerArtMax_desc"), render: () => Slider(c.centerArtMax, 200, 480, 10, "px", t("s_centerArtMax"), (v) => u({ centerArtMax: v })) },
+        // Focus mode
+        { cat: "general", label: t("s_focusHide"), desc: t("s_focusHide_desc"), render: () => Segmented(c.focusHide, [["dim", t("opt_focus_dim")], ["sidebars", t("opt_focus_sidebars")], ["all", t("opt_focus_all")]], (v) => u({ focusHide: v })) },
+        { cat: "general", label: t("s_focusDim"), render: () => Slider(c.focusDim, 0.02, 0.6, 0.02, "", t("s_focusDim"), (v) => u({ focusDim: v })) },
         // Layout & Sidebars
         { cat: "layout", label: t("layout_swap"), desc: t("layout_swap_desc"), render: () => Switch(c.sidebarSwap, t("layout_swap"), (v) => u({ sidebarSwap: v })) },
         { cat: "layout", label: t("layout_left_collapse"), render: () => Switch(c.leftCollapsed, t("layout_left_collapse"), (v) => u({ leftCollapsed: v })) },
@@ -6216,7 +6317,9 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         { cat: "colors", label: t("s_accentOverride"), desc: t("s_accentOverride_desc"), render: () => ColorControl(c.accentOverride, "#8ab4ff", (v) => u({ accentOverride: v })) },
         { cat: "colors", label: t("s_dynamicAccent"), desc: t("s_dynamicAccent_desc"), render: () => Switch(c.dynamicAccent, t("s_dynamicAccent"), (v) => u({ dynamicAccent: v })) },
         // Typography
-        { cat: "typography", label: t("s_typography"), render: () => Select(c.typography, [["system", t("opt_system_font")], ["inter", t("opt_inter")], ["geometric", t("opt_geometric")], ["mono", t("opt_mono")]], t("s_typography"), (v) => u({ typography: v })) },
+        ...c.typography === "custom" ? [{ cat: "typography", label: t("s_customFont"), desc: t("s_customFont_desc"), render: () => TextField(c.customFont, "Inter, Outfit, Segoe UI…", (v) => u({ customFont: v })) }] : [],
+        { cat: "typography", label: t("s_fontGlobal"), desc: t("s_fontGlobal_desc"), render: () => Switch(c.fontGlobal, t("s_fontGlobal"), (v) => u({ fontGlobal: v })) },
+        { cat: "typography", label: t("s_typography"), render: () => Select(c.typography, [["system", t("opt_system_font")], ["inter", t("opt_inter")], ["geometric", t("opt_geometric")], ["mono", t("opt_mono")], ["custom", t("opt_custom_font")]], t("s_typography"), (v) => u({ typography: v })) },
         { cat: "typography", label: t("s_fontScale"), render: () => Slider(c.fontScale, 85, 125, 5, "%", t("s_fontScale"), (v) => u({ fontScale: v })) },
         // Library
         { cat: "library", label: t("s_density"), render: () => Segmented(c.density, [["compact", t("opt_compact")], ["comfortable", t("opt_comfortable")], ["spacious", t("opt_spacious")]], (v) => u({ density: v })) },

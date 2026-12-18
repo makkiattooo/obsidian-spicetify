@@ -438,7 +438,6 @@
 .ob-lib-tab:not(.is-active)::after { opacity: 0; transform: scaleX(.4); }
 .Root__nav-bar, .Root__right-sidebar, .Root__main-view { transition: opacity var(--ob-dur-norm) var(--ob-ease); }
 .ob-np-art img, .ob-queue-row img { animation: ob-fade-in var(--ob-dur-slow) var(--ob-ease) both; }
-html:not(.ob-is-resizing) .Root__top-container { transition: grid-template-columns var(--ob-dur-slow) var(--ob-ease); }
 @media (prefers-reduced-motion: reduce) {
   .ob-workspace, .ob-ws-container > *, .ob-center-body > *, .ob-menu, .ob-popover, .ob-dropdown-list, .ob-modal,
   .ob-palette-backdrop, .ob-np-art img, .ob-queue-row img { animation: none !important; }
@@ -446,3 +445,18 @@ html:not(.ob-is-resizing) .Root__top-container { transition: grid-template-colum
 }
 html[data-ob-perf="reduced"] .ob-workspace, html[data-ob-perf="reduced"] .ob-ws-container > *, html[data-ob-perf="reduced"] .ob-center-body > *,
 html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-container > *, html[data-ob-perf="maximum"] .ob-center-body > * { animation: none !important; }
+
+/* ---- Toasts (Spotify notistack snackbars) skinned to the app ---- */
+.notistack-SnackbarContainer { bottom: calc(var(--ob-dock-height, 88px) + 28px) !important; }
+.notistack-Snackbar div {
+  background-color: var(--ob-surface-3) !important;
+  color: var(--ob-text) !important;
+  border: 1px solid var(--ob-border) !important;
+  border-radius: var(--ob-radius) !important;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, .45) !important;
+  font-family: var(--ob-font) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+@keyframes ob-toast-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+

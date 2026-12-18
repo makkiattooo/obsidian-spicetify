@@ -317,13 +317,17 @@ export class PlaybackDock {
   private paintProgress(ms: number): void {
     const clamped = Math.max(0, Math.min(this.durationMs || ms, ms));
     const pct = this.durationMs > 0 ? (clamped / this.durationMs) * 100 : 0;
+    // No duration (DJ commentary, ads, live streams): show an indeterminate bar and disable seeking.
+    const live = !(this.durationMs > 0);
+    this.seekInput.disabled = live;
+    this.seekInput.closest(".ob-dock-timeline")?.classList.toggle("is-live", live);
     this.seekInput.value = String(Math.round(pct * 10));
     this.seekInput.style.setProperty("--ob-pct", `${pct.toFixed(2)}%`);
-    setText(this.elapsedEl, formatClock(clamped));
+    setText(this.elapsedEl, live ? "" : formatClock(clamped));
     const rightText = this.store.get().timeDisplay === "remaining" && this.durationMs > 0
       ? `-${formatClock(Math.max(0, this.durationMs - clamped))}`
       : formatClock(this.durationMs);
-    setText(this.totalBtn, rightText);
+    setText(this.totalBtn, live ? "" : rightText);
   }
 
   private paintTimer(): void {

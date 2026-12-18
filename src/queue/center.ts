@@ -279,9 +279,10 @@ export class PlaybackCenter {
     const artistBlock = artistRows.length > 1
       ? h("div", { class: "ob-np-artists" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), h("div", { class: "ob-np-chips" }, ...artistChips))
       : artistRows[0] ?? null;
-    const links = h("div", { class: "ob-np-links" }, artistBlock, albumRow);
+    const cfgC = this.store.get();
+    const links = h("div", { class: "ob-np-links" }, cfgC.centerShowArtist ? artistBlock : null, cfgC.centerShowAlbum ? albumRow : null);
 
-    const nextTrack = queue.model.next;
+    const nextTrack = this.store.get().centerShowNext ? queue.model.next : null;
     const upNextCard = nextTrack
       ? h("div", { class: "ob-card" },
           h("div", { class: "ob-card-title" }, t("center_up_next")),
@@ -371,7 +372,10 @@ export class PlaybackCenter {
       el.classList.toggle("is-passed", idx >= 0 && i < idx);
     });
     if (!this.manualScroll && idx >= 0 && !isInstrumental(this.lyricsData.lines, idx, ms)) {
-      this.lyricEls[idx]?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      // Scroll ONLY the lyrics container (scrollIntoView also scrolled ancestors => the whole page "jumped").
+      const el = this.lyricEls[idx];
+      const box = this.bodyEl;
+      if (el && box) box.scrollTo({ top: el.offsetTop - box.offsetTop - box.clientHeight / 2 + el.clientHeight / 2, behavior: "smooth" });
     }
   }
 

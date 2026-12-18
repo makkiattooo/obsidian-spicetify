@@ -35,7 +35,8 @@ export const PRESET_KEYS: (keyof Preset)[] = ["bg", "surface1", "surface2", "sur
 export const ENUMS = {
   language: ["auto", "en-US", "pl-PL"],
   appearanceMode: ["manual", "daynight", "system"],
-  typography: ["system", "inter", "geometric", "mono"],
+  typography: ["system", "inter", "geometric", "mono", "custom"],
+  focusHide: ["dim", "sidebars", "all"],
   density: ["compact", "comfortable", "spacious"],
   libraryMode: ["expanded", "compact", "artwork"],
   headerStyle: ["cinematic", "compact", "dynamic", "monochrome", "amoled"],
@@ -104,6 +105,14 @@ export interface Config {
   ambientArtwork: boolean;
   // typography
   typography: E<"typography">;
+  customFont: string;
+  fontGlobal: boolean;
+  focusHide: E<"focusHide">;
+  focusDim: number;
+  centerShowArtist: boolean;
+  centerShowAlbum: boolean;
+  centerShowNext: boolean;
+  centerArtMax: number;
   fontScale: number;
   // responsive layout engine
   sidebarSwap: boolean;
@@ -208,6 +217,14 @@ export const DEFAULT_CONFIG: Config = {
   borders: false,
   ambientArtwork: false,
   typography: "system",
+  customFont: "",
+  fontGlobal: false,
+  focusHide: "dim",
+  focusDim: 0.14,
+  centerShowArtist: true,
+  centerShowAlbum: true,
+  centerShowNext: true,
+  centerArtMax: 480,
   fontScale: 100,
   sidebarSwap: false,
   leftCollapsed: false,
@@ -454,6 +471,14 @@ export function validateConfig(raw: unknown): Config {
     borders: bool(s.borders, d.borders),
     ambientArtwork: bool(s.ambientArtwork, d.ambientArtwork),
     typography: pick(s.typography, ENUMS.typography, d.typography),
+    customFont: typeof s.customFont === "string" ? s.customFont.replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 60) : d.customFont,
+    fontGlobal: bool(s.fontGlobal, d.fontGlobal),
+    focusHide: pick(s.focusHide, ENUMS.focusHide, d.focusHide),
+    focusDim: clamp(s.focusDim, 0.02, 0.6, d.focusDim),
+    centerShowArtist: bool(s.centerShowArtist, d.centerShowArtist),
+    centerShowAlbum: bool(s.centerShowAlbum, d.centerShowAlbum),
+    centerShowNext: bool(s.centerShowNext, d.centerShowNext),
+    centerArtMax: Math.round(clamp(s.centerArtMax, 200, 480, d.centerArtMax)),
     fontScale: clamp(s.fontScale, 85, 125, d.fontScale),
     sidebarSwap: bool(s.sidebarSwap, d.sidebarSwap),
     leftCollapsed: bool(s.leftCollapsed, d.leftCollapsed),
@@ -529,7 +554,7 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth", "sidebarFullHeight"],
   appearance: ["preset", "appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour", "radius", "borders", "ambientArtwork"],
   colors: ["accentOverride", "dynamicAccent"],
-  typography: ["typography", "fontScale"],
+  typography: ["typography", "fontScale", "customFont", "fontGlobal"],
   library: ["libraryMode", "libraryArtwork", "hidePodcasts", "density"],
   home: ["gridGap"],
   artists: ["artistHeader"],

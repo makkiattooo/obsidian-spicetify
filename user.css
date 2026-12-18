@@ -532,6 +532,24 @@ html.ob-focus-mode .Root__right-sidebar:hover {
   -webkit-app-region: no-drag;
 }
 
+/* ---- Focus mode (5.2.0): dim only / hide sidebars / hide sidebars and top bar; level from --ob-focus-dim ---- */
+html.ob-focus-mode .Root__nav-bar, html.ob-focus-mode .Root__right-sidebar { opacity: var(--ob-focus-dim, .14); }
+html.ob-focus-mode[data-ob-focus="sidebars"] .Root__nav-bar,
+html.ob-focus-mode[data-ob-focus="sidebars"] .Root__right-sidebar,
+html.ob-focus-mode[data-ob-focus="all"] .Root__nav-bar,
+html.ob-focus-mode[data-ob-focus="all"] .Root__right-sidebar { opacity: 0; pointer-events: none; }
+html.ob-focus-mode[data-ob-focus="all"] .Root__globalNav .main-globalNav-searchSection ~ *,
+html.ob-focus-mode[data-ob-focus="all"] .ob-chrome-actions { opacity: .0; transition: opacity var(--ob-dur-norm) var(--ob-ease); }
+html.ob-focus-mode[data-ob-focus="all"] .Root__globalNav:hover .main-globalNav-searchSection ~ *,
+html.ob-focus-mode[data-ob-focus="all"] .Root__globalNav:hover .ob-chrome-actions { opacity: 1; }
+/* The pill sits at the top centre; never over the search field */
+.ob-focus-pill { top: auto !important; bottom: 96px; }
+.ob-focus-time { color: var(--ob-subtext); font-variant-numeric: tabular-nums; }
+
+/* Right cluster (notifications, activity, avatar) sits against the caption buttons */
+.main-globalNav-contentRight, .main-globalNav-rightSection { margin-inline-start: auto; }
+.Root__globalNav { padding-inline-end: calc(var(--ob-caption-w, 138px) + 4px) !important; }
+
 /* ---- 02-library.css ---- */
 /* Obsidian Library Explorer (Left Sidebar) */
 .Root__nav-bar,
@@ -648,6 +666,11 @@ html[data-ob-hide-podcasts="true"] section[aria-label*="podcast"] {
 .ob-lib-tab.is-active { color: var(--ob-text); }
 .ob-lib-tab.is-active::after { content: ""; position: absolute; inset-inline: 10px; bottom: -1px; height: 2px; border-radius: 2px; background-color: var(--ob-accent); }
 .ob-lib-tabs { mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
+
+/* "+" create button: a real circle, no text */
+.main-yourLibraryX-header button[aria-label="Utwórz"], .main-yourLibraryX-header button[aria-label="Create"] {
+  width: 36px; height: 36px; min-width: 36px; padding: 0 !important; border-radius: 50% !important; justify-content: center;
+}
 
 /* ---- 03-pages.css ---- */
 /*
@@ -827,7 +850,7 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 }
 
 /* ---- Entity pages (album / playlist / artist): controlled artwork accent (5.2.0) ---- */
-.main-entityHeader-backgroundColor {
+.main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) .main-entityHeader-backgroundColor {
   /* Artwork colour is only an accent: blended into the surface so text keeps contrast on any cover. */
   background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 38%, var(--ob-surface-1)) !important;
   background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, var(--ob-surface-1) 100%) !important;
@@ -849,7 +872,7 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-trackList-playingIcon, .main-trackList-rowPlayPauseButton { color: var(--ob-accent); }
 
 /* ---- 5.2.0 playlist / album hero: editorial, one tint that fades through the action bar ---- */
-.main-entityHeader-backgroundColor {
+.main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) .main-entityHeader-backgroundColor {
   background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)) !important;
   background-image: none !important;
 }
@@ -882,6 +905,22 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-actionBarBackground-background {
   background-image: none !important;
   background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)) !important;
+}
+
+/* Two tones only: one flat tint behind the title block AND the action bar, neutral surface below. */
+:root { --ob-page-tint: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)); }
+[class*="actionBarBackground-background"], .main-actionBarBackground-background {
+  background-image: none !important;
+  background-color: var(--ob-page-tint, var(--ob-surface-2)) !important;
+}
+.main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) .main-entityHeader-backgroundColor { background-color: var(--ob-page-tint, var(--ob-surface-2)) !important; background-image: none !important; }
+.main-trackList-trackListHeader { background-color: var(--ob-surface-1) !important; }
+
+/* Artist name: Spotify nests the name in a span that ignores the title size */
+.main-entityHeader-title > span, .main-entityHeader-title [class*="encore-text-headline"] { font-size: inherit !important; line-height: inherit !important; letter-spacing: inherit !important; }
+.main-entityHeader-headerText { gap: 6px; }
+.main-entityHeader-withBackgroundImage::after {
+  background: linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,0) 75%), linear-gradient(to top, rgba(0,0,0,.6) 0%, rgba(0,0,0,0) 55%) !important;
 }
 
 /* ---- 04-menus-controls.css ---- */
@@ -1325,7 +1364,6 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .ob-lib-tab:not(.is-active)::after { opacity: 0; transform: scaleX(.4); }
 .Root__nav-bar, .Root__right-sidebar, .Root__main-view { transition: opacity var(--ob-dur-norm) var(--ob-ease); }
 .ob-np-art img, .ob-queue-row img { animation: ob-fade-in var(--ob-dur-slow) var(--ob-ease) both; }
-html:not(.ob-is-resizing) .Root__top-container { transition: grid-template-columns var(--ob-dur-slow) var(--ob-ease); }
 @media (prefers-reduced-motion: reduce) {
   .ob-workspace, .ob-ws-container > *, .ob-center-body > *, .ob-menu, .ob-popover, .ob-dropdown-list, .ob-modal,
   .ob-palette-backdrop, .ob-np-art img, .ob-queue-row img { animation: none !important; }
@@ -1333,6 +1371,20 @@ html:not(.ob-is-resizing) .Root__top-container { transition: grid-template-colum
 }
 html[data-ob-perf="reduced"] .ob-workspace, html[data-ob-perf="reduced"] .ob-ws-container > *, html[data-ob-perf="reduced"] .ob-center-body > *,
 html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-container > *, html[data-ob-perf="maximum"] .ob-center-body > * { animation: none !important; }
+
+/* ---- Toasts (Spotify notistack snackbars) skinned to the app ---- */
+.notistack-SnackbarContainer { bottom: calc(var(--ob-dock-height, 88px) + 28px) !important; }
+.notistack-Snackbar div {
+  background-color: var(--ob-surface-3) !important;
+  color: var(--ob-text) !important;
+  border: 1px solid var(--ob-border) !important;
+  border-radius: var(--ob-radius) !important;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, .45) !important;
+  font-family: var(--ob-font) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+@keyframes ob-toast-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
 
 /* ---- 05-dock.css ---- */
 /*
