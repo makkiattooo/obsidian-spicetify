@@ -7,7 +7,7 @@ import { clear, h } from "../core/dom.ts";
 import { findConflicts } from "../core/keys.ts";
 import { icon } from "../icons/index.ts";
 import type { IconName } from "../icons/map.ts";
-import { t } from "../i18n/index.ts";
+import { LOCALE_LABELS, SUPPORTED_LOCALES, t } from "../i18n/index.ts";
 import { BUILTIN_PRESETS, CATEGORY_KEYS, DEFAULT_CONFIG, ENUMS, RELEASE_NAME, VERSION, resetCategory, resolvePreset, sanitizePresetName, validateConfig, validatePreset, type Config, type Shortcuts } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
@@ -295,7 +295,17 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "performance", label: t("s_perfMode"), desc: t("s_perfMode_desc"), render: () => Select(c.performanceMode, ENUMS.performanceMode.map((m) => [m, t(`opt_perf_${m}`)] as [Config["performanceMode"], string]), t("s_perfMode"), (v) => u({ performanceMode: v })) },
       { cat: "performance", label: t("s_profiling"), desc: t("s_profiling_desc"), render: () => Switch(c.profiling, t("s_profiling"), (v) => u({ profiling: v })) },
       // Language
-      { cat: "language", label: t("s_language"), render: () => Select(c.language, [["auto", t("opt_lang_auto")], ["en-US", t("opt_lang_en")], ["pl-PL", t("opt_lang_pl")]], t("s_language"), (v) => u({ language: v })) },
+      {
+        cat: "language",
+        label: t("s_language"),
+        render: () =>
+          Select(
+            c.language,
+            [["auto", t("opt_lang_auto")], ...SUPPORTED_LOCALES.map((loc) => [loc, LOCALE_LABELS[loc]] as [Config["language"], string])],
+            t("s_language"),
+            (v) => u({ language: v }),
+          ),
+      },
     ];
   };
 

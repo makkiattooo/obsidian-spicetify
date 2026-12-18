@@ -578,7 +578,7 @@ export const en: Record<string, string> = {
   sc_conflict_action: "Duplicates shortcut for: {other}",
 
   s_language: "Display language",
-  opt_lang_auto: "Automatic (match Spotify)",
+  opt_lang_auto: "Automatic (Spotify)",
   opt_lang_en: "English (en-US)",
   opt_lang_pl: "Polski (pl-PL)",
 

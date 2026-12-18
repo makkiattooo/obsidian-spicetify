@@ -1,17 +1,117 @@
 import { en } from "./en.ts";
 import { pl } from "./pl.ts";
+import { cs, de, es, fr, idID, it, ja, ko, nl, ptBR, tr, uk, zhCN } from "./catalog.ts";
 
-export type Locale = "en-US" | "pl-PL";
+export const SUPPORTED_LOCALES = [
+  "en-US",
+  "pl-PL",
+  "de-DE",
+  "fr-FR",
+  "es-ES",
+  "it-IT",
+  "pt-BR",
+  "uk-UA",
+  "cs-CZ",
+  "nl-NL",
+  "tr-TR",
+  "ja-JP",
+  "ko-KR",
+  "zh-CN",
+  "id-ID",
+] as const;
+
+export type Locale = (typeof SUPPORTED_LOCALES)[number];
 export type Dict = Record<string, string>;
-export const DICTS: Record<Locale, Dict> = { "en-US": en, "pl-PL": pl };
+
+export const LOCALE_LABELS: Record<Locale, string> = {
+  "en-US": "English",
+  "pl-PL": "Polski",
+  "de-DE": "Deutsch",
+  "fr-FR": "Français",
+  "es-ES": "Español",
+  "it-IT": "Italiano",
+  "pt-BR": "Português (Brasil)",
+  "uk-UA": "Українська",
+  "cs-CZ": "Čeština",
+  "nl-NL": "Nederlands",
+  "tr-TR": "Türkçe",
+  "ja-JP": "日本語",
+  "ko-KR": "한국어",
+  "zh-CN": "简体中文",
+  "id-ID": "Bahasa Indonesia",
+};
+
+export const DICTS: Record<Locale, Dict> = {
+  "en-US": en,
+  "pl-PL": pl,
+  "de-DE": de,
+  "fr-FR": fr,
+  "es-ES": es,
+  "it-IT": it,
+  "pt-BR": ptBR,
+  "uk-UA": uk,
+  "cs-CZ": cs,
+  "nl-NL": nl,
+  "tr-TR": tr,
+  "ja-JP": ja,
+  "ko-KR": ko,
+  "zh-CN": zhCN,
+  "id-ID": idID,
+};
 
 let current: Locale = "en-US";
 const missing = new Set<string>();
 
-export function detectLocale(override: string, spotifyLocale?: string | null, navLang?: string | null): Locale {
-  if (override === "pl-PL" || override === "en-US") return override;
-  const cand = (spotifyLocale || navLang || "en").toLowerCase();
-  return cand.startsWith("pl") ? "pl-PL" : "en-US";
+/**
+ * Normalizes any BCP-47 / POSIX regional locale tag (e.g. "pt_BR", "de-AT",
+ * "zh-Hans", "es-419", "in-ID") into one of Obsidian's 15 supported locales,
+ * falling back to "en-US" for unsupported languages.
+ */
+export function normalizeLocale(raw: string | null | undefined): Locale {
+  if (!raw || typeof raw !== "string") return "en-US";
+  const clean = raw.trim().replace(/_/g, "-").toLowerCase();
+  if (!clean) return "en-US";
+
+  // Exact match
+  for (const loc of SUPPORTED_LOCALES) {
+    if (loc.toLowerCase() === clean) return loc;
+  }
+
+  // Primary language subtag matching
+  const primary = clean.split("-")[0];
+  switch (primary) {
+    case "pl": return "pl-PL";
+    case "de": return "de-DE";
+    case "fr": return "fr-FR";
+    case "es": return "es-ES";
+    case "it": return "it-IT";
+    case "pt": return "pt-BR";
+    case "uk": return "uk-UA";
+    case "cs": return "cs-CZ";
+    case "nl": return "nl-NL";
+    case "tr": return "tr-TR";
+    case "ja": return "ja-JP";
+    case "ko": return "ko-KR";
+    case "zh": return "zh-CN";
+    case "id":
+    case "in": return "id-ID";
+    case "en":
+    default:
+      return "en-US";
+  }
+}
+
+/**
+ * Resolves the active locale:
+ * - Explicit manual override (when not "auto") is normalized and applied.
+ * - "auto" follows Spotify's active interface locale ONLY (never OS navigator.language).
+ *   If Spotify's locale is unavailable or unsupported, falls back to "en-US".
+ */
+export function detectLocale(override: string, spotifyLocale?: string | null, _unusedNavLang?: string | null): Locale {
+  if (override && override !== "auto") {
+    return normalizeLocale(override);
+  }
+  return normalizeLocale(spotifyLocale);
 }
 
 export function setLocale(l: Locale): void {

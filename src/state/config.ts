@@ -1,4 +1,5 @@
 import { normalizeHex } from "../core/color.ts";
+import { normalizeLocale, SUPPORTED_LOCALES } from "../i18n/index.ts";
 import type { DashboardHeaderConfig, DashboardLayout, HomeMode } from "../dashboard/types.ts";
 import type { TimeRangePreset } from "../history/analytics.ts";
 
@@ -35,7 +36,7 @@ export const BUILTIN_PRESETS: Record<string, Preset> = {
 export const PRESET_KEYS: (keyof Preset)[] = ["bg", "surface1", "surface2", "surface3", "text", "subtext", "muted", "accent", "border"];
 
 export const ENUMS = {
-  language: ["auto", "en-US", "pl-PL"],
+  language: ["auto", ...SUPPORTED_LOCALES],
   appearanceMode: ["manual", "daynight", "system"],
   typography: ["system", "inter", "geometric", "mono", "custom"],
   focusHide: ["dim", "sidebars", "all"],
@@ -511,7 +512,7 @@ export function validateConfig(raw: unknown): Config {
   const accent = s.accentOverride === "" ? "" : normalizeHex(s.accentOverride, "");
   return {
     schemaVersion: SCHEMA_VERSION,
-    language: pick(s.language, ENUMS.language, d.language),
+    language: s.language === "auto" || !s.language ? "auto" : pick(typeof s.language === "string" ? normalizeLocale(s.language) : s.language, ENUMS.language, d.language),
     preset: pick(s.preset, names, d.preset),
     customPresets,
     appearanceMode: pick(s.appearanceMode, ENUMS.appearanceMode, d.appearanceMode),

@@ -8,16 +8,18 @@ import { scheduleWrite, setAttr } from "../core/dom.ts";
 import { setManagedCss } from "./fonts.ts";
 import { effectivePresetName, resolvePreset, type Config } from "../state/config.ts";
 
+const CJK_FALLBACK = '"Yu Gothic UI", "Meiryo", "Malgun Gothic", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC"';
+
 const FONT_STACKS: Record<Config["typography"], string> = {
-  system: '"Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif',
-  inter: '"Inter", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, sans-serif',
-  geometric: '"SF Pro Display", "Segoe UI Variable Display", "Plus Jakarta Sans", "Segoe UI", sans-serif',
-  mono: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
-  custom: '"Segoe UI Variable Text", "Segoe UI", sans-serif',
+  system: `"Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", ${CJK_FALLBACK}, -apple-system, BlinkMacSystemFont, sans-serif`,
+  inter: `"Inter", "Segoe UI Variable", ${CJK_FALLBACK}, -apple-system, BlinkMacSystemFont, sans-serif`,
+  geometric: `"SF Pro Display", "Segoe UI Variable Display", "Plus Jakarta Sans", "Segoe UI", ${CJK_FALLBACK}, sans-serif`,
+  mono: `"Cascadia Code", "JetBrains Mono", Consolas, ${CJK_FALLBACK}, monospace`,
+  custom: `"Segoe UI Variable Text", "Segoe UI", ${CJK_FALLBACK}, sans-serif`,
 };
 
-/** Obsidian's native typeface is Cascadia Code (ships with Windows Terminal / Windows 11); Consolas is the always-present fallback. */
-const CASCADIA_FALLBACK = '"Cascadia Mono", Consolas, "Courier New", monospace';
+/** Obsidian's native typeface is Cascadia Code (ships with Windows Terminal / Windows 11); Consolas + CJK system fonts provide always-present fallbacks. */
+const CASCADIA_FALLBACK = `"Cascadia Mono", Consolas, "Courier New", ${CJK_FALLBACK}, monospace`;
 
 const MAX_COLOR_CACHE = 80;
 

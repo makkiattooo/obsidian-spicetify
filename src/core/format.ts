@@ -1,3 +1,5 @@
+import { locale as activeLocale } from "../i18n/index.ts";
+
 export function formatClock(ms: number): string {
   const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
   const hh = Math.floor(total / 3600);
@@ -27,10 +29,10 @@ export function formatPercent(ratio: number, locale: string): string {
 }
 
 export const fmtClock = formatClock;
-export function fmtDuration(ms: number, locale = "en-US"): string {
+export function fmtDuration(ms: number, locale = activeLocale()): string {
   return formatDuration(ms, locale);
 }
-export function fmtPct(ratio: number, locale = "en-US"): string {
+export function fmtPct(ratio: number, locale = activeLocale()): string {
   return formatPercent(ratio, locale);
 }
 

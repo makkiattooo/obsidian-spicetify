@@ -592,7 +592,7 @@ export const pl: Record<string, string> = {
   sc_conflict_action: "Powiela skrót dla: {other}",
 
   s_language: "Język interfejsu",
-  opt_lang_auto: "Automatyczny (zgodnie ze Spotify)",
+  opt_lang_auto: "Automatycznie (Spotify)",
   opt_lang_en: "English (en-US)",
   opt_lang_pl: "Polski (pl-PL)",
 

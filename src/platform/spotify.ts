@@ -660,12 +660,23 @@ export class SpotifyPlatform {
     safe(() => S()?.showNotification?.(String(msg), isError, 2600), undefined);
   }
 
+  /**
+   * Detects Spotify's active UI locale strictly from Spotify/Spicetify runtime APIs
+   * (never falls back to OS navigator.language).
+   */
   spotifyLocale(): string | null {
-    try {
-      return S()?.Locale?.getLocale?.() ?? null;
-    } catch {
-      return null;
+    const s = S();
+    const candidates: unknown[] = [
+      safe(() => s?.Locale?.getLocale?.(), null),
+      safe(() => s?.Locale?._locale, null),
+      safe(() => s?.Platform?.Translations?.locale, null),
+      safe(() => s?.Platform?.UserAPI?._user?.locale, null),
+      safe(() => (typeof document !== "undefined" ? document.documentElement?.lang : null), null),
+    ];
+    for (const c of candidates) {
+      if (typeof c === "string" && c.trim().length >= 2) return c.trim();
     }
+    return null;
   }
 
   versions(): { spicetify: string | null; spotify: string | null } {
