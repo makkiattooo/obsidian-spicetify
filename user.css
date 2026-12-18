@@ -744,6 +744,25 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
   display: none;
 }
 
+/* Entity heroes: Spotify sizes these to ~480px, pushing the tracklist below the fold.
+   Cap the hero (artwork-backed or not) and scale the title; content stays bottom-aligned. */
+.main-entityHeader-container {
+  height: clamp(240px, 28vh, 320px) !important;
+  min-height: 0 !important;
+  padding-block: var(--ob-s5) var(--ob-s4);
+}
+.main-entityHeader-contentWrapper {
+  height: 100% !important;
+  min-height: 0 !important;
+  justify-content: flex-end;
+}
+.main-entityHeader-title,
+.main-entityHeader-container h1 {
+  font-size: clamp(32px, 4vw, 56px) !important;
+  line-height: 1.05 !important;
+  letter-spacing: -0.02em;
+}
+
 /* ---- 04-menus-controls.css ---- */
 /*
  * Unified Component System: Context Menus, Custom Dropdowns, Popover Menus,
