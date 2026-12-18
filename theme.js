@@ -619,6 +619,17 @@
     s_cineIdle: "Auto-hide controls after (s, 0 = never)",
     s_cineBrightness: "Background brightness",
     s_cineBlur: "Blurred artwork intensity",
+    s_cineIslandStyle: "Controls bar style",
+    s_cineIslandStyle_desc: "How the floating bar at the bottom looks while playing",
+    s_cineIslandOpacity: "Bar opacity",
+    s_clockFormat: "Clock format",
+    s_clock_group: "Clock settings (shown for the Minimal Clock screen)",
+    s_clockSeconds: "Show seconds",
+    s_clockDate: "Show date",
+    s_clockSize: "Clock size",
+    opt_island_transparent: "Transparent",
+    opt_island_glass: "Glass",
+    opt_island_solid: "Solid",
     s_cineFullscreen: "Enter fullscreen automatically",
     s_shuffleMode: "Active shuffle mode",
     s_shuffleRandom: "Randomness",
@@ -1145,6 +1156,17 @@
     s_cineIdle: "Ukrywaj kontrolki po bezczynności (s, 0 = nigdy)",
     s_cineBrightness: "Jasność tła",
     s_cineBlur: "Intensywność rozmycia okładki",
+    s_cineIslandStyle: "Styl paska sterowania",
+    s_cineIslandStyle_desc: "Wygląd pływającego paska na dole podczas odtwarzania",
+    s_cineIslandOpacity: "Przezroczystość paska",
+    s_clockFormat: "Format zegara",
+    s_clock_group: "Ustawienia zegara (widoczne dla ekranu Minimalny zegar)",
+    s_clockSeconds: "Pokaż sekundy",
+    s_clockDate: "Pokaż datę",
+    s_clockSize: "Rozmiar zegara",
+    opt_island_transparent: "Przezroczysty",
+    opt_island_glass: "Szkło",
+    opt_island_solid: "Pełny",
     s_cineFullscreen: "Automatyczny pełny ekran",
     s_shuffleMode: "Aktywny tryb shuffle",
     s_shuffleRandom: "Losowość",
@@ -2014,6 +2036,8 @@
     cinematicMode: ["tv", "lyrics", "artwork", "clock", "nowplaying", "ambient"],
     cinematicBg: ["amoled", "static", "gradient", "ambient", "blurred", "mono"],
     cinematicAlign: ["left", "center"],
+    cinematicIslandStyle: ["transparent", "glass", "solid"],
+    cinematicClockFormat: ["24h", "12h"],
     shuffleMode: ["native", "random", "balanced", "discovery", "favorites", "rediscover", "flow", "diversity", "album", "antirepeat", "custom"],
     performanceMode: ["balanced", "maximum", "reduced", "full"],
     textContrast: ["standard", "high", "soft"],
@@ -2094,6 +2118,12 @@
     cinematicBrightness: 0.5,
     cinematicBlur: 48,
     cinematicFullscreen: false,
+    cinematicIslandStyle: "transparent",
+    cinematicIslandOpacity: 0.35,
+    cinematicClockFormat: "24h",
+    cinematicClockSeconds: false,
+    cinematicClockDate: true,
+    cinematicClockSize: 132,
     shuffleMode: "native",
     shuffleWeights: DEFAULT_WEIGHTS,
     historyEnabled: true,
@@ -2328,6 +2358,12 @@
       cinematicBrightness: clamp(s.cinematicBrightness, 0.15, 1, d.cinematicBrightness),
       cinematicBlur: clamp(s.cinematicBlur, 0, 120, d.cinematicBlur),
       cinematicFullscreen: bool(s.cinematicFullscreen, d.cinematicFullscreen),
+      cinematicIslandStyle: pick(s.cinematicIslandStyle, ENUMS.cinematicIslandStyle, d.cinematicIslandStyle),
+      cinematicIslandOpacity: clamp(s.cinematicIslandOpacity, 0.05, 0.95, d.cinematicIslandOpacity),
+      cinematicClockFormat: pick(s.cinematicClockFormat, ENUMS.cinematicClockFormat, d.cinematicClockFormat),
+      cinematicClockSeconds: bool(s.cinematicClockSeconds, d.cinematicClockSeconds),
+      cinematicClockDate: bool(s.cinematicClockDate, d.cinematicClockDate),
+      cinematicClockSize: Math.round(clamp(s.cinematicClockSize, 56, 280, d.cinematicClockSize)),
       shuffleMode: pick(s.shuffleMode, ENUMS.shuffleMode, d.shuffleMode),
       shuffleWeights: {
         randomness: clamp(w.randomness, 0, 1, DEFAULT_WEIGHTS.randomness),
@@ -2364,7 +2400,7 @@
     playlists: ["playlistHeader", "playlistLayout", "showAlbumColumn", "showDateAddedColumn"],
     dock: ["dockEnabled", "dockLayout", "dockHeight", "dockArtwork", "progressStyle", "timeDisplay"],
     center: ["centerEnabled", "centerDefaultTab", "centerLyricsSize"],
-    cinematic: ["cinematicMode", "cinematicBg", "cinematicStaticColor", "cinematicAlign", "cinematicFontSize", "cinematicLineHeight", "cinematicInactiveOpacity", "cinematicOffsetMs", "cinematicIdleSec", "cinematicBrightness", "cinematicBlur", "cinematicFullscreen"],
+    cinematic: ["cinematicMode", "cinematicBg", "cinematicStaticColor", "cinematicAlign", "cinematicFontSize", "cinematicLineHeight", "cinematicInactiveOpacity", "cinematicOffsetMs", "cinematicIdleSec", "cinematicBrightness", "cinematicBlur", "cinematicFullscreen", "cinematicIslandStyle", "cinematicIslandOpacity", "cinematicClockFormat", "cinematicClockSeconds", "cinematicClockDate", "cinematicClockSize"],
     shuffle: ["shuffleMode", "shuffleWeights"],
     history: ["historyEnabled", "historyRetentionDays"],
     accessibility: ["textContrast", "focusRing", "scrollbarStyle"],
@@ -2624,6 +2660,8 @@
         "--ob-dock-art": `${cfg.dockArtwork}px`,
         "--ob-center-lyrics-size": `${cfg.centerLyricsSize}px`,
         "--ob-cine-font": `${cfg.cinematicFontSize}px`,
+        "--ob-cine-island-alpha": `${cfg.cinematicIslandOpacity}`,
+        "--ob-cine-clock-size": `${cfg.cinematicClockSize}px`,
         "--ob-cine-lh": `${cfg.cinematicLineHeight}`,
         "--ob-cine-inactive": `${cfg.cinematicInactiveOpacity}`,
         "--ob-cine-static": cfg.cinematicStaticColor,
@@ -2664,6 +2702,7 @@
       setAttr(root, "data-ob-playlist-layout", cfg.playlistLayout);
       setAttr(root, "data-ob-col-album", cfg.showAlbumColumn ? "true" : "false");
       setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
+      setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
       setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
       setAttr(root, "data-ob-progress", cfg.progressStyle);
       setAttr(root, "data-ob-center", cfg.centerEnabled ? "true" : "false");
@@ -5402,7 +5441,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       const cfg = this.store.get();
       this.bgImg = h("img", { class: "ob-cine-bg-img", alt: "" });
       this.artImg = h("img", { alt: "" });
-      this.clockEl = h("div", { class: "ob-cine-clock" }, this.formatWallClock());
+      this.clockEl = h("div", { class: "ob-cine-clock" }, h("span", { class: "ob-cine-clock-time" }, this.formatWallClock()), h("span", { class: "ob-cine-clock-date" }, this.formatWallDate()));
       this.titleEl = h("h1", { class: "ob-cine-title" }, t("no_track_playing"));
       this.artistEl = h("p", { class: "ob-cine-artist" }, "");
       this.lyricsEl = h("div", { class: "ob-cine-lyrics" });
@@ -5592,7 +5631,13 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
     tick() {
       if (!this.root) return;
       this.syncControls();
-      setText(this.clockEl, this.formatWallClock());
+      const timeEl = this.clockEl.querySelector(".ob-cine-clock-time");
+      const dateEl = this.clockEl.querySelector(".ob-cine-clock-date");
+      if (timeEl) setText(timeEl, this.formatWallClock());
+      if (dateEl) {
+        dateEl.hidden = !this.store.get().cinematicClockDate;
+        setText(dateEl, this.formatWallDate());
+      }
       const ms = this.clock.get();
       const pct = this.durationMs > 0 ? Math.min(100, ms / this.durationMs * 100) : 0;
       this.seekInput.value = String(Math.round(pct * 10));
@@ -5615,8 +5660,19 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       }
     }
     formatWallClock() {
+      const c = this.store.get();
       const d = /* @__PURE__ */ new Date();
-      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      const pad = (n) => String(n).padStart(2, "0");
+      let hh = d.getHours();
+      let suffix = "";
+      if (c.cinematicClockFormat === "12h") {
+        suffix = hh >= 12 ? " PM" : " AM";
+        hh = hh % 12 || 12;
+      }
+      return `${c.cinematicClockFormat === "12h" ? hh : pad(hh)}:${pad(d.getMinutes())}${c.cinematicClockSeconds ? `:${pad(d.getSeconds())}` : ""}${suffix}`;
+    }
+    formatWallDate() {
+      return (/* @__PURE__ */ new Date()).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
     }
     resetIdle() {
       if (!this.root) return;
@@ -6130,6 +6186,14 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         { cat: "cinematic", label: t("s_cineIdle"), render: () => Slider(c.cinematicIdleSec, 0, 30, 1, "s", t("s_cineIdle"), (v) => u({ cinematicIdleSec: v })) },
         { cat: "cinematic", label: t("s_cineBrightness"), render: () => Slider(c.cinematicBrightness, 0.15, 1, 0.05, "", t("s_cineBrightness"), (v) => u({ cinematicBrightness: v })) },
         { cat: "cinematic", label: t("s_cineBlur"), render: () => Slider(c.cinematicBlur, 0, 120, 4, "px", t("s_cineBlur"), (v) => u({ cinematicBlur: v })) },
+        { cat: "cinematic", label: t("s_cineIslandStyle"), desc: t("s_cineIslandStyle_desc"), render: () => Segmented(c.cinematicIslandStyle, [["transparent", t("opt_island_transparent")], ["glass", t("opt_island_glass")], ["solid", t("opt_island_solid")]], (v) => u({ cinematicIslandStyle: v })) },
+        ...c.cinematicIslandStyle === "transparent" ? [] : [{ cat: "cinematic", label: t("s_cineIslandOpacity"), render: () => Slider(c.cinematicIslandOpacity, 0.05, 0.95, 0.05, "", t("s_cineIslandOpacity"), (v) => u({ cinematicIslandOpacity: v })) }],
+        ...c.cinematicMode === "clock" ? [
+          { cat: "cinematic", label: t("s_clockFormat"), desc: t("s_clock_group"), render: () => Segmented(c.cinematicClockFormat, [["24h", "24h"], ["12h", "12h"]], (v) => u({ cinematicClockFormat: v })) },
+          { cat: "cinematic", label: t("s_clockSeconds"), render: () => Switch(c.cinematicClockSeconds, t("s_clockSeconds"), (v) => u({ cinematicClockSeconds: v })) },
+          { cat: "cinematic", label: t("s_clockDate"), render: () => Switch(c.cinematicClockDate, t("s_clockDate"), (v) => u({ cinematicClockDate: v })) },
+          { cat: "cinematic", label: t("s_clockSize"), render: () => Slider(c.cinematicClockSize, 56, 280, 4, "px", t("s_clockSize"), (v) => u({ cinematicClockSize: v })) }
+        ] : [],
         { cat: "cinematic", label: t("s_cineFullscreen"), render: () => Switch(c.cinematicFullscreen, t("s_cineFullscreen"), (v) => u({ cinematicFullscreen: v })) },
         // Intelligent Shuffle
         { cat: "shuffle", label: t("s_shuffleMode"), desc: t(`shuffle_explain_${c.shuffleMode}`), render: () => Select(c.shuffleMode, ENUMS.shuffleMode.map((m) => [m, t(`shuffle_mode_${m}`)]), t("s_shuffleMode"), (v) => {

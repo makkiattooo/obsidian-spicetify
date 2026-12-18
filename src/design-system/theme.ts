@@ -150,6 +150,8 @@ export class ThemeEngine {
       "--ob-dock-art": `${cfg.dockArtwork}px`,
       "--ob-center-lyrics-size": `${cfg.centerLyricsSize}px`,
       "--ob-cine-font": `${cfg.cinematicFontSize}px`,
+      "--ob-cine-island-alpha": `${cfg.cinematicIslandOpacity}`,
+      "--ob-cine-clock-size": `${cfg.cinematicClockSize}px`,
       "--ob-cine-lh": `${cfg.cinematicLineHeight}`,
       "--ob-cine-inactive": `${cfg.cinematicInactiveOpacity}`,
       "--ob-cine-static": cfg.cinematicStaticColor,
@@ -192,6 +194,7 @@ export class ThemeEngine {
     setAttr(root, "data-ob-playlist-layout", cfg.playlistLayout);
     setAttr(root, "data-ob-col-album", cfg.showAlbumColumn ? "true" : "false");
     setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
+    setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
     setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
     setAttr(root, "data-ob-progress", cfg.progressStyle);
     setAttr(root, "data-ob-center", cfg.centerEnabled ? "true" : "false");

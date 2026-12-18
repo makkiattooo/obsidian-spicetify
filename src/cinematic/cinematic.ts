@@ -8,7 +8,7 @@ import { clear, h, setAttr, setText } from "../core/dom.ts";
 import { formatClock } from "../core/format.ts";
 import { Scope } from "../core/lifecycle.ts";
 import { icon, setIcon } from "../icons/index.ts";
-import { t } from "../i18n/index.ts";
+import { locale, t } from "../i18n/index.ts";
 import type { LyricsResult, SpotifyPlatform, PlayerSnapshot } from "../platform/spotify.ts";
 import { artistLine } from "../platform/track.ts";
 import { activeLineIndex, activeSyllable, ProgressClock } from "../playback/lyricsSync.ts";
@@ -64,7 +64,7 @@ export class CinematicView {
 
     this.bgImg = h("img", { class: "ob-cine-bg-img", alt: "" });
     this.artImg = h("img", { alt: "" });
-    this.clockEl = h("div", { class: "ob-cine-clock" }, this.formatWallClock());
+    this.clockEl = h("div", { class: "ob-cine-clock" }, h("span", { class: "ob-cine-clock-time" }, this.formatWallClock()), h("span", { class: "ob-cine-clock-date" }, this.formatWallDate()));
     this.titleEl = h("h1", { class: "ob-cine-title" }, t("no_track_playing"));
     this.artistEl = h("p", { class: "ob-cine-artist" }, "");
     this.lyricsEl = h("div", { class: "ob-cine-lyrics" });
@@ -262,7 +262,13 @@ export class CinematicView {
   private tick(): void {
     if (!this.root) return;
     this.syncControls();
-    setText(this.clockEl, this.formatWallClock());
+    const timeEl = this.clockEl.querySelector<HTMLElement>(".ob-cine-clock-time");
+    const dateEl = this.clockEl.querySelector<HTMLElement>(".ob-cine-clock-date");
+    if (timeEl) setText(timeEl, this.formatWallClock());
+    if (dateEl) {
+      dateEl.hidden = !this.store.get().cinematicClockDate;
+      setText(dateEl, this.formatWallDate());
+    }
     const ms = this.clock.get();
     const pct = this.durationMs > 0 ? Math.min(100, (ms / this.durationMs) * 100) : 0;
     this.seekInput.value = String(Math.round(pct * 10));
@@ -287,8 +293,20 @@ export class CinematicView {
   }
 
   private formatWallClock(): string {
+    const c = this.store.get();
     const d = new Date();
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    let hh = d.getHours();
+    let suffix = "";
+    if (c.cinematicClockFormat === "12h") {
+      suffix = hh >= 12 ? " PM" : " AM";
+      hh = hh % 12 || 12;
+    }
+    return `${c.cinematicClockFormat === "12h" ? hh : pad(hh)}:${pad(d.getMinutes())}${c.cinematicClockSeconds ? `:${pad(d.getSeconds())}` : ""}${suffix}`;
+  }
+
+  private formatWallDate(): string {
+    return new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
   }
 
   private resetIdle(): void {

@@ -223,6 +223,14 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "cinematic", label: t("s_cineIdle"), render: () => Slider(c.cinematicIdleSec, 0, 30, 1, "s", t("s_cineIdle"), (v) => u({ cinematicIdleSec: v })) },
       { cat: "cinematic", label: t("s_cineBrightness"), render: () => Slider(c.cinematicBrightness, 0.15, 1, 0.05, "", t("s_cineBrightness"), (v) => u({ cinematicBrightness: v })) },
       { cat: "cinematic", label: t("s_cineBlur"), render: () => Slider(c.cinematicBlur, 0, 120, 4, "px", t("s_cineBlur"), (v) => u({ cinematicBlur: v })) },
+      { cat: "cinematic", label: t("s_cineIslandStyle"), desc: t("s_cineIslandStyle_desc"), render: () => Segmented(c.cinematicIslandStyle, [["transparent", t("opt_island_transparent")], ["glass", t("opt_island_glass")], ["solid", t("opt_island_solid")]], (v) => u({ cinematicIslandStyle: v })) },
+      ...(c.cinematicIslandStyle === "transparent" ? [] : [{ cat: "cinematic", label: t("s_cineIslandOpacity"), render: () => Slider(c.cinematicIslandOpacity, 0.05, 0.95, 0.05, "", t("s_cineIslandOpacity"), (v) => u({ cinematicIslandOpacity: v })) }]),
+      ...(c.cinematicMode === "clock" ? [
+        { cat: "cinematic", label: t("s_clockFormat"), desc: t("s_clock_group"), render: () => Segmented(c.cinematicClockFormat, [["24h", "24h"], ["12h", "12h"]], (v) => u({ cinematicClockFormat: v })) },
+        { cat: "cinematic", label: t("s_clockSeconds"), render: () => Switch(c.cinematicClockSeconds, t("s_clockSeconds"), (v) => u({ cinematicClockSeconds: v })) },
+        { cat: "cinematic", label: t("s_clockDate"), render: () => Switch(c.cinematicClockDate, t("s_clockDate"), (v) => u({ cinematicClockDate: v })) },
+        { cat: "cinematic", label: t("s_clockSize"), render: () => Slider(c.cinematicClockSize, 56, 280, 4, "px", t("s_clockSize"), (v) => u({ cinematicClockSize: v })) },
+      ] : []),
       { cat: "cinematic", label: t("s_cineFullscreen"), render: () => Switch(c.cinematicFullscreen, t("s_cineFullscreen"), (v) => u({ cinematicFullscreen: v })) },
       // Intelligent Shuffle
       { cat: "shuffle", label: t("s_shuffleMode"), desc: t(`shuffle_explain_${c.shuffleMode}`), render: () => Select(c.shuffleMode, ENUMS.shuffleMode.map((m) => [m, t(`shuffle_mode_${m}`)] as [Config["shuffleMode"], string]), t("s_shuffleMode"), (v) => { u({ shuffleMode: v }); renderBody(); }) },

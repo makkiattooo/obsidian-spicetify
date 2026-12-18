@@ -48,6 +48,8 @@ export const ENUMS = {
   cinematicMode: ["tv", "lyrics", "artwork", "clock", "nowplaying", "ambient"],
   cinematicBg: ["amoled", "static", "gradient", "ambient", "blurred", "mono"],
   cinematicAlign: ["left", "center"],
+  cinematicIslandStyle: ["transparent", "glass", "solid"],
+  cinematicClockFormat: ["24h", "12h"],
   shuffleMode: ["native", "random", "balanced", "discovery", "favorites", "rediscover", "flow", "diversity", "album", "antirepeat", "custom"],
   performanceMode: ["balanced", "maximum", "reduced", "full"],
   textContrast: ["standard", "high", "soft"],
@@ -145,6 +147,12 @@ export interface Config {
   cinematicBrightness: number;
   cinematicBlur: number;
   cinematicFullscreen: boolean;
+  cinematicIslandStyle: E<"cinematicIslandStyle">;
+  cinematicIslandOpacity: number;
+  cinematicClockFormat: E<"cinematicClockFormat">;
+  cinematicClockSeconds: boolean;
+  cinematicClockDate: boolean;
+  cinematicClockSize: number;
   // intelligence & history
   shuffleMode: E<"shuffleMode">;
   shuffleWeights: ShuffleWeights;
@@ -237,6 +245,12 @@ export const DEFAULT_CONFIG: Config = {
   cinematicBrightness: 0.5,
   cinematicBlur: 48,
   cinematicFullscreen: false,
+  cinematicIslandStyle: "transparent",
+  cinematicIslandOpacity: 0.35,
+  cinematicClockFormat: "24h",
+  cinematicClockSeconds: false,
+  cinematicClockDate: true,
+  cinematicClockSize: 132,
   shuffleMode: "native",
   shuffleWeights: DEFAULT_WEIGHTS,
   historyEnabled: true,
@@ -476,6 +490,12 @@ export function validateConfig(raw: unknown): Config {
     cinematicBrightness: clamp(s.cinematicBrightness, 0.15, 1, d.cinematicBrightness),
     cinematicBlur: clamp(s.cinematicBlur, 0, 120, d.cinematicBlur),
     cinematicFullscreen: bool(s.cinematicFullscreen, d.cinematicFullscreen),
+    cinematicIslandStyle: pick(s.cinematicIslandStyle, ENUMS.cinematicIslandStyle, d.cinematicIslandStyle),
+    cinematicIslandOpacity: clamp(s.cinematicIslandOpacity, 0.05, 0.95, d.cinematicIslandOpacity),
+    cinematicClockFormat: pick(s.cinematicClockFormat, ENUMS.cinematicClockFormat, d.cinematicClockFormat),
+    cinematicClockSeconds: bool(s.cinematicClockSeconds, d.cinematicClockSeconds),
+    cinematicClockDate: bool(s.cinematicClockDate, d.cinematicClockDate),
+    cinematicClockSize: Math.round(clamp(s.cinematicClockSize, 56, 280, d.cinematicClockSize)),
     shuffleMode: pick(s.shuffleMode, ENUMS.shuffleMode, d.shuffleMode),
     shuffleWeights: {
       randomness: clamp(w.randomness, 0, 1, DEFAULT_WEIGHTS.randomness),
@@ -513,7 +533,7 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   playlists: ["playlistHeader", "playlistLayout", "showAlbumColumn", "showDateAddedColumn"],
   dock: ["dockEnabled", "dockLayout", "dockHeight", "dockArtwork", "progressStyle", "timeDisplay"],
   center: ["centerEnabled", "centerDefaultTab", "centerLyricsSize"],
-  cinematic: ["cinematicMode", "cinematicBg", "cinematicStaticColor", "cinematicAlign", "cinematicFontSize", "cinematicLineHeight", "cinematicInactiveOpacity", "cinematicOffsetMs", "cinematicIdleSec", "cinematicBrightness", "cinematicBlur", "cinematicFullscreen"],
+  cinematic: ["cinematicMode", "cinematicBg", "cinematicStaticColor", "cinematicAlign", "cinematicFontSize", "cinematicLineHeight", "cinematicInactiveOpacity", "cinematicOffsetMs", "cinematicIdleSec", "cinematicBrightness", "cinematicBlur", "cinematicFullscreen", "cinematicIslandStyle", "cinematicIslandOpacity", "cinematicClockFormat", "cinematicClockSeconds", "cinematicClockDate", "cinematicClockSize"],
   shuffle: ["shuffleMode", "shuffleWeights"],
   history: ["historyEnabled", "historyRetentionDays"],
   accessibility: ["textContrast", "focusRing", "scrollbarStyle"],
