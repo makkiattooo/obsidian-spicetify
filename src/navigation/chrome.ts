@@ -14,7 +14,7 @@ import { q } from "../platform/selectors.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
 import type { LayoutEngine } from "../layout/engine.ts";
 
-export type WorkspaceId = "settings" | "history";
+export type WorkspaceId = "settings" | "history" | "insights";
 
 export interface ChromeActions {
   openWorkspace: (id: WorkspaceId, opts?: { category?: string }) => void;

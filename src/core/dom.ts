@@ -15,7 +15,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Attrs |
       if (v === null || v === undefined || v === false) continue;
       if (k.startsWith("on") && typeof v === "function") {
         el.addEventListener(k.slice(2).toLowerCase(), v as EventListener);
-      } else if (k === "class") {
+      } else if (k === "class" || k === "className") {
         el.className = String(v);
       } else if (v === true) {
         el.setAttribute(k, "");
@@ -37,6 +37,11 @@ export function append(el: Element, children: Child[]): void {
 
 export function clear(el: Element): void {
   while (el.firstChild) el.removeChild(el.firstChild);
+}
+
+export function replace(el: Element, ...children: Child[]): void {
+  clear(el);
+  append(el, children);
 }
 
 /** Escape-free text setter that only touches the DOM when the value changes. */

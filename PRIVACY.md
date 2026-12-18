@@ -6,7 +6,7 @@ Obsidian runs entirely inside your Spotify Desktop client. It has **no telemetry
 
 | Destination | When | What for |
 |---|---|---|
-| Spotify (through the client's own signed-in session: `Spicetify.GraphQL`, `CosmosAsync`, `spclient.wg.spotify.com`) | During normal use | Synchronized lyrics, artist/album facts (monthly listeners, biography, year, track count), queue and Connect device list. Obsidian never reads, stores or transmits your authentication tokens or cookies. |
+| Spotify (through the client's own signed-in session: `Spicetify.GraphQL`, `CosmosAsync`, `spclient.wg.spotify.com`, `api.spotify.com`) | During normal use | Synchronized lyrics, artist/album facts, recently played, new releases, search picker, queue and Connect device list. Obsidian never reads, stores or transmits your authentication tokens or cookies. |
 | `i.scdn.co` (Spotify's image CDN) | Artwork display | Cover and artist images |
 | `fonts.googleapis.com` / `fonts.gstatic.com` | **Only if you opt in**: you pick a Google font, paste a Google Fonts link, or press "Show previews" in Settings → Typography | Download the font stylesheet and files. Google can see your IP address. The default Cascadia Code font is bundled and needs no request. |
 
@@ -19,14 +19,14 @@ No other hosts are contacted. `npm run verify` checks the production bundle agai
 | Settings, custom presets | Spotify's `localStorage`: `obsidian:config:v7` (+ `obsidian:config:backup`, older `obsidian:config:v3..v6` kept for migration) | Settings → Import/Export, Reset |
 | Interface state | `localStorage`: `obsidian:settings-mode`, `obsidian:lib-tabs`, `obsidian:mini-size` | cleared with the other keys |
 | Artist image URLs (max 200) | `localStorage`: `obsidian:artist-img` | cleared with the other keys |
-| Listening history (tracks you played while Obsidian was running; optional) | IndexedDB database `obsidian-history`, store `events`, plus `obsidian:history:pending` for the current session | Settings → Listening History / Privacy: pause collection, set retention, export JSON/CSV, delete observed/imported/all records |
+| Listening history (tracks you played while Obsidian was running; optional) | IndexedDB database `obsidian-history` v2 (`events`, `daily_agg`, `meta`) with non-PII account hash separation, plus `obsidian:history:pending` for the current session | Settings → Listening History / Insights → Import & Export: pause collection, set retention, rebuild aggregates, export JSON/CSV, delete observed/imported/all records |
 | Lyrics and artwork color caches | Memory only (bounded) | Cleared on restart or "Clear caches" |
 
 Spotify's storage lives in your Spotify user-data folder (on Windows: `%APPDATA%\Spotify`). To remove everything Obsidian stored: delete your history in Settings, reset settings, then `uninstall.ps1`. Spotify's own "clear cache" or reinstall also removes it.
 
 ## Imports
 
-Streaming-history JSON files you import are parsed locally and stored in the same local database, tagged `imported`. Imported settings files are validated and clamped before use.
+Streaming-history JSON files you import (Spotify Extended Streaming History, Spotify Account Data, or Obsidian JSON) are parsed locally and stored in the same local database, tagged `imported`. Sensitive fields (`ip_addr`, `ip_addr_decrypted`, `user_agent_decrypted`, `conn_country`, `platform`, `username`, `incognito_mode`) are stripped and never stored. Imported settings and dashboard layout files are validated and sanitized before use.
 
 ## Safe rendering
 

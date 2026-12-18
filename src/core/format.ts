@@ -26,6 +26,14 @@ export function formatPercent(ratio: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(ratio);
 }
 
+export const fmtClock = formatClock;
+export function fmtDuration(ms: number, locale = "en-US"): string {
+  return formatDuration(ms, locale);
+}
+export function fmtPct(ratio: number, locale = "en-US"): string {
+  return formatPercent(ratio, locale);
+}
+
 export function formatDate(ts: number, locale: string, opts: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
   return new Intl.DateTimeFormat(locale, opts).format(new Date(ts));
 }

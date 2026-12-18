@@ -1,7 +1,9 @@
 import { normalizeHex } from "../core/color.ts";
+import type { DashboardHeaderConfig, DashboardLayout, HomeMode } from "../dashboard/types.ts";
+import type { TimeRangePreset } from "../history/analytics.ts";
 
-export const VERSION = "6.0.0-beta.2";
-export const RELEASE_NAME = "Public Beta";
+export const VERSION = "6.1.0-beta.1";
+export const RELEASE_NAME = "Home & Insights Update";
 export const SCHEMA_VERSION = 7;
 export const STORAGE_KEY = "obsidian:config:v7";
 export const BACKUP_KEY = "obsidian:config:backup";
@@ -58,6 +60,10 @@ export const ENUMS = {
   textContrast: ["standard", "high", "soft"],
   focusRing: ["normal", "high"],
   scrollbarStyle: ["thin", "minimal", "native"],
+  homeMode: ["obsidian", "native", "hybrid"],
+  dashboardBorders: ["subtle", "none", "prominent"],
+  insightsDefaultPeriod: ["today", "yesterday", "7d", "30d", "90d", "thisMonth", "thisYear", "prevYear", "all"],
+  insightsChartStyle: ["bars", "compact"],
 } as const;
 
 type E<K extends keyof typeof ENUMS> = (typeof ENUMS)[K][number];
@@ -67,6 +73,7 @@ export interface Shortcuts {
   settings: string;
   cinematic: string;
   history: string;
+  insights: string;
   center: string;
   focus: string;
   shuffle: string;
@@ -178,6 +185,16 @@ export interface Config {
   historyEnabled: boolean;
   historyRetentionDays: number;
   audioProfiles: AudioProfile[];
+  // home dashboard & insights (6.1.0)
+  homeMode: HomeMode;
+  activeLayoutId: string;
+  dashboardLayouts: Record<string, DashboardLayout>;
+  dashboardDensity: E<"density">;
+  dashboardBorders: E<"dashboardBorders">;
+  dashboardHeader: DashboardHeaderConfig;
+  insightsDefaultPeriod: TimeRangePreset;
+  insightsWeekStart: 0 | 1;
+  insightsChartStyle: E<"insightsChartStyle">;
   // accessibility & performance
   textContrast: E<"textContrast">;
   focusRing: E<"focusRing">;
@@ -193,9 +210,22 @@ export const DEFAULT_SHORTCUTS: Shortcuts = {
   settings: "Alt+O",
   cinematic: "Alt+L",
   history: "Alt+H",
+  insights: "Alt+I",
   center: "Alt+P",
   focus: "Alt+F",
   shuffle: "Alt+S",
+};
+
+export const DEFAULT_DASHBOARD_HEADER: DashboardHeaderConfig = {
+  showGreeting: true,
+  showClock: true,
+  showDate: true,
+  showTitle: true,
+  titleText: "Obsidian Home",
+  showLayoutSelector: true,
+  showEditButton: true,
+  showAddButton: true,
+  showResetButton: true,
 };
 
 export const DEFAULT_WEIGHTS: ShuffleWeights = {
@@ -291,6 +321,15 @@ export const DEFAULT_CONFIG: Config = {
   historyEnabled: true,
   historyRetentionDays: 0,
   audioProfiles: [],
+  homeMode: "obsidian",
+  activeLayoutId: "preset-minimal",
+  dashboardLayouts: {},
+  dashboardDensity: "comfortable",
+  dashboardBorders: "subtle",
+  dashboardHeader: DEFAULT_DASHBOARD_HEADER,
+  insightsDefaultPeriod: "30d",
+  insightsWeekStart: 1,
+  insightsChartStyle: "bars",
   textContrast: "standard",
   focusRing: "normal",
   scrollbarStyle: "thin",
@@ -561,6 +600,30 @@ export function validateConfig(raw: unknown): Config {
     historyEnabled: bool(s.historyEnabled, d.historyEnabled),
     historyRetentionDays: Math.round(clamp(s.historyRetentionDays, 0, 3650, d.historyRetentionDays)),
     audioProfiles: profiles,
+    homeMode: pick(s.homeMode, ENUMS.homeMode, d.homeMode),
+    activeLayoutId: str(s.activeLayoutId, d.activeLayoutId, 64),
+    dashboardLayouts: s.dashboardLayouts && typeof s.dashboardLayouts === "object" && !Array.isArray(s.dashboardLayouts)
+      ? (s.dashboardLayouts as Record<string, DashboardLayout>)
+      : {},
+    dashboardDensity: pick(s.dashboardDensity, ENUMS.density, d.dashboardDensity),
+    dashboardBorders: pick(s.dashboardBorders, ENUMS.dashboardBorders, d.dashboardBorders),
+    dashboardHeader: (() => {
+      const dh = (s.dashboardHeader && typeof s.dashboardHeader === "object" ? s.dashboardHeader : {}) as Record<string, unknown>;
+      return {
+        showGreeting: bool(dh.showGreeting, DEFAULT_DASHBOARD_HEADER.showGreeting),
+        showClock: bool(dh.showClock, DEFAULT_DASHBOARD_HEADER.showClock),
+        showDate: bool(dh.showDate, DEFAULT_DASHBOARD_HEADER.showDate),
+        showTitle: bool(dh.showTitle, DEFAULT_DASHBOARD_HEADER.showTitle),
+        titleText: str(dh.titleText, DEFAULT_DASHBOARD_HEADER.titleText, 64),
+        showLayoutSelector: bool(dh.showLayoutSelector, DEFAULT_DASHBOARD_HEADER.showLayoutSelector),
+        showEditButton: bool(dh.showEditButton, DEFAULT_DASHBOARD_HEADER.showEditButton),
+        showAddButton: bool(dh.showAddButton, DEFAULT_DASHBOARD_HEADER.showAddButton),
+        showResetButton: bool(dh.showResetButton, DEFAULT_DASHBOARD_HEADER.showResetButton),
+      };
+    })(),
+    insightsDefaultPeriod: pick(s.insightsDefaultPeriod, ENUMS.insightsDefaultPeriod, d.insightsDefaultPeriod),
+    insightsWeekStart: s.insightsWeekStart === 0 ? 0 : 1,
+    insightsChartStyle: pick(s.insightsChartStyle, ENUMS.insightsChartStyle, d.insightsChartStyle),
     textContrast: pick(s.textContrast, ENUMS.textContrast, d.textContrast),
     focusRing: pick(s.focusRing, ENUMS.focusRing, d.focusRing),
     scrollbarStyle: pick(s.scrollbarStyle, ENUMS.scrollbarStyle, d.scrollbarStyle),
@@ -578,7 +641,8 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   colors: ["accentOverride", "dynamicAccent"],
   typography: ["typography", "fontScale", "customFont", "fontEverywhere", "fontFamily", "fontCssUrl"],
   library: ["libraryMode", "libraryArtwork", "hidePodcasts", "density"],
-  home: ["gridGap"],
+  home: ["gridGap", "homeMode", "activeLayoutId", "dashboardDensity", "dashboardBorders", "dashboardHeader"],
+  insights: ["insightsDefaultPeriod", "insightsWeekStart", "insightsChartStyle"],
   artists: ["artistHeader"],
   albums: ["albumHeader"],
   playlists: ["playlistHeader", "playlistLayout", "showAlbumColumn", "showDateAddedColumn"],

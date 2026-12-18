@@ -1,0 +1,104 @@
+/**
+ * Obsidian Home — Modular Dashboard Engine types.
+ */
+import type { Disposer } from "../core/lifecycle.ts";
+import type { SpotifyPlatform } from "../platform/spotify.ts";
+import type { ConfigStore } from "../state/store.ts";
+import type { HistoryService } from "../history/service.ts";
+import type { SleepTimer } from "../playback/sleepTimer.ts";
+import type { FocusMode } from "../playback/focusMode.ts";
+import type { IconName } from "../icons/map.ts";
+
+export const DASHBOARD_LAYOUT_SCHEMA = 1;
+
+export type HomeMode = "obsidian" | "native" | "hybrid";
+export type DashboardPresetId = "minimal" | "productivity" | "discovery" | "analytics" | "classic" | "custom";
+export type ModuleCategory = "playback" | "library" | "discovery" | "utility" | "analytics";
+export type DataDependency = "playback" | "queue" | "lyrics" | "history" | "library" | "discovery" | "connect" | "clock";
+
+export interface ModuleConfigField {
+  key: string;
+  label: string;
+  type: "boolean" | "number" | "select" | "text" | "uri-list";
+  min?: number;
+  max?: number;
+  step?: number;
+  options?: { value: string; label: string }[];
+  placeholder?: string;
+}
+
+export interface GridRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface ModuleInstance extends GridRect {
+  id: string;
+  type: string;
+  hidden?: boolean;
+  locked?: boolean;
+  config: Record<string, unknown>;
+}
+
+export interface DashboardLayout {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  presetId?: DashboardPresetId;
+  locked?: boolean;
+  autoCompact?: boolean;
+  columns: number;
+  modules: ModuleInstance[];
+  updatedAt: number;
+}
+
+export interface DashboardHeaderConfig {
+  showGreeting: boolean;
+  showClock: boolean;
+  showDate: boolean;
+  showTitle: boolean;
+  titleText: string;
+  showLayoutSelector: boolean;
+  showEditButton: boolean;
+  showAddButton: boolean;
+  showResetButton: boolean;
+}
+
+export interface DashboardRuntimeDeps {
+  platform: SpotifyPlatform;
+  store: ConfigStore;
+  history: HistoryService;
+  timer: SleepTimer;
+  focus: FocusMode;
+  openInsights: () => void;
+  openCinematic: () => void;
+  openSettings: (cat?: string) => void;
+}
+
+export interface ModuleRenderContext {
+  container: HTMLElement;
+  instance: ModuleInstance;
+  deps: DashboardRuntimeDeps;
+  isEditing: boolean;
+  onConfigChange: (patch: Record<string, unknown>) => void;
+}
+
+export interface ModuleDefinition {
+  type: string;
+  category: ModuleCategory;
+  name: string;
+  description: string;
+  nameKey?: string;
+  descKey?: string;
+  icon: IconName;
+  defaultSize: { w: number; h: number };
+  minSize: { w: number; h: number };
+  maxSize: { w: number; h: number };
+  sizeVariants?: string[];
+  configSchema: ModuleConfigField[];
+  defaultConfig: Record<string, unknown>;
+  dataDependencies: DataDependency[];
+  render: (ctx: ModuleRenderContext) => Disposer | void;
+}

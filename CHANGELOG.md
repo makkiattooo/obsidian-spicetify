@@ -1,5 +1,24 @@
 # Changelog
 
+## 6.1.0-beta.1 — Home & Insights Update
+
+Major feature release introducing **Obsidian Home** (modular customizable dashboard) and **Obsidian Insights** (local listening analytics).
+
+**Obsidian Home & Modular Dashboard Engine**
+- Three Home modes switchable live without restarting Spotify: **Obsidian Dashboard**, **Hybrid Home** (Obsidian modules above native Spotify recommendations), and **Native Spotify Home**.
+- Reusable 12-column responsive grid engine with dedicated **Edit Layout** mode: pointer drag-and-drop, horizontal & vertical resizing, deterministic collision resolution, optional auto-compaction, keyboard editing (Arrow keys / Shift+Arrow / Delete), Undo/Redo, module duplication, locking, per-module settings, and JSON layout import/export with schema validation and prototype-pollution protection.
+- 6 built-in editable presets: **Minimal**, **Productivity**, **Discovery**, **Analytics**, **Classic**, and **Custom**.
+- 49 production-ready modules across 5 categories: Playback (11), Library (9), Discovery (7), Utility (6), and Analytics (16), plus a searchable Module Picker.
+
+**Obsidian Insights & Listening Analytics Engine**
+- Dedicated full-page **Obsidian Insights** workspace (`Alt+I`) with Overview, Activity (daily/hourly/weekday charts, calendar heatmap, session timeline), Rankings (by duration or qualified plays), Records & Trends, and local Import & Export.
+- Upgraded `ListenTracker` (schema v2) using monotonic timing (`performance.now()`) to resist wall-clock jumps, ignore sleep/stale observation gaps (>15s), handle repeat-one loops and Connect device handoffs, and separate Spotify accounts via a non-PII local hash.
+- Upgraded IndexedDB (`obsidian-history` v2) with non-destructive v1→v2 migration, batched writes, incremental `daily_agg` store, aggregate rebuilding, and storage usage reporting.
+- Local Spotify history importer supporting Extended Streaming History (`Streaming_History_Audio_*.json`), Account Data (`StreamingHistory*.json`), and Obsidian JSON exports with preview, duplicate detection, cancellation, and automatic stripping of sensitive fields (IP address, user agent, country, device ID).
+- Full English and Polish localization parity.
+
+---
+
 ## 6.0.0-beta.2 — Public Beta
 
 Installation fix release; no features changed.

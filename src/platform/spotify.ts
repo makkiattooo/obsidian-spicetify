@@ -249,6 +249,29 @@ export class SpotifyPlatform {
     if (P?.pause) P.pause();
     else if (P?.data && !P.data.isPaused) P.togglePlay?.();
   }
+  play(uri: string): void {
+    const s = S();
+    if (!uri) return;
+    safe(() => {
+      if (typeof s?.Platform?.PlayerAPI?.play === "function") {
+        s.Platform.PlayerAPI.play({ uri }, {});
+      } else if (typeof s?.Player?.playUri === "function") {
+        s.Player.playUri(uri);
+      }
+    }, undefined);
+  }
+  async transferDevice(deviceId: string): Promise<boolean> {
+    const s = S();
+    try {
+      if (typeof s?.Platform?.ConnectAPI?.transferToDevice === "function") {
+        await s.Platform.ConnectAPI.transferToDevice(deviceId);
+        return true;
+      }
+    } catch {
+      /* fail soft */
+    }
+    return false;
+  }
   next(): void {
     safe(() => S()?.Player?.next?.(), undefined);
   }
@@ -665,6 +688,169 @@ export class SpotifyPlatform {
       return null;
     }
   }
+
+  /** Returns a stable local account identifier strictly for hashing (never persisted raw). */
+  accountIdentifier(): string {
+    const s = S();
+    return safe(
+      () =>
+        String(
+          s?.Platform?.UserAPI?._user?.uri ??
+            s?.Platform?.Session?.username ??
+            s?.Platform?.initialUser?.username ??
+            "",
+        ),
+      "",
+    );
+  }
+
+  /** Recently played tracks via Spotify Platform API (graceful empty array on failure). */
+  async recentlyPlayed(limit = 20): Promise<Track[]> {
+    const s = S();
+    try {
+      const api = s?.Platform?.HistoryAPI ?? s?.Platform?.RecentlyPlayedAPI;
+      if (typeof api?.getRecentlyPlayed === "function") {
+        const res = await api.getRecentlyPlayed({ limit });
+        const items = Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : [];
+        return items.map((x: any) => normalizeTrack(x?.track ?? x)).filter(Boolean) as Track[];
+      }
+      if (typeof s?.CosmosAsync?.get === "function") {
+        const res = await s.CosmosAsync.get(`https://api.spotify.com/v1/me/player/recently-played?limit=${Math.min(50, limit)}`);
+        const items = Array.isArray(res?.items) ? res.items : [];
+        return items.map((x: any) => normalizeTrack(x?.track ?? x)).filter(Boolean) as Track[];
+      }
+    } catch {
+      /* fail soft */
+    }
+    return [];
+  }
+
+  /** Liked songs via LibraryAPI (graceful empty array on failure). */
+  async likedTracks(limit = 20): Promise<Track[]> {
+    const s = S();
+    try {
+      const lib = s?.Platform?.LibraryAPI;
+      if (typeof lib?.getTracks === "function") {
+        const res = await lib.getTracks({ limit, offset: 0 });
+        const items = Array.isArray(res?.items) ? res.items : [];
+        return items.map((x: any) => normalizeTrack(x?.track ?? x)).filter(Boolean) as Track[];
+      }
+    } catch {
+      /* fail soft */
+    }
+    return [];
+  }
+
+  /** User library items (playlists, albums, artists) via RootlistAPI / LibraryAPI. */
+  async libraryItems(kind: "all" | "playlists" | "albums" | "artists" = "all", limit = 24): Promise<SpotifyEntity[]> {
+    const s = S();
+    const out: SpotifyEntity[] = [];
+    try {
+      const lib = s?.Platform?.LibraryAPI;
+      if (typeof lib?.getContents === "function") {
+        const filters = kind === "playlists" ? ["2"] : kind === "artists" ? ["0"] : kind === "albums" ? ["1"] : [];
+        const res = await lib.getContents({ limit, offset: 0, filters });
+        const items = Array.isArray(res?.items) ? res.items : [];
+        for (const it of items) {
+          const uri = String(it?.uri ?? "");
+          if (!uri) continue;
+          out.push({
+            uri,
+            name: sanitizeText(String(it?.name ?? it?.title ?? "")),
+            subtitle: sanitizeText(String(it?.owner?.name ?? it?.artists?.[0]?.name ?? it?.type ?? "")),
+            image: safeImageUrl(it?.images?.[0]?.url ?? it?.coverArt?.sources?.[0]?.url ?? ""),
+            type: String(it?.type ?? uri.split(":")[1] ?? "item"),
+            pinned: !!it?.pinned,
+          });
+        }
+        if (out.length) return out;
+      }
+      if ((kind === "all" || kind === "playlists") && typeof s?.Platform?.RootlistAPI?.getContents === "function") {
+        const res = await s.Platform.RootlistAPI.getContents({ limit });
+        const items = Array.isArray(res?.items) ? res.items : [];
+        for (const it of items) {
+          if (!it?.uri) continue;
+          out.push({
+            uri: String(it.uri),
+            name: sanitizeText(String(it.name ?? "")),
+            subtitle: sanitizeText(String(it.owner?.displayName ?? it.type ?? "Playlist")),
+            image: safeImageUrl(it.images?.[0]?.url ?? ""),
+            type: String(it.type ?? "playlist"),
+            pinned: !!it.pinned,
+          });
+        }
+      }
+    } catch {
+      /* fail soft */
+    }
+    return out;
+  }
+
+  /** Searches Spotify catalog/library for entity picker (tracks, albums, artists, playlists). */
+  async searchEntities(query: string, limit = 12): Promise<SpotifyEntity[]> {
+    const qStr = query.trim();
+    if (!qStr) return [];
+    const s = S();
+    const out: SpotifyEntity[] = [];
+    try {
+      if (typeof s?.CosmosAsync?.get === "function") {
+        const res = await s.CosmosAsync.get(
+          `https://api.spotify.com/v1/search?q=${encodeURIComponent(qStr)}&type=track,album,artist,playlist&limit=${Math.min(10, limit)}`,
+        );
+        const pushList = (arr: any[], type: string) => {
+          for (const it of arr ?? []) {
+            if (!it?.uri) continue;
+            out.push({
+              uri: String(it.uri),
+              name: sanitizeText(String(it.name ?? "")),
+              subtitle: sanitizeText(String(it.artists?.[0]?.name ?? it.owner?.display_name ?? type)),
+              image: safeImageUrl(it.images?.[0]?.url ?? it.album?.images?.[0]?.url ?? ""),
+              type,
+            });
+          }
+        };
+        pushList(res?.tracks?.items, "track");
+        pushList(res?.albums?.items, "album");
+        pushList(res?.artists?.items, "artist");
+        pushList(res?.playlists?.items, "playlist");
+      }
+    } catch {
+      /* fail soft */
+    }
+    return out.slice(0, limit);
+  }
+
+  /** Fetches real Spotify new releases (graceful empty array when API unavailable). */
+  async newReleases(limit = 12): Promise<SpotifyEntity[]> {
+    const s = S();
+    try {
+      if (typeof s?.CosmosAsync?.get === "function") {
+        const res = await s.CosmosAsync.get(`https://api.spotify.com/v1/browse/new-releases?limit=${Math.min(20, limit)}`);
+        const items = Array.isArray(res?.albums?.items) ? res.albums.items : [];
+        return items
+          .filter((a: any) => a?.uri)
+          .map((a: any) => ({
+            uri: String(a.uri),
+            name: sanitizeText(String(a.name ?? "")),
+            subtitle: sanitizeText(String(a.artists?.map((x: any) => x.name).join(", ") ?? "")),
+            image: safeImageUrl(a.images?.[0]?.url ?? ""),
+            type: "album",
+          }));
+      }
+    } catch {
+      /* fail soft */
+    }
+    return [];
+  }
+}
+
+export interface SpotifyEntity {
+  uri: string;
+  name: string;
+  subtitle: string;
+  image: string | null;
+  type: string;
+  pinned?: boolean;
 }
 
 /** Pure parser for color-lyrics v2 payloads (unit-tested). */

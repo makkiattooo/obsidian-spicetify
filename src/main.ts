@@ -27,6 +27,8 @@ import { CinematicView } from "./cinematic/cinematic.ts";
 import { CommandPalette } from "./navigation/palette.ts";
 import { mountSettingsWorkspace } from "./settings/workspace.ts";
 import { mountHistoryWorkspace } from "./history/workspace.ts";
+import { mountInsightsWorkspace } from "./insights/workspace.ts";
+import { ObsidianHome } from "./dashboard/home.ts";
 import { openPlaylistIntelligenceModal, openShufflePreviewModal } from "./playlists/panel.ts";
 import { buildSanitizedReport } from "./diagnostics/view.ts";
 
@@ -48,6 +50,7 @@ export class ObsidianApp {
   readonly center: PlaybackCenter;
   readonly cinematic: CinematicView;
   readonly palette: CommandPalette;
+  readonly home: ObsidianHome;
 
   private activeWs: WorkspaceId | null = null;
   private wsEl: HTMLElement | null = null;
@@ -102,6 +105,17 @@ export class ObsidianApp {
       openPlaylistIntel: () => openPlaylistIntelligenceModal(this.platform, this.store, this.history),
       openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
     });
+
+    this.home = new ObsidianHome({
+      platform: this.platform,
+      store: this.store,
+      history: this.history,
+      timer: this.timer,
+      focus: this.focus,
+      openInsights: () => this.openWorkspace("insights"),
+      openCinematic: () => this.cinematic.open(),
+      openSettings: (cat) => this.openWorkspace("settings", cat),
+    });
   }
 
   private bootModule(name: string, fn: () => void): void {
@@ -143,6 +157,7 @@ export class ObsidianApp {
     this.bootModule("libtabs", () => this.libTabs.init());
     this.bootModule("dock", () => this.dock.init());
     this.bootModule("center", () => this.center.init());
+    this.bootModule("home", () => this.home.init());
 
     this.scope.add(this.store.events.on("change", ({ next, keys }) => {
       if (keys.includes("language")) {
@@ -184,6 +199,7 @@ export class ObsidianApp {
       else if (matches(e, sc.settings)) { e.preventDefault(); this.toggleWorkspace("settings"); }
       else if (matches(e, sc.cinematic)) { e.preventDefault(); this.cinematic.toggle(); }
       else if (matches(e, sc.history)) { e.preventDefault(); this.toggleWorkspace("history"); }
+      else if (matches(e, sc.insights)) { e.preventDefault(); this.toggleWorkspace("insights"); }
       else if (matches(e, sc.center)) { e.preventDefault(); this.center.openTab(); }
       else if (matches(e, sc.focus)) { e.preventDefault(); this.focus.toggle(); }
       else if (matches(e, sc.shuffle)) { e.preventDefault(); openShufflePreviewModal(this.platform, this.store, this.history); }
@@ -217,6 +233,14 @@ export class ObsidianApp {
           onClose: () => this.closeWorkspace(),
           openHistory: () => this.openWorkspace("history"),
           openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
+        });
+      } else if (id === "insights") {
+        this.wsEl = mountInsightsWorkspace(host, {
+          history: this.history,
+          platform: this.platform,
+          store: this.store,
+          onClose: () => this.closeWorkspace(),
+          openSettings: (cat) => this.openWorkspace("settings", cat),
         });
       } else {
         this.wsEl = mountHistoryWorkspace(host, {
@@ -254,6 +278,7 @@ export class ObsidianApp {
 
   dispose(): void {
     this.closeWorkspace();
+    this.home.dispose();
     this.palette.dispose();
     this.cinematic.dispose();
     this.center.dispose();
@@ -288,6 +313,9 @@ function bootstrap(): void {
       releaseName: RELEASE_NAME,
       openSettings: (cat?: string) => app.openWorkspace("settings", cat),
       openHistory: () => app.openWorkspace("history"),
+      openInsights: () => app.openWorkspace("insights"),
+      setHomeMode: (mode: "obsidian" | "native" | "hybrid") => app.home.setHomeMode(mode),
+      toggleEditLayout: () => app.home.toggleEditMode(),
       openCinematic: () => app.cinematic.open(),
       toggleMini: () => app.mini.toggle(),
       toggleFocus: () => app.focus.toggle(),
