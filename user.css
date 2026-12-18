@@ -1,0 +1,1681 @@
+/* ==========================================================================
+   Obsidian 4.0.0 — Desktop Reimagined
+   Spicetify 2.46.7 | Windows Desktop | Complete Layout & Design System
+   ========================================================================== */
+
+:root {
+  /* ---- Core Layout & Spacing Tokens ---- */
+  --obsidian-gap: 10px;
+  --obsidian-grid-gap: 16px;
+  --obsidian-radius-sm: 8px;
+  --obsidian-radius-md: 12px;
+  --obsidian-radius-lg: 14px;
+  --obsidian-radius-pill: 9999px;
+
+  /* ---- Accent & Ambient Tokens ---- */
+  --obsidian-accent: #60a5fa;
+  --obsidian-accent-hover: #93c5fd;
+  --obsidian-accent-press: #3b82f6;
+  --obsidian-accent-rgb: 96, 165, 250;
+  --obsidian-accent-contrast: #09090b;
+  --obsidian-accent-soft: rgba(var(--obsidian-accent-rgb), 0.14);
+
+  --obsidian-ambient-rgb: var(--obsidian-accent-rgb);
+  --obsidian-ambient-opacity: 0.08;
+  --obsidian-glow-intensity: 0.85;
+
+  /* ---- Motion & Surface Blur ---- */
+  --obsidian-duration: 100ms;
+  --obsidian-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --obsidian-blur: 10px;
+
+  /* ---- Playback Dock & Library Sizing ---- */
+  --obsidian-artwork-size: 64px;
+  --obsidian-play-size: 46px;
+  --obsidian-lib-art-size: 48px;
+  --obsidian-row-padding: 6px;
+
+  /* ---- Tonal Surfaces ---- */
+  --obsidian-bg: #09090b;
+  --obsidian-bg-rgb: 9, 9, 11;
+  --obsidian-surface-1: #0e0e12;
+  --obsidian-surface-2: #15151c;
+  --obsidian-surface-3: #1e1e27;
+  --obsidian-surface-elevated: #181820;
+
+  --obsidian-border: rgba(255, 255, 255, 0.065);
+  --obsidian-border-strong: rgba(255, 255, 255, 0.11);
+  --obsidian-border-accent: rgba(var(--obsidian-accent-rgb), 0.48);
+
+  --obsidian-text: #f5f5f7;
+  --obsidian-subtext: #a1a1aa;
+  --obsidian-muted: #71717a;
+
+  /* ---- Typography ---- */
+  --obsidian-font: "Segoe UI Variable", "Segoe UI Variable Text", "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+  --obsidian-font-size: 14px;
+
+  /* ---- Cinematic Experience 2.0 Tokens ---- */
+  --obsidian-cinematic-bg: #09090b;
+  --obsidian-lyrics-size: 44px;
+  --obsidian-lyrics-leading: 1.42;
+  --obsidian-lyrics-align: left;
+  --obsidian-lyrics-inactive-opacity: 0.34;
+  --obsidian-pc-lyrics-size: 18px;
+
+  /* ---- Spotify Native Grid & Font Hooks ---- */
+  --panel-gap: var(--obsidian-gap);
+  --grid-gap: var(--obsidian-grid-gap);
+  --column-gap: var(--obsidian-grid-gap);
+  --row-gap: var(--obsidian-grid-gap);
+  --font-family: var(--obsidian-font);
+  --encore-body-font-family: var(--obsidian-font);
+  --encore-title-font-family: var(--obsidian-font);
+}
+
+/* --------------------------------------------------------------------------
+   1. Encore Design Token Overrides
+   -------------------------------------------------------------------------- */
+.encore-dark-theme,
+.encore-base-theme {
+  --background-base: var(--obsidian-bg);
+  --background-highlight: var(--obsidian-surface-2);
+  --background-press: var(--obsidian-surface-3);
+  --background-elevated-base: var(--obsidian-surface-elevated);
+  --background-elevated-highlight: var(--obsidian-surface-3);
+  --background-elevated-press: #272733;
+  --background-tinted-base: rgba(255, 255, 255, 0.05);
+  --background-tinted-highlight: rgba(255, 255, 255, 0.085);
+  --background-tinted-press: rgba(255, 255, 255, 0.12);
+
+  --text-base: var(--obsidian-text);
+  --text-subdued: var(--obsidian-subtext);
+  --text-bright-accent: var(--obsidian-accent);
+  --essential-base: var(--obsidian-text);
+  --essential-subdued: var(--obsidian-muted);
+  --essential-bright-accent: var(--obsidian-accent);
+  --decorative-base: var(--obsidian-text);
+  --decorative-subdued: rgba(255, 255, 255, 0.09);
+}
+
+.encore-dark-theme .encore-bright-accent-set,
+.encore-bright-accent-set {
+  --background-base: var(--obsidian-accent);
+  --background-highlight: var(--obsidian-accent-hover);
+  --background-press: var(--obsidian-accent-press);
+  --background-elevated-base: var(--obsidian-accent);
+  --background-elevated-highlight: var(--obsidian-accent-hover);
+  --background-elevated-press: var(--obsidian-accent-press);
+  --background-tinted-base: rgba(var(--obsidian-accent-rgb), 0.16);
+  --background-tinted-highlight: rgba(var(--obsidian-accent-rgb), 0.24);
+  --background-tinted-press: rgba(var(--obsidian-accent-rgb), 0.32);
+
+  --text-base: var(--obsidian-accent-contrast);
+  --text-subdued: var(--obsidian-accent-contrast);
+  --text-bright-accent: var(--obsidian-accent-contrast);
+  --essential-base: var(--obsidian-accent-contrast);
+  --essential-subdued: var(--obsidian-accent-contrast);
+  --essential-bright-accent: var(--obsidian-accent-contrast);
+  --decorative-base: var(--obsidian-accent-contrast);
+}
+
+/* --------------------------------------------------------------------------
+   2. Unified Typography & Base Canvas
+   -------------------------------------------------------------------------- */
+html,
+body {
+  background-color: var(--obsidian-bg);
+  color: var(--obsidian-text);
+  font-family: var(--obsidian-font);
+  font-size: var(--obsidian-font-size);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+.main-entityHeader-titleText,
+.main-shelf-title {
+  font-family: var(--obsidian-font);
+  letter-spacing: -0.025em;
+}
+
+.main-shelf-title {
+  font-weight: 700;
+  font-size: 1.35rem;
+  color: var(--obsidian-text);
+}
+
+.playback-bar__progress-time-elapsed,
+.main-playbackBarRemainingTime-container,
+.main-trackList-rowDuration,
+.main-trackList-rowIndex,
+.obsidian-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-obsidian-focus-ring="high"] :focus-visible {
+  outline: 2px solid var(--obsidian-accent);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   3. Centralized Application Layout Architecture
+   -------------------------------------------------------------------------- */
+.Root__top-container {
+  background-color: var(--obsidian-bg);
+  gap: var(--obsidian-gap);
+  padding: var(--obsidian-gap);
+}
+
+.Root__globalNav {
+  padding-inline: 4px;
+  background-color: transparent;
+}
+
+.Root__nav-bar,
+.Root__main-view,
+.Root__right-sidebar {
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--obsidian-radius-lg);
+  border: 1px solid var(--obsidian-border);
+  overflow: hidden;
+}
+
+.Root__nav-bar,
+.Root__right-sidebar {
+  background-color: var(--obsidian-surface-1);
+}
+
+.Root__main-view {
+  position: relative;
+  background-color: var(--obsidian-bg);
+  background-image: linear-gradient(180deg, var(--obsidian-surface-1) 0%, var(--obsidian-bg) 220px);
+}
+
+.LayoutResizer__resize-bar {
+  background-color: transparent;
+  transition: background-color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.LayoutResizer__resize-bar:hover,
+.LayoutResizer__resize-bar:active {
+  background-color: var(--obsidian-border-accent);
+}
+
+/* --------------------------------------------------------------------------
+   4. Global Navigation, Search & Command Palette
+   -------------------------------------------------------------------------- */
+.main-topBar-container {
+  padding-inline: 24px;
+}
+
+.main-topBar-background {
+  background-color: rgba(var(--obsidian-bg-rgb), 0.82);
+  backdrop-filter: blur(var(--obsidian-blur));
+  -webkit-backdrop-filter: blur(var(--obsidian-blur));
+  border-bottom: 1px solid var(--obsidian-border);
+  transition:
+    background-color var(--obsidian-duration) var(--obsidian-ease),
+    opacity var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.main-topBar-overlay {
+  background-color: transparent;
+}
+
+.main-globalNav-searchContainer {
+  flex: 1 1 480px;
+  max-width: 620px;
+  min-width: 240px;
+}
+
+.main-globalNav-searchInputSection {
+  width: 100%;
+}
+
+.main-globalNav-searchInputSection input,
+.x-searchInput-searchInputInput,
+.main-topBar-searchBar input {
+  height: 40px;
+  background-color: var(--obsidian-surface-2);
+  border: 1px solid var(--obsidian-border);
+  border-radius: var(--obsidian-radius-md);
+  color: var(--obsidian-text);
+  font-size: 14px;
+  transition:
+    border-color var(--obsidian-duration) var(--obsidian-ease),
+    background-color var(--obsidian-duration) var(--obsidian-ease),
+    box-shadow var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.main-globalNav-searchInputSection input:hover,
+.x-searchInput-searchInputInput:hover,
+.main-topBar-searchBar input:hover {
+  background-color: var(--obsidian-surface-3);
+  border-color: var(--obsidian-border-strong);
+}
+
+.main-globalNav-searchInputSection input:focus,
+.x-searchInput-searchInputInput:focus,
+.main-topBar-searchBar input:focus {
+  background-color: var(--obsidian-surface-2);
+  border-color: var(--obsidian-accent);
+  box-shadow: 0 0 0 2px rgba(var(--obsidian-accent-rgb), 0.24);
+  outline: none;
+}
+
+.main-globalNav-navLink,
+.main-topBar-historyButtons button,
+.main-userWidget-box,
+.obsidian-nav-trigger {
+  border-radius: var(--obsidian-radius-md);
+  transition:
+    background-color var(--obsidian-duration) var(--obsidian-ease),
+    color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.main-globalNav-navLink:hover,
+.main-topBar-historyButtons button:hover,
+.obsidian-nav-trigger:hover {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+.main-globalNav-navLinkActive,
+.main-globalNav-navLink[aria-current="page"] {
+  color: var(--obsidian-accent);
+  background-color: var(--obsidian-accent-soft);
+}
+
+.obsidian-nav-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-end: 6px;
+}
+
+.obsidian-nav-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background-color: rgba(255, 255, 255, 0.045);
+  color: var(--obsidian-subtext);
+  cursor: pointer;
+}
+
+.obsidian-nav-trigger:hover,
+.obsidian-nav-trigger.is-active {
+  color: var(--obsidian-accent);
+  background-color: var(--obsidian-accent-soft);
+}
+
+/* Command Palette */
+.obsidian-cmd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  background-color: rgba(0, 0, 0, 0.6);
+}
+
+.obsidian-cmd-dialog {
+  width: min(580px, 92vw);
+  max-height: 68vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--obsidian-surface-elevated);
+  border: 1px solid var(--obsidian-border-strong);
+  border-radius: var(--obsidian-radius-lg);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78);
+  overflow: hidden;
+}
+
+.obsidian-cmd-input {
+  width: 100%;
+  padding: 16px 20px;
+  border: 0;
+  border-bottom: 1px solid var(--obsidian-border);
+  background: transparent;
+  color: var(--obsidian-text);
+  font-family: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.obsidian-cmd-list {
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.obsidian-cmd-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--obsidian-radius-sm);
+  background: transparent;
+  color: var(--obsidian-text);
+  font-family: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.obsidian-cmd-item:hover,
+.obsidian-cmd-item.is-selected {
+  background-color: var(--obsidian-accent-soft);
+  color: var(--obsidian-accent);
+}
+
+.obsidian-cmd-meta {
+  font-size: 12px;
+  color: var(--obsidian-subtext);
+}
+
+/* --------------------------------------------------------------------------
+   5. Obsidian Library (Left Sidebar Rebuild)
+   -------------------------------------------------------------------------- */
+.main-yourLibraryX-libraryContainer {
+  background-color: transparent;
+}
+
+html[data-obsidian-sidebar="flat"] .Root__nav-bar {
+  background-color: var(--obsidian-bg);
+}
+
+html[data-obsidian-sidebar="minimal"] .Root__nav-bar {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.main-yourLibraryX-header {
+  padding: 14px 16px 8px;
+}
+
+.main-yourLibraryX-listItem,
+.x-entityRow-container {
+  border-radius: var(--obsidian-radius-md);
+  margin-inline: 6px;
+  padding-block: var(--obsidian-row-padding);
+  transition: background-color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.main-yourLibraryX-listItem:hover,
+.x-entityRow-container:hover {
+  background-color: rgba(255, 255, 255, 0.055);
+}
+
+.main-yourLibraryX-listItem[aria-selected="true"],
+.main-yourLibraryX-isSelected {
+  background-color: var(--obsidian-accent-soft);
+  box-shadow: inset 3px 0 0 var(--obsidian-accent);
+}
+
+.main-yourLibraryX-listItem .main-yourLibraryX-listItemImage,
+.x-entityRow-container .x-entityRow-imageContainer img {
+  width: var(--obsidian-lib-art-size);
+  height: var(--obsidian-lib-art-size);
+  border-radius: var(--obsidian-radius-sm);
+  object-fit: cover;
+}
+
+html[data-obsidian-density="compact"] {
+  --obsidian-row-padding: 3px;
+  --obsidian-lib-art-size: 40px;
+}
+
+html[data-obsidian-density="spacious"] {
+  --obsidian-row-padding: 9px;
+  --obsidian-lib-art-size: 56px;
+}
+
+html[data-obsidian-hide-podcasts="true"] a[href*="/show/"],
+html[data-obsidian-hide-podcasts="true"] a[href*="/audiobook/"],
+html[data-obsidian-hide-podcasts="true"] [data-testid="podcast-episode-card"] {
+  display: none;
+}
+
+.ChipInner__chip-inner,
+.x-filterBox-filterInputContainer {
+  border-radius: var(--obsidian-radius-pill);
+  transition:
+    background-color var(--obsidian-duration) var(--obsidian-ease),
+    color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+/* --------------------------------------------------------------------------
+   6. Playback Center (Right Sidebar Rebuild)
+   -------------------------------------------------------------------------- */
+.Root__right-sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.obsidian-pc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--obsidian-border);
+  background-color: var(--obsidian-surface-1);
+  flex-shrink: 0;
+}
+
+.obsidian-pc-tabs {
+  display: inline-flex;
+  gap: 4px;
+  background-color: var(--obsidian-surface-2);
+  padding: 3px;
+  border-radius: var(--obsidian-radius-sm);
+}
+
+.obsidian-pc-tab {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--obsidian-subtext);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--obsidian-duration) var(--obsidian-ease),
+    color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.obsidian-pc-tab:hover {
+  color: var(--obsidian-text);
+}
+
+.obsidian-pc-tab.is-active {
+  background-color: var(--obsidian-accent);
+  color: var(--obsidian-accent-contrast);
+}
+
+.obsidian-pc-lyrics-pane {
+  position: absolute;
+  inset: 49px 0 0 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--obsidian-bg);
+  overflow: hidden;
+}
+
+.obsidian-pc-lyrics-pane.is-amoled {
+  background-color: #000000;
+}
+
+.obsidian-pc-lyrics-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 18px 40vh;
+  scrollbar-width: none;
+}
+
+.obsidian-pc-lyrics-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.obsidian-pc-lyric-line {
+  font-size: var(--obsidian-pc-lyrics-size);
+  line-height: 1.48;
+  font-weight: 600;
+  margin-block: 0.45em;
+  color: rgba(255, 255, 255, 0.34);
+  transition: color 140ms var(--obsidian-ease);
+}
+
+.obsidian-pc-lyric-line.is-active {
+  color: var(--obsidian-text);
+}
+
+.Root__right-sidebar .main-nowPlayingView-coverArtContainer img {
+  border-radius: var(--obsidian-radius-md);
+}
+
+.Root__right-sidebar .main-nowPlayingView-section {
+  border-radius: var(--obsidian-radius-md);
+  background-color: var(--obsidian-surface-2);
+}
+
+html[data-obsidian-npv-about="false"] .Root__right-sidebar [data-testid="NPV_ArtistAbout"],
+html[data-obsidian-npv-about="false"] .Root__right-sidebar .main-nowPlayingView-aboutArtist {
+  display: none;
+}
+
+html[data-obsidian-npv-credits="false"] .Root__right-sidebar [data-testid="NPV_Credits"],
+html[data-obsidian-npv-credits="false"] .Root__right-sidebar .main-nowPlayingView-credits {
+  display: none;
+}
+
+html[data-obsidian-npv-related="false"] .Root__right-sidebar [data-testid="NPV_Merch"],
+html[data-obsidian-npv-related="false"] .Root__right-sidebar [data-testid="NPV_LiveEvents"],
+html[data-obsidian-npv-related="false"] .Root__right-sidebar [data-testid="NPV_RelatedVideos"] {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   7. Home, Cards & Content Layouts (Fix All Touching Grids)
+   -------------------------------------------------------------------------- */
+.main-gridContainer-gridContainer,
+.main-shelf-shelfGrid,
+#marketplace-grid {
+  --grid-gap: var(--obsidian-grid-gap);
+  gap: var(--obsidian-grid-gap);
+  row-gap: var(--obsidian-grid-gap);
+  column-gap: var(--obsidian-grid-gap);
+  overflow: visible;
+  padding-block: 4px;
+}
+
+.view-homeShortcutsGrid-grid {
+  --grid-gap: 14px;
+  gap: 14px;
+  row-gap: 14px;
+  column-gap: 14px;
+}
+
+.view-homeShortcutsGrid-shortcut {
+  border-radius: var(--obsidian-radius-md);
+  background-color: var(--obsidian-surface-2);
+  overflow: hidden;
+  transition: background-color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.view-homeShortcutsGrid-shortcut:hover {
+  background-color: var(--obsidian-surface-3);
+}
+
+.main-card-card,
+.main-card-cardContainer,
+.search-searchCategory-SearchCategoryCard,
+.marketplace-card {
+  border-radius: var(--obsidian-radius-lg);
+  background-color: var(--obsidian-surface-1);
+  padding: 14px;
+  transition:
+    transform var(--obsidian-duration) var(--obsidian-ease),
+    background-color var(--obsidian-duration) var(--obsidian-ease),
+    box-shadow var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.main-card-card:hover,
+.main-card-cardContainer:hover,
+.search-searchCategory-SearchCategoryCard:hover,
+.marketplace-card:hover {
+  transform: translateY(-2px);
+  background-color: var(--obsidian-surface-2);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.44);
+}
+
+.main-cardImage-imageWrapper {
+  aspect-ratio: 1 / 1;
+  border-radius: var(--obsidian-radius-md);
+  overflow: hidden;
+}
+
+.main-cardImage-image,
+.main-entityHeader-image,
+.main-entityHeader-shadow,
+.main-coverSlotCollapsed-container,
+.show-show-image,
+.episode-episode-image {
+  border-radius: var(--obsidian-radius-md);
+  overflow: hidden;
+}
+
+.main-cardImage-circular,
+.main-cardImage-circular img {
+  border-radius: var(--obsidian-radius-pill);
+}
+
+/* Header Modes: native | muted | dark */
+html[data-obsidian-header-style="muted"] .main-entityHeader-backgroundColor {
+  opacity: 0.35;
+}
+
+html[data-obsidian-header-style="dark"] .main-entityHeader-backgroundColor,
+html[data-obsidian-header-style="dark"] .main-entityHeader-overlay {
+  opacity: 0;
+}
+
+/* Tracklists */
+.main-trackList-rowImage {
+  border-radius: var(--obsidian-radius-sm);
+}
+
+.main-trackList-trackListRow {
+  border-radius: var(--obsidian-radius-md);
+  padding-block: var(--obsidian-row-padding);
+  transition: background-color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.main-trackList-trackListRow:hover {
+  background-color: rgba(255, 255, 255, 0.055);
+}
+
+.main-trackList-trackListRow.main-trackList-selected,
+.main-trackList-trackListRow[aria-selected="true"] {
+  background-color: var(--obsidian-accent-soft);
+}
+
+.main-trackList-playingIcon,
+.main-trackList-active .main-trackList-rowTitle,
+.main-trackList-active .main-trackList-rowPlayPauseButton {
+  color: var(--obsidian-accent);
+}
+
+/* --------------------------------------------------------------------------
+   8. Playback Dock — Total Rebuild (4 Distinct Layouts)
+   -------------------------------------------------------------------------- */
+.Root__now-playing-bar {
+  margin: 0 6px 4px;
+  border-radius: var(--obsidian-radius-lg);
+  background-color: var(--obsidian-surface-1);
+  background-image: radial-gradient(
+    ellipse 38% 140% at 8% 50%,
+    rgba(var(--obsidian-ambient-rgb), var(--obsidian-ambient-opacity)),
+    transparent 70%
+  );
+  backdrop-filter: blur(var(--obsidian-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--obsidian-blur)) saturate(140%);
+  border: 1px solid var(--obsidian-border-strong);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.66);
+  overflow: hidden;
+}
+
+.main-nowPlayingBar-container {
+  background-color: transparent;
+  padding: 10px 20px;
+}
+
+.main-nowPlayingBar-nowPlayingBar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(340px, 46%) minmax(220px, 1fr);
+  align-items: center;
+  gap: 20px;
+  height: auto;
+  min-height: 82px;
+}
+
+.main-nowPlayingBar-left {
+  width: 100%;
+  min-width: 0;
+  justify-self: start;
+}
+
+.main-nowPlayingBar-center {
+  width: 100%;
+  max-width: 720px;
+  justify-self: center;
+}
+
+.main-nowPlayingBar-right {
+  width: 100%;
+  min-width: 0;
+  justify-self: end;
+}
+
+/* Layout 2: Integrated Dock */
+html[data-obsidian-player="integrated"] .Root__now-playing-bar {
+  margin: 0;
+  border-radius: var(--obsidian-radius-md) var(--obsidian-radius-md) 0 0;
+  border-inline: 0;
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+/* Layout 3: Compact Player */
+html[data-obsidian-player="compact"] {
+  --obsidian-artwork-size: 48px;
+  --obsidian-play-size: 38px;
+}
+
+html[data-obsidian-player="compact"] .Root__now-playing-bar {
+  margin: 0 4px 2px;
+  border-radius: var(--obsidian-radius-md);
+}
+
+html[data-obsidian-player="compact"] .main-nowPlayingBar-container {
+  padding: 6px 14px;
+}
+
+html[data-obsidian-player="compact"] .main-nowPlayingBar-nowPlayingBar {
+  min-height: 62px;
+  gap: 12px;
+}
+
+/* Layout 4: Expanded Player */
+html[data-obsidian-player="expanded"] {
+  --obsidian-artwork-size: 72px;
+  --obsidian-play-size: 50px;
+}
+
+html[data-obsidian-player="expanded"] .main-nowPlayingBar-container {
+  padding: 14px 26px;
+}
+
+html[data-obsidian-player="expanded"] .main-nowPlayingBar-nowPlayingBar {
+  min-height: 94px;
+}
+
+/* Dock Artwork & Track Metadata */
+.main-nowPlayingWidget-coverArt,
+.main-nowPlayingWidget-nowPlaying .main-coverSlotCollapsed-container {
+  width: var(--obsidian-artwork-size);
+  height: var(--obsidian-artwork-size);
+  border-radius: var(--obsidian-radius-md);
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  transition: transform var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.main-nowPlayingWidget-coverArt:hover {
+  transform: scale(1.03);
+}
+
+.main-nowPlayingWidget-coverArt .cover-art,
+.main-nowPlayingWidget-coverArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--obsidian-radius-md);
+}
+
+.main-trackInfo-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.main-trackInfo-artists {
+  font-size: 12.5px;
+  color: var(--obsidian-subtext);
+}
+
+/* Dock Center Transport Controls */
+.player-controls__buttons {
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.player-controls__buttons button {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--obsidian-radius-pill);
+  transition:
+    background-color var(--obsidian-duration) var(--obsidian-ease),
+    color var(--obsidian-duration) var(--obsidian-ease),
+    transform var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.player-controls__buttons button:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.main-playPauseButton-button,
+[data-testid="control-button-playpause"] {
+  width: var(--obsidian-play-size);
+  height: var(--obsidian-play-size);
+  background-color: var(--obsidian-accent);
+  color: var(--obsidian-accent-contrast);
+  box-shadow: 0 0 18px rgba(var(--obsidian-accent-rgb), calc(0.28 * var(--obsidian-glow-intensity)));
+  transition:
+    background-color var(--obsidian-duration) var(--obsidian-ease),
+    transform var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.main-playPauseButton-button:hover,
+[data-testid="control-button-playpause"]:hover {
+  background-color: var(--obsidian-accent-hover);
+  transform: scale(1.05);
+}
+
+.main-playPauseButton-button:active,
+[data-testid="control-button-playpause"]:active {
+  background-color: var(--obsidian-accent-press);
+  transform: scale(0.95);
+}
+
+.main-shuffleButton-button.main-shuffleButton-active,
+.main-repeatButton-button.main-repeatButton-active,
+[data-testid="control-button-shuffle"][aria-checked="true"],
+[data-testid="control-button-repeat"][aria-checked="true"],
+[data-testid="control-button-repeat"][aria-checked="mixed"],
+.control-button--active,
+.main-nowPlayingBar-right button[aria-pressed="true"],
+.main-nowPlayingBar-right button[aria-expanded="true"] {
+  color: var(--obsidian-accent);
+}
+
+.playback-progressbar,
+.volume-bar__slider-container {
+  --bg-color: rgba(255, 255, 255, 0.14);
+  --fg-color: var(--obsidian-accent);
+  --is-active-fg-color: var(--obsidian-accent-hover);
+  --progress-bar-height: 5px;
+}
+
+.progress-bar__fg {
+  background-color: var(--obsidian-accent);
+  border-radius: var(--obsidian-radius-pill);
+}
+
+.progress-bar__bg {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-radius: var(--obsidian-radius-pill);
+}
+
+.progress-bar__slider {
+  background-color: #ffffff;
+}
+
+.obsidian-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--obsidian-radius-pill);
+  background: transparent;
+  color: var(--obsidian-subtext);
+  cursor: pointer;
+  transition:
+    background-color var(--obsidian-duration) var(--obsidian-ease),
+    color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.obsidian-dock-btn:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--obsidian-text);
+}
+
+.main-connectBar-connectBar {
+  border-radius: var(--obsidian-radius-sm);
+  background-color: var(--obsidian-accent);
+  color: var(--obsidian-accent-contrast);
+  margin-top: 6px;
+}
+
+@media (max-width: 980px) {
+  .main-nowPlayingBar-nowPlayingBar {
+    grid-template-columns: minmax(150px, 1fr) minmax(250px, 1.4fr) minmax(150px, 1fr);
+    gap: 10px;
+  }
+
+  .main-globalNav-searchContainer {
+    min-width: 180px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. Menus, Dropdowns, Tooltips, Dialogs & Fullscreen Artifact Fix
+   -------------------------------------------------------------------------- */
+.main-contextMenu-menu,
+[role="menu"],
+.GenericModal,
+[role="dialog"],
+.main-tooltip-tooltip,
+.main-userWidget-dropDownMenu,
+.main-dropDown-dropDown {
+  background-color: var(--obsidian-surface-elevated);
+  border: 1px solid var(--obsidian-border-strong);
+  border-radius: var(--obsidian-radius-md);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.68);
+  padding: 6px;
+}
+
+.main-contextMenu-menuItemButton {
+  border-radius: var(--obsidian-radius-sm);
+  padding: 8px 12px;
+  font-size: 13.5px;
+  transition: background-color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.main-contextMenu-menuItemButton:hover,
+.main-contextMenu-menuItemButton:focus-visible {
+  background-color: var(--obsidian-accent-soft);
+}
+
+.npv-main-container,
+[data-testid="fullscreen-mode-container"],
+.GenericModal__overlay--fullScreen {
+  background-color: var(--obsidian-bg);
+  border-radius: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html.obsidian-fullscreen .Root__now-playing-bar,
+html.obsidian-fullscreen .main-topBar-background {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* --------------------------------------------------------------------------
+   10. Settings Workspace (15 Categories, Contained in Main View)
+   -------------------------------------------------------------------------- */
+.obsidian-settings-workspace {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  background-color: var(--obsidian-bg);
+  color: var(--obsidian-text);
+  font-family: var(--obsidian-font);
+  overflow: hidden;
+}
+
+.obsidian-settings-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 12px;
+  background-color: var(--obsidian-surface-1);
+  border-right: 1px solid var(--obsidian-border);
+  overflow-y: auto;
+}
+
+.obsidian-settings-brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 2px 10px;
+}
+
+.obsidian-settings-brand h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.obsidian-settings-version {
+  font-size: 11.5px;
+  color: var(--obsidian-subtext);
+}
+
+.obsidian-settings-search {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--obsidian-radius-sm);
+  border: 1px solid var(--obsidian-border);
+  background-color: var(--obsidian-surface-2);
+  color: var(--obsidian-text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.obsidian-settings-search:focus {
+  outline: none;
+  border-color: var(--obsidian-accent);
+  box-shadow: 0 0 0 2px rgba(var(--obsidian-accent-rgb), 0.22);
+}
+
+.obsidian-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.obsidian-nav-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--obsidian-radius-sm);
+  border: 0;
+  background: transparent;
+  color: var(--obsidian-subtext);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--obsidian-duration) var(--obsidian-ease),
+    color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.obsidian-nav-btn:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--obsidian-text);
+}
+
+.obsidian-nav-btn.is-active {
+  background-color: var(--obsidian-accent-soft);
+  color: var(--obsidian-accent);
+  font-weight: 600;
+}
+
+.obsidian-settings-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.obsidian-settings-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 34px 14px;
+  border-bottom: 1px solid var(--obsidian-border);
+  flex-shrink: 0;
+}
+
+.obsidian-settings-topbar h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.obsidian-settings-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 34px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.obsidian-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--obsidian-border);
+}
+
+.obsidian-row:last-child {
+  border-bottom: 0;
+}
+
+.obsidian-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 540px;
+}
+
+.obsidian-row-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--obsidian-text);
+}
+
+.obsidian-row-desc {
+  font-size: 12.5px;
+  color: var(--obsidian-subtext);
+  line-height: 1.45;
+}
+
+.obsidian-row-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.obsidian-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 24px;
+  border-radius: var(--obsidian-radius-pill);
+  border: 0;
+  background-color: var(--obsidian-surface-3);
+  cursor: pointer;
+  padding: 2px;
+  transition: background-color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.obsidian-switch[aria-checked="true"] {
+  background-color: var(--obsidian-accent);
+}
+
+.obsidian-switch-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  transform: translateX(0);
+  transition: transform var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.obsidian-switch[aria-checked="true"] .obsidian-switch-thumb {
+  transform: translateX(20px);
+}
+
+.obsidian-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--obsidian-radius-sm);
+  background-color: var(--obsidian-surface-2);
+  border: 1px solid var(--obsidian-border);
+  gap: 2px;
+}
+
+.obsidian-seg-btn {
+  padding: 6px 11px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--obsidian-subtext);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--obsidian-duration) var(--obsidian-ease),
+    color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.obsidian-seg-btn.is-active {
+  background-color: var(--obsidian-accent);
+  color: var(--obsidian-accent-contrast);
+  font-weight: 600;
+}
+
+/* Miniature App Preset Previews */
+.obsidian-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.obsidian-preset-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--obsidian-radius-md);
+  border: 1px solid var(--obsidian-border);
+  background-color: var(--obsidian-surface-1);
+  color: var(--obsidian-text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--obsidian-duration) var(--obsidian-ease),
+    transform var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.obsidian-preset-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--obsidian-border-strong);
+}
+
+.obsidian-preset-tile.is-active {
+  border-color: var(--obsidian-accent);
+  box-shadow: 0 0 0 1px var(--obsidian-accent);
+}
+
+.obsidian-mini-app {
+  height: 86px;
+  border-radius: 8px;
+  padding: 6px;
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  grid-template-rows: 1fr 16px;
+  gap: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.obsidian-mini-side {
+  border-radius: 4px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.obsidian-mini-main {
+  border-radius: 4px;
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.obsidian-mini-art {
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.obsidian-mini-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.obsidian-mini-line {
+  height: 5px;
+  border-radius: 9999px;
+}
+
+.obsidian-mini-dock {
+  grid-column: 1 / -1;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.obsidian-mini-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.obsidian-input,
+.obsidian-select,
+.obsidian-textarea {
+  background-color: var(--obsidian-surface-2);
+  color: var(--obsidian-text);
+  border: 1px solid var(--obsidian-border-strong);
+  border-radius: var(--obsidian-radius-sm);
+  padding: 7px 11px;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.obsidian-textarea {
+  width: 100%;
+  min-height: 150px;
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.obsidian-btn {
+  padding: 7px 13px;
+  border-radius: var(--obsidian-radius-sm);
+  border: 1px solid var(--obsidian-border-strong);
+  background-color: var(--obsidian-surface-2);
+  color: var(--obsidian-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.obsidian-btn:hover {
+  background-color: var(--obsidian-surface-3);
+}
+
+.obsidian-btn-primary {
+  background-color: var(--obsidian-accent);
+  color: var(--obsidian-accent-contrast);
+  border-color: transparent;
+}
+
+.obsidian-btn-primary:hover {
+  background-color: var(--obsidian-accent-hover);
+}
+
+.obsidian-btn-danger {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #f87171;
+}
+
+/* --------------------------------------------------------------------------
+   11. Cinematic Experience 2.0 (4 Display Modes, 5 Backgrounds, Dock)
+   -------------------------------------------------------------------------- */
+.obsidian-cinematic {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background-color: var(--obsidian-cinematic-bg);
+  color: var(--obsidian-text);
+  font-family: var(--obsidian-font);
+  overflow: hidden;
+}
+
+.obsidian-cinematic[data-bg="amoled"] {
+  background-color: #000000;
+  background-image: none;
+}
+
+.obsidian-cinematic[data-bg="static"] {
+  background-color: var(--obsidian-cinematic-bg);
+  background-image: none;
+}
+
+.obsidian-cinematic[data-bg="ambient"] {
+  background-color: #07070a;
+  background-image:
+    radial-gradient(circle at 24% 48%, rgba(var(--obsidian-ambient-rgb), 0.28) 0%, transparent 58%),
+    radial-gradient(circle at 82% 80%, rgba(var(--obsidian-accent-rgb), 0.14) 0%, transparent 55%);
+}
+
+.obsidian-cinematic[data-bg="dark"] {
+  background-color: #09090b;
+  background-image: linear-gradient(180deg, #121218 0%, #09090b 65%, #050507 100%);
+}
+
+.obsidian-cinematic-bg-img {
+  position: absolute;
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(48px) brightness(0.32) saturate(1.2);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.obsidian-cinematic-chrome {
+  transition: opacity 200ms var(--obsidian-ease);
+}
+
+.obsidian-cinematic.is-idle {
+  cursor: none;
+}
+
+.obsidian-cinematic.is-idle .obsidian-cinematic-chrome {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.obsidian-cinematic-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 36px;
+}
+
+.obsidian-cinematic-stage {
+  display: grid;
+  grid-template-columns: minmax(280px, 36%) 1fr;
+  align-items: center;
+  gap: 56px;
+  padding: 0 64px;
+  min-height: 0;
+}
+
+.obsidian-cinematic[data-mode="lyrics"] .obsidian-cinematic-stage {
+  grid-template-columns: 1fr;
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.obsidian-cinematic[data-mode="artwork"] .obsidian-cinematic-stage,
+.obsidian-cinematic[data-mode="clock"] .obsidian-cinematic-stage {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+}
+
+.obsidian-cinematic-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.obsidian-cinematic[data-mode="artwork"] .obsidian-cinematic-meta,
+.obsidian-cinematic[data-mode="clock"] .obsidian-cinematic-meta {
+  align-items: center;
+}
+
+.obsidian-cinematic-art {
+  width: min(420px, 34vw, 52vh);
+  aspect-ratio: 1 / 1;
+  border-radius: var(--obsidian-radius-lg);
+  object-fit: cover;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72);
+}
+
+.obsidian-cinematic[data-mode="clock"] .obsidian-cinematic-art {
+  width: 160px;
+}
+
+.obsidian-cinematic-clock {
+  font-size: clamp(56px, 9vw, 128px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.obsidian-cinematic-track {
+  font-size: clamp(24px, 2.4vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+}
+
+.obsidian-cinematic-artist {
+  font-size: clamp(16px, 1.4vw, 22px);
+  color: var(--obsidian-subtext);
+}
+
+.obsidian-cinematic-lyrics {
+  height: 100%;
+  max-height: 72vh;
+  overflow-y: auto;
+  padding-block: 24vh;
+  scroll-behavior: smooth;
+  text-align: var(--obsidian-lyrics-align);
+  scrollbar-width: none;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+}
+
+.obsidian-cinematic-lyrics::-webkit-scrollbar {
+  display: none;
+}
+
+.obsidian-cinematic-line {
+  font-size: clamp(26px, 3vw, var(--obsidian-lyrics-size));
+  line-height: var(--obsidian-lyrics-leading);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-block: 0.42em;
+  color: rgba(255, 255, 255, var(--obsidian-lyrics-inactive-opacity));
+  transition:
+    color 180ms var(--obsidian-ease),
+    transform 180ms var(--obsidian-ease),
+    opacity 180ms var(--obsidian-ease);
+}
+
+.obsidian-cinematic-line.is-passed {
+  opacity: 0.65;
+}
+
+.obsidian-cinematic-line.is-active {
+  color: #ffffff;
+  opacity: 1;
+  transform: scale(1.02);
+  transform-origin: left center;
+}
+
+.obsidian-cinematic-lyrics.is-centered .obsidian-cinematic-line.is-active {
+  transform-origin: center center;
+}
+
+.obsidian-cinematic-word.is-lit {
+  color: var(--obsidian-accent);
+}
+
+/* Dedicated Cinematic Playback Dock */
+.obsidian-cinematic-dock {
+  display: grid;
+  grid-template-columns: 1fr minmax(280px, 520px) 1fr;
+  align-items: center;
+  gap: 20px;
+  padding: 18px 36px 26px;
+}
+
+.obsidian-cinematic-transport {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.obsidian-cinematic-btns {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.obsidian-cinematic-play {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 0;
+  background-color: var(--obsidian-accent);
+  color: var(--obsidian-accent-contrast);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform var(--obsidian-duration) var(--obsidian-ease);
+}
+
+.obsidian-cinematic-play:hover {
+  transform: scale(1.06);
+}
+
+.obsidian-cinematic-seek-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  font-size: 12px;
+  color: var(--obsidian-subtext);
+  font-variant-numeric: tabular-nums;
+}
+
+.obsidian-cinematic-seek-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--obsidian-accent);
+}
+
+@media (max-width: 960px) {
+  .obsidian-cinematic-stage {
+    grid-template-columns: 1fr;
+    padding: 0 24px;
+    gap: 20px;
+  }
+
+  .obsidian-cinematic-art {
+    width: 160px;
+  }
+
+  .obsidian-cinematic-dock {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   12. Scrollbars & Performance Mode
+   -------------------------------------------------------------------------- */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: var(--obsidian-radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--obsidian-accent-rgb), 0.5);
+}
+
+.os-scrollbar-handle {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: var(--obsidian-radius-pill);
+}
+
+html[data-obsidian-scrollbar="minimal"] ::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+
+html[data-obsidian-scrollbar="hidden"] ::-webkit-scrollbar,
+html[data-obsidian-scrollbar="hidden"] .os-scrollbar {
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+html.obsidian-no-anim,
+html.obsidian-perf-mode {
+  --obsidian-duration: 0ms;
+}
+
+html.obsidian-perf-mode {
+  --obsidian-blur: 0px;
+  --obsidian-glow-intensity: 0;
+  --obsidian-ambient-opacity: 0;
+}
+
+html.obsidian-perf-mode .Root__now-playing-bar,
+html.obsidian-perf-mode .main-topBar-background {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html.obsidian-perf-mode .main-card-card:hover,
+html.obsidian-perf-mode .main-card-cardContainer:hover,
+html.obsidian-perf-mode .marketplace-card:hover,
+html.obsidian-perf-mode .main-nowPlayingWidget-coverArt:hover {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --obsidian-duration: 0ms;
+  }
+
+  .main-card-card:hover,
+  .main-card-cardContainer:hover,
+  .marketplace-card:hover,
+  .main-playPauseButton-button:hover {
+    transform: none;
+  }
+}

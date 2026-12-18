@@ -1,0 +1,20 @@
+{
+  "name": "Obsidian",
+  "version": "4.0.0",
+  "releaseName": "Desktop Reimagined",
+  "description": "Complete Spotify Desktop reimagining for Spicetify 2.46.7 with rebuilt Library, Playback Center, Playback Dock, Cinematic Experience 2.0, Command Palette, 15-category Settings workspace, custom presets, and full pl-PL/en-US localization.",
+  "readme": "README.md",
+  "usercss": "user.css",
+  "schemes": "color.ini",
+  "include": [
+    "theme.js"
+  ],
+  "tags": [
+    "dark",
+    "oled",
+    "minimal",
+    "cinematic",
+    "lyrics",
+    "i18n"
+  ]
+}
