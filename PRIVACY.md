@@ -31,3 +31,9 @@ Streaming-history JSON files you import (Spotify Extended Streaming History, Spo
 ## Safe rendering
 
 Track names, playlist names and imported data are rendered as text. Obsidian uses no `innerHTML`, `eval` or `new Function`; font links are restricted to Google Fonts hosts.
+
+## 6.1.0-beta.2 notes
+
+- The new aggregate store (`entity_agg`) and the analytics worker work only on data already in your local `obsidian-history` database. Nothing is sent anywhere; the worker is created from a local Blob and has no network access in this theme.
+- Sidebar statistics and Now Playing sections are computed from the same local history and disappear when history is turned off.
+- Context picks and greetings use your local clock and library; no location is requested.

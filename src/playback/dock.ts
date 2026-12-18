@@ -292,7 +292,7 @@ export class PlaybackDock {
       setText(this.artistBtn, "");
     }
 
-    this.durationMs = tr?.durationMs || this.platform.duration();
+    this.durationMs = this.platform.duration() || tr?.durationMs || 0; // same stream length the native bar shows (catalogue length can differ by seconds)
     const prog = this.platform.progress();
     this.clock.set(prog, !s.isPaused);
     if (!this.draggingSeek) this.paintProgress(prog);
@@ -331,6 +331,7 @@ export class PlaybackDock {
   }
 
   private paintProgress(ms: number): void {
+    if (!this.seekInput) return; // progress events can arrive before the dock is built (start-up race)
     const clamped = Math.max(0, Math.min(this.durationMs || ms, ms));
     const pct = this.durationMs > 0 ? (clamped / this.durationMs) * 100 : 0;
     // No duration (DJ commentary, ads, live streams): show an indeterminate bar and disable seeking.

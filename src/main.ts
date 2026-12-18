@@ -5,7 +5,8 @@
  */
 import { Scope } from "./core/lifecycle.ts";
 import { matches } from "./core/keys.ts";
-import { detectLocale, setLocale } from "./i18n/index.ts";
+import { counters } from "./core/lifecycle.ts";
+import { detectLocale, locale, setLocale } from "./i18n/index.ts";
 import { q } from "./platform/selectors.ts";
 import { SpotifyPlatform } from "./platform/spotify.ts";
 import { RELEASE_NAME, VERSION } from "./state/config.ts";
@@ -20,6 +21,8 @@ import { FocusMode } from "./playback/focusMode.ts";
 import { ChromeController, type WorkspaceId } from "./navigation/chrome.ts";
 import { LibraryTabs } from "./navigation/libTabs.ts";
 import { TitlebarGuard } from "./navigation/titlebar.ts";
+import { ToastDock } from "./navigation/toasts.ts";
+import { ObsidianSidebar } from "./navigation/sidebar.ts";
 import { MiniPlayer } from "./miniplayer/mini.ts";
 import { PlaybackDock } from "./playback/dock.ts";
 import { PlaybackCenter, type CenterTab } from "./queue/center.ts";
@@ -44,6 +47,8 @@ export class ObsidianApp {
   readonly focus: FocusMode;
   readonly chrome: ChromeController;
   readonly titlebar = new TitlebarGuard();
+  readonly toasts = new ToastDock();
+  readonly sidebar: ObsidianSidebar;
   mini!: MiniPlayer;
   readonly libTabs = new LibraryTabs();
   readonly dock: PlaybackDock;
@@ -68,6 +73,16 @@ export class ObsidianApp {
     this.focus = new FocusMode(this.store, this.platform);
     this.cinematic = new CinematicView(this.platform, this.store);
 
+    this.sidebar = new ObsidianSidebar({
+      platform: this.platform, history: this.history, store: this.store,
+      actions: {
+        openWorkspace: (id) => this.openWorkspace(id),
+        closeWorkspace: () => this.closeWorkspace(),
+        activeWorkspace: () => this.activeWs,
+        openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
+        customizeHome: () => { this.closeWorkspace(); this.platform.navigate("/"); setTimeout(() => this.home.setEditMode(true), 250); },
+      },
+    });
     this.chrome = new ChromeController(this.platform, this.layout, {
       openWorkspace: (id, o) => this.openWorkspace(id, o?.category),
       closeWorkspace: () => this.closeWorkspace(),
@@ -154,24 +169,20 @@ export class ObsidianApp {
     this.bootModule("history", () => this.history.init());
     this.bootModule("chrome", () => this.chrome.init());
     this.bootModule("titlebar", () => this.titlebar.init());
+    this.bootModule("toasts", () => this.toasts.init());
+    this.bootModule("sidebar", () => this.sidebar.init());
     this.bootModule("libtabs", () => this.libTabs.init());
     this.bootModule("dock", () => this.dock.init());
     this.bootModule("center", () => this.center.init());
     this.bootModule("home", () => this.home.init());
 
     this.scope.add(this.store.events.on("change", ({ next, keys }) => {
-      if (keys.includes("language")) {
-        setLocale(detectLocale(next.language, this.platform.spotifyLocale(), typeof navigator !== "undefined" ? navigator.language : null));
-        this.chrome.refreshLabels();
-        if (this.activeWs) {
-          const cur = this.activeWs;
-          this.closeWorkspace();
-          this.openWorkspace(cur);
-        }
-      }
+      if (keys.includes("language")) this.applyLocale(next.language);
       if (keys.includes("profiling")) this.profiler.setEnabled(next.profiling);
       this.profiler.measure("theme.apply", () => this.theme.apply(next));
     }));
+
+    this.watchSpotifyLocale();
 
     const syncColor = (img?: string) => {
       if (!img) return;
@@ -219,6 +230,7 @@ export class ObsidianApp {
     this.closeWorkspace();
     const host = q("mainView") ?? document.body;
     this.activeWs = id;
+    this.sidebar.notifyWorkspace();
     this.profiler.measure(`open.${id}`, () => {
       if (id === "settings") {
         this.wsEl = mountSettingsWorkspace(host, {
@@ -256,6 +268,7 @@ export class ObsidianApp {
     this.wsEl?.remove();
     this.wsEl = null;
     this.activeWs = null;
+    this.sidebar.notifyWorkspace();
   }
 
   openCenterTab(tab?: CenterTab): void {
@@ -276,6 +289,36 @@ export class ObsidianApp {
     };
   }
 
+  /** Re-resolves the active language (Automatic follows Spotify) and refreshes every localized surface when it changed. */
+  private applyLocale(language: string): void {
+    const before = locale();
+    const nav = typeof navigator !== "undefined" ? navigator.language : null;
+    setLocale(detectLocale(language, this.platform.spotifyLocale(), nav));
+    if (locale() === before) return;
+    this.chrome.refreshLabels();
+    this.home.syncRoute();
+    if (this.activeWs) {
+      const cur = this.activeWs;
+      this.closeWorkspace();
+      this.openWorkspace(cur);
+    }
+  }
+
+  /**
+   * Spotify sets <html lang> and its translation tables after boot; resolving the language only once at start
+   * therefore left Automatic mode on English next to a Polish Spotify. Re-check on lang mutations and a bounded retry window.
+   */
+  private watchSpotifyLocale(): void {
+    const check = () => { if (this.store.get().language === "auto") this.applyLocale("auto"); };
+    if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+      const mo = new MutationObserver(check);
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+      this.scope.add(() => mo.disconnect());
+    }
+    let tries = 0;
+    const stop = this.scope.interval(() => { check(); if (++tries >= 30) stop(); }, 1000);
+  }
+
   dispose(): void {
     this.closeWorkspace();
     this.home.dispose();
@@ -286,6 +329,8 @@ export class ObsidianApp {
     this.dock.dispose();
     this.libTabs.dispose();
     this.titlebar.dispose();
+    this.toasts.dispose();
+    this.sidebar.dispose();
     this.chrome.dispose();
     this.layout.dispose();
     this.focus.dispose();
@@ -325,6 +370,8 @@ function bootstrap(): void {
       swapSidebars: () => app.layout.swapSidebars(),
       resetLayout: () => app.layout.resetLayout(),
       diagnostics: () => app.diagnostics(),
+      bench: (n = 10000) => import("./history/bench.ts").then((m) => { const w = window as unknown as { __obBench?: { log: string[]; result?: unknown; error?: string } }; w.__obBench = { log: [] }; return m.runBench(n, (x) => w.__obBench!.log.push(x)).then((r) => { w.__obBench!.result = r; return r; }, (e) => { w.__obBench!.error = String(e); throw e; }); }),
+      inspector: async () => ({ ...app.home.inspector(), todayListenedMs: (await app.history.getAnalytics("today", { includeComparison: false })).overview.totalListenedMs, live: app.history.liveSession(), counters: { ...counters } }),
       hitTest: () => app.titlebar.audit(false),
       dispose: () => app.dispose(),
     };

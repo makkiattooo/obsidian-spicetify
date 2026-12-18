@@ -115,7 +115,8 @@ export function projectLayoutForColumns(items: readonly ModuleInstance[], target
   const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
   const projected: ModuleInstance[] = [];
   for (const m of sorted) {
-    const w = Math.max(1, Math.min(targetCols, Math.round(m.w * scale) || targetCols));
+    // Single-column-ish viewports (2 cols) stack every module at full width instead of squeezing two half-width cards side by side.
+    const w = targetCols <= 2 ? targetCols : Math.max(1, Math.min(targetCols, Math.round(m.w * scale) || targetCols));
     const x = Math.max(0, Math.min(targetCols - w, Math.floor(m.x * scale)));
     projected.push({ ...m, x, w });
   }

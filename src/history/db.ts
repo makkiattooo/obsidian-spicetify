@@ -1,21 +1,25 @@
 /**
  * IndexedDB persistence for listening events and incremental daily aggregates.
  *
- * DB "obsidian-history" v2:
+ * DB "obsidian-history" v5 (v2 + "entity_agg" with a kind/id index; v3-v4 were unreleased layouts, derived rows are dropped and rebuilt):
  *   - Store "events" (keyPath: id): raw ListenEvent records
  *       indexes: endTs, uri, source, sessionId, accountHash, dayKey
  *   - Store "daily_agg" (keyPath: key = `${accountHash}:${dayKey}`): incremental daily aggregates
  *       indexes: dayKey, accountHash
+ *   - Store "entity_agg" (keyPath: key = `${accountHash}|${dayKey}|${kind}|${id}`): per-day track/artist/album totals,
+ *       maintained in the same transaction as every event write (see aggregates.ts)
  *   - Store "meta" (keyPath: key): schema/migration metadata
  *
  * Non-destructive migration from v1 -> v2 preserves all existing events.
  */
 import { isQualifiedPlay, toDayKey, type ListenEvent } from "./tracker.ts";
+import { applyEventToEntities, entityRange, type EntityAgg } from "./aggregates.ts";
 
 const DEFAULT_DB_NAME = "obsidian-history";
-const DB_VERSION = 2;
+const DB_VERSION = 5;
 const STORE_EVENTS = "events";
 const STORE_DAILY = "daily_agg";
+const STORE_ENTITY = "entity_agg";
 const STORE_META = "meta";
 const BATCH_SIZE = 500;
 
@@ -92,6 +96,10 @@ export class HistoryDB {
     this.dbName = dbName;
   }
 
+  get name(): string {
+    return this.dbName;
+  }
+
   get supported(): boolean {
     return !!this.idb;
   }
@@ -125,6 +133,16 @@ export class HistoryDB {
           d.createIndex("accountHash", "accountHash");
         }
 
+        if (!db.objectStoreNames.contains(STORE_ENTITY)) {
+          db.createObjectStore(STORE_ENTITY, { keyPath: "key" });
+        } else if (tx && ev.oldVersion < 4) {
+          tx.objectStore(STORE_ENTITY).clear(); // derived data only: rebuilt from the untouched events right after the upgrade
+        }
+        if (tx && db.objectStoreNames.contains(STORE_ENTITY)) {
+          const es = tx.objectStore(STORE_ENTITY);
+          if (!es.indexNames.contains("kindId")) es.createIndex("kindId", ["kind", "id"]);
+        }
+
         if (!db.objectStoreNames.contains(STORE_META)) {
           db.createObjectStore(STORE_META, { keyPath: "key" });
         }
@@ -148,6 +166,13 @@ export class HistoryDB {
     return this.dbp;
   }
 
+  /** Deletes the whole database (used for disposable benchmark databases only). */
+  async destroy(): Promise<void> {
+    await this.close();
+    if (!this.idb) return;
+    await new Promise<void>((resolve) => { const r = this.idb!.deleteDatabase(this.dbName); r.onsuccess = r.onerror = r.onblocked = () => resolve(); });
+  }
+
   async close(): Promise<void> {
     if (!this.dbp) return;
     try {
@@ -159,16 +184,17 @@ export class HistoryDB {
     this.dbp = null;
   }
 
-  async put(events: ListenEvent[], opts?: { skipAggregates?: boolean; onProgress?: (done: number, total: number) => void; signal?: AbortSignal }): Promise<number> {
+  async put(events: ListenEvent[], opts?: { skipAggregates?: boolean; batchSize?: number; onProgress?: (done: number, total: number) => void; signal?: AbortSignal }): Promise<number> {
     if (!events.length) return 0;
     const db = await this.open();
     let written = 0;
 
-    for (let i = 0; i < events.length; i += BATCH_SIZE) {
+    const step = Math.max(50, opts?.batchSize ?? BATCH_SIZE);
+    for (let i = 0; i < events.length; i += step) {
       if (opts?.signal?.aborted) throw new Error("Aborted");
-      const batch = events.slice(i, i + BATCH_SIZE);
+      const batch = events.slice(i, i + step);
       await new Promise<void>((resolve, reject) => {
-        const stores = opts?.skipAggregates ? [STORE_EVENTS] : [STORE_EVENTS, STORE_DAILY];
+        const stores = opts?.skipAggregates ? [STORE_EVENTS] : [STORE_EVENTS, STORE_DAILY, STORE_ENTITY];
         const tx = db.transaction(stores, "readwrite");
         const evSt = tx.objectStore(STORE_EVENTS);
 
@@ -193,6 +219,21 @@ export class HistoryDB {
 
         if (!opts?.skipAggregates && dailyDelta.size > 0) {
           const dSt = tx.objectStore(STORE_DAILY);
+          // entity rows: fold the batch in memory, then merge into the stored per-day rows (read-modify-write, one tx)
+          const eSt = tx.objectStore(STORE_ENTITY);
+          const delta = new Map<string, EntityAgg>();
+          for (const list of dailyDelta.values()) for (const ev of list) applyEventToEntities(delta, ev, ev.accountHash || "default", ev.dayKey || toDayKey(ev.endTs));
+          for (const [ekey, add] of delta) {
+            const g = eSt.get(ekey);
+            g.onsuccess = () => {
+              const old = g.result as EntityAgg | undefined;
+              if (!old) return void eSt.put(add);
+              old.listenedMs += add.listenedMs; old.qualifiedPlays += add.qualifiedPlays; old.events += add.events; old.skips += add.skips; old.completions += add.completions;
+              old.firstPlayed = Math.min(old.firstPlayed, add.firstPlayed); old.lastPlayed = Math.max(old.lastPlayed, add.lastPlayed);
+              if (!old.uri && add.uri) old.uri = add.uri;
+              eSt.put(old);
+            };
+          }
           for (const [key, list] of dailyDelta) {
             const getReq = dSt.get(key);
             getReq.onsuccess = () => {
@@ -267,19 +308,39 @@ export class HistoryDB {
     const db = await this.open();
     const range = fromDay || toDay ? IDBKeyRange.bound(fromDay ?? "0000-00-00", toDay ?? "9999-99-99") : undefined;
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_DAILY, "readonly");
-      const idx = tx.objectStore(STORE_DAILY).index("dayKey");
-      const out: DailyAggregate[] = [];
-      const req = idx.openCursor(range, "next");
-      req.onsuccess = () => {
-        const cur = req.result;
-        if (!cur) return resolve(out);
-        const v = cur.value as DailyAggregate;
-        if (!accountHash || v.accountHash === accountHash || v.accountHash === "default") {
-          out.push(v);
-        }
-        cur.continue();
-      };
+      const req = db.transaction(STORE_DAILY, "readonly").objectStore(STORE_DAILY).index("dayKey").getAll(range);
+      req.onsuccess = () => resolve((req.result as DailyAggregate[]).filter((v) => !accountHash || v.accountHash === accountHash || v.accountHash === "default"));
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  /** Every recorded listen of one track (index "uri": cost grows with that track's plays only). */
+  async queryByUri(uri: string, accountHash?: string): Promise<ListenEvent[]> {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction(STORE_EVENTS, "readonly").objectStore(STORE_EVENTS).index("uri").getAll(IDBKeyRange.only(uri));
+      req.onsuccess = () => resolve((req.result as ListenEvent[]).filter((e) => !accountHash || (e.accountHash ?? "default") === accountHash));
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  /** All per-day rows of one entity (e.g. one artist) across time, via the kind/id index. */
+  async queryEntityById(acct: string, kind: EntityAgg["kind"], id: string): Promise<EntityAgg[]> {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction(STORE_ENTITY, "readonly").objectStore(STORE_ENTITY).index("kindId").getAll(IDBKeyRange.only([kind, id]));
+      req.onsuccess = () => resolve((req.result as EntityAgg[]).filter((r) => r.accountHash === acct));
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  /** Per-day entity rows of one kind between two day keys (inclusive): the read side of the incremental aggregates. One batched getAll over a contiguous key range. */
+  async queryEntities(acct: string, fromDay: string, toDay: string, kind: EntityAgg["kind"]): Promise<EntityAgg[]> {
+    const db = await this.open();
+    const [lo, hi] = entityRange(acct, kind, fromDay, toDay);
+    return new Promise((resolve, reject) => {
+      const req = db.transaction(STORE_ENTITY, "readonly").objectStore(STORE_ENTITY).getAll(IDBKeyRange.bound(lo, hi));
+      req.onsuccess = () => resolve(req.result as EntityAgg[]);
       req.onerror = () => reject(req.error);
     });
   }
@@ -288,6 +349,7 @@ export class HistoryDB {
   async rebuildAggregates(onProgress?: (processed: number) => void): Promise<number> {
     const db = await this.open();
     const map = new Map<string, DailyAggregate>();
+    const entities = new Map<string, EntityAgg>();
     let processed = 0;
 
     await new Promise<void>((resolve, reject) => {
@@ -303,6 +365,7 @@ export class HistoryDB {
         let agg = map.get(key);
         if (!agg) map.set(key, (agg = emptyDaily(acc, dk)));
         applyEventToDaily(agg, e);
+        applyEventToEntities(entities, e, acc, dk);
         processed++;
         if (processed % 1000 === 0) onProgress?.(processed);
         cur.continue();
@@ -311,10 +374,13 @@ export class HistoryDB {
     });
 
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([STORE_DAILY, STORE_META], "readwrite");
+      const tx = db.transaction([STORE_DAILY, STORE_ENTITY, STORE_META], "readwrite");
       const dSt = tx.objectStore(STORE_DAILY);
       dSt.clear();
       for (const agg of map.values()) dSt.put(agg);
+      const eSt = tx.objectStore(STORE_ENTITY);
+      eSt.clear();
+      for (const row of entities.values()) eSt.put(row);
       tx.objectStore(STORE_META).put({
         key: "schema",
         version: DB_VERSION,
@@ -412,11 +478,12 @@ export class HistoryDB {
   async deleteSource(source: ListenEvent["source"] | "all"): Promise<void> {
     const db = await this.open();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([STORE_EVENTS, STORE_DAILY], "readwrite");
+      const tx = db.transaction([STORE_EVENTS, STORE_DAILY, STORE_ENTITY], "readwrite");
       const st = tx.objectStore(STORE_EVENTS);
       if (source === "all") {
         st.clear();
         tx.objectStore(STORE_DAILY).clear();
+        tx.objectStore(STORE_ENTITY).clear();
       } else {
         const req = st.index("source").openCursor(IDBKeyRange.only(source));
         req.onsuccess = () => {

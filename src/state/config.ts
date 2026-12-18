@@ -1,9 +1,10 @@
 import { normalizeHex } from "../core/color.ts";
 import { normalizeLocale, SUPPORTED_LOCALES } from "../i18n/index.ts";
 import type { DashboardHeaderConfig, DashboardLayout, HomeMode } from "../dashboard/types.ts";
+import { DEFAULT_PERSONALIZATION, type PersonalizationPrefs } from "../home/context.ts";
 import type { TimeRangePreset } from "../history/analytics.ts";
 
-export const VERSION = "6.1.0-beta.1";
+export const VERSION = "6.1.0-beta.2";
 export const RELEASE_NAME = "Home & Insights Update";
 export const SCHEMA_VERSION = 7;
 export const STORAGE_KEY = "obsidian:config:v7";
@@ -63,6 +64,7 @@ export const ENUMS = {
   scrollbarStyle: ["thin", "minimal", "native"],
   homeMode: ["obsidian", "native", "hybrid"],
   dashboardBorders: ["subtle", "none", "prominent"],
+  dashboardFont: ["sans", "theme", "mono"],
   insightsDefaultPeriod: ["today", "yesterday", "7d", "30d", "90d", "thisMonth", "thisYear", "prevYear", "all"],
   insightsChartStyle: ["bars", "compact"],
 } as const;
@@ -95,6 +97,23 @@ export interface AudioProfile {
   name: string;
   volume: number;
 }
+
+export type NpSectionId = "track" | "artist" | "artistTracks" | "session" | "activity";
+export interface NpSection { id: NpSectionId; enabled: boolean; collapsed: boolean }
+export const NP_SECTION_IDS: readonly NpSectionId[] = ["track", "artist", "artistTracks", "session", "activity"];
+export const DEFAULT_NP_SECTIONS: NpSection[] = [
+  { id: "track", enabled: true, collapsed: false },
+  { id: "artist", enabled: true, collapsed: false },
+  { id: "artistTracks", enabled: true, collapsed: true },
+  { id: "session", enabled: false, collapsed: false },
+  { id: "activity", enabled: false, collapsed: false },
+];
+export interface SidebarSection {
+  enabled: boolean; collapsed: boolean;
+  home: boolean; insights: boolean; history: boolean; shuffle: boolean; settings: boolean; customize: boolean;
+  stats: boolean; statsCollapsed: boolean; streak: boolean;
+}
+export const DEFAULT_SIDEBAR_SECTION: SidebarSection = { enabled: true, collapsed: false, home: true, insights: true, history: true, shuffle: true, settings: true, customize: true, stats: true, statsCollapsed: false, streak: true };
 
 export interface Config {
   schemaVersion: number;
@@ -188,10 +207,22 @@ export interface Config {
   audioProfiles: AudioProfile[];
   // home dashboard & insights (6.1.0)
   homeMode: HomeMode;
+  /** Home presentation revision already applied to this profile (drives one-time upgrade migrations). */
+  homeUiRev: number;
+  /** Typography migration applied (1 = proportional sans default; monospace only for numbers). */
+  typographyRev: number;
+  /** Dynamic greetings, contextual messages, atmosphere and recommendations (all independently switchable). */
+  homePersonalization: PersonalizationPrefs;
+  /** Obsidian section inside the Spotify library sidebar. */
+  sidebarSection: SidebarSection;
+  /** Ordered, individually switchable Obsidian sections of the Now Playing panel. */
+  nowPlayingSections: NpSection[];
   activeLayoutId: string;
   dashboardLayouts: Record<string, DashboardLayout>;
   dashboardDensity: E<"density">;
   dashboardBorders: E<"dashboardBorders">;
+  /** Home workspace typeface: readable proportional sans (default), the global theme font, or monospace. */
+  dashboardFont: E<"dashboardFont">;
   dashboardHeader: DashboardHeaderConfig;
   insightsDefaultPeriod: TimeRangePreset;
   insightsWeekStart: 0 | 1;
@@ -255,11 +286,11 @@ export const DEFAULT_CONFIG: Config = {
   radius: 10,
   borders: false,
   ambientArtwork: false,
-  typography: "custom",
+  typography: "system",
   customFont: "",
-  fontFamily: "Cascadia Code",
+  fontFamily: "",
   fontCssUrl: "",
-  fontEverywhere: true,
+  fontEverywhere: false,
   focusHide: "dim",
   focusTimer: "free",
   focusLength: 25,
@@ -323,10 +354,16 @@ export const DEFAULT_CONFIG: Config = {
   historyRetentionDays: 0,
   audioProfiles: [],
   homeMode: "obsidian",
+  homeUiRev: 0,
+  typographyRev: 0,
+  homePersonalization: DEFAULT_PERSONALIZATION,
+  sidebarSection: DEFAULT_SIDEBAR_SECTION,
+  nowPlayingSections: DEFAULT_NP_SECTIONS,
   activeLayoutId: "preset-minimal",
   dashboardLayouts: {},
   dashboardDensity: "comfortable",
   dashboardBorders: "subtle",
+  dashboardFont: "theme",
   dashboardHeader: DEFAULT_DASHBOARD_HEADER,
   insightsDefaultPeriod: "30d",
   insightsWeekStart: 1,
@@ -490,6 +527,10 @@ const KNOWN = new Set<string>(Object.keys(DEFAULT_CONFIG));
 export function validateConfig(raw: unknown): Config {
   const { data: s } = migrate(raw);
   const d = DEFAULT_CONFIG;
+  // One-time typography migration: the old default (Cascadia Code everywhere) becomes the proportional default;
+  // an explicit choice of any other font is untouched. Monospace stays available as a preference and for numbers.
+  const oldTypography = !(Number(s.typographyRev) >= 1);
+  const legacyMono = oldTypography && s.fontFamily === "Cascadia Code";
   const customPresets = validateCustomPresets(s.customPresets);
   const names = [...Object.keys(BUILTIN_PRESETS), ...Object.keys(customPresets)];
   const w = (s.shuffleWeights && typeof s.shuffleWeights === "object" ? s.shuffleWeights : {}) as Record<string, unknown>;
@@ -525,11 +566,12 @@ export function validateConfig(raw: unknown): Config {
     radius: clamp(s.radius, 0, 20, d.radius),
     borders: bool(s.borders, d.borders),
     ambientArtwork: bool(s.ambientArtwork, d.ambientArtwork),
-    typography: pick(s.typography, ENUMS.typography, d.typography),
+    typography: legacyMono ? "system" : pick(s.typography, ENUMS.typography, d.typography),
     customFont: typeof s.customFont === "string" ? s.customFont.replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 60) : d.customFont,
-    fontFamily: typeof s.fontFamily === "string" ? s.fontFamily.replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 80) : d.fontFamily,
+    fontFamily: legacyMono ? "" : typeof s.fontFamily === "string" ? s.fontFamily.replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 80) : d.fontFamily,
     fontCssUrl: typeof s.fontCssUrl === "string" && /^https:\/\/fonts\.googleapis\.com\/css2\?[A-Za-z0-9=&:;@+,.%_-]{1,2000}$/.test(s.fontCssUrl) ? s.fontCssUrl : "",
-    fontEverywhere: bool(s.fontEverywhere, d.fontEverywhere),
+    fontEverywhere: legacyMono ? false : bool(s.fontEverywhere, d.fontEverywhere),
+    typographyRev: 1,
     focusHide: pick(s.focusHide, ENUMS.focusHide, d.focusHide),
     focusTimer: pick(s.focusTimer, ENUMS.focusTimer, d.focusTimer),
     focusLength: Math.round(clamp(s.focusLength, 5, 180, d.focusLength)),
@@ -602,12 +644,53 @@ export function validateConfig(raw: unknown): Config {
     historyRetentionDays: Math.round(clamp(s.historyRetentionDays, 0, 3650, d.historyRetentionDays)),
     audioProfiles: profiles,
     homeMode: pick(s.homeMode, ENUMS.homeMode, d.homeMode),
+    homeUiRev: clamp(s.homeUiRev, 0, 1000, 0),
+    sidebarSection: (() => {
+      const o = (s.sidebarSection && typeof s.sidebarSection === "object" ? s.sidebarSection : {}) as Record<string, unknown>;
+      const D = DEFAULT_SIDEBAR_SECTION;
+      return Object.fromEntries((Object.keys(D) as (keyof SidebarSection)[]).map((k) => [k, bool(o[k], D[k])])) as unknown as SidebarSection;
+    })(),
+    nowPlayingSections: (() => {
+      const raw = Array.isArray(s.nowPlayingSections) ? (s.nowPlayingSections as unknown[]) : [];
+      const seen = new Set<NpSectionId>();
+      const out: NpSection[] = [];
+      for (const r of raw) {
+        const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
+        const id = o.id as NpSectionId;
+        if (!NP_SECTION_IDS.includes(id) || seen.has(id)) continue;
+        seen.add(id);
+        const d = DEFAULT_NP_SECTIONS.find((x) => x.id === id)!;
+        out.push({ id, enabled: bool(o.enabled, d.enabled), collapsed: bool(o.collapsed, d.collapsed) });
+      }
+      for (const d of DEFAULT_NP_SECTIONS) if (!seen.has(d.id)) out.push({ ...d });
+      return out;
+    })(),
+    homePersonalization: (() => {
+      const hp = (s.homePersonalization && typeof s.homePersonalization === "object" ? s.homePersonalization : {}) as Record<string, unknown>;
+      const D = DEFAULT_PERSONALIZATION;
+      const oneOf = <T extends string>(v: unknown, list: readonly T[], fb: T): T => (typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : fb);
+      return {
+        dynamicGreetings: bool(hp.dynamicGreetings, D.dynamicGreetings),
+        displayName: str(hp.displayName, D.displayName, 60),
+        contextMessages: bool(hp.contextMessages, D.contextMessages),
+        statsInGreeting: bool(hp.statsInGreeting, D.statsInGreeting),
+        seasonal: bool(hp.seasonal, D.seasonal),
+        holidays: bool(hp.holidays, D.holidays),
+        atmosphere: bool(hp.atmosphere, D.atmosphere),
+        contextRecs: bool(hp.contextRecs, D.contextRecs),
+        greetingStyle: oneOf(hp.greetingStyle, ["minimal", "friendly", "expressive", "custom"] as const, D.greetingStyle),
+        customGreeting: str(hp.customGreeting, D.customGreeting, 120),
+        timeFormat: oneOf(hp.timeFormat, ["auto", "12h", "24h"] as const, D.timeFormat),
+        dateMode: oneOf(hp.dateMode, ["full", "short", "hidden"] as const, D.dateMode),
+      };
+    })(),
     activeLayoutId: str(s.activeLayoutId, d.activeLayoutId, 64),
     dashboardLayouts: s.dashboardLayouts && typeof s.dashboardLayouts === "object" && !Array.isArray(s.dashboardLayouts)
       ? (s.dashboardLayouts as Record<string, DashboardLayout>)
       : {},
     dashboardDensity: pick(s.dashboardDensity, ENUMS.density, d.dashboardDensity),
     dashboardBorders: pick(s.dashboardBorders, ENUMS.dashboardBorders, d.dashboardBorders),
+    dashboardFont: oldTypography && s.dashboardFont === "sans" ? "theme" : pick(s.dashboardFont, ENUMS.dashboardFont, d.dashboardFont),
     dashboardHeader: (() => {
       const dh = (s.dashboardHeader && typeof s.dashboardHeader === "object" ? s.dashboardHeader : {}) as Record<string, unknown>;
       return {
@@ -642,13 +725,13 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   colors: ["accentOverride", "dynamicAccent"],
   typography: ["typography", "fontScale", "customFont", "fontEverywhere", "fontFamily", "fontCssUrl"],
   library: ["libraryMode", "libraryArtwork", "hidePodcasts", "density"],
-  home: ["gridGap", "homeMode", "activeLayoutId", "dashboardDensity", "dashboardBorders", "dashboardHeader"],
+  home: ["gridGap", "homeMode", "activeLayoutId", "dashboardDensity", "dashboardBorders", "dashboardFont", "dashboardHeader", "homePersonalization", "sidebarSection"],
   insights: ["insightsDefaultPeriod", "insightsWeekStart", "insightsChartStyle"],
   artists: ["artistHeader"],
   albums: ["albumHeader"],
   playlists: ["playlistHeader", "playlistLayout", "showAlbumColumn", "showDateAddedColumn"],
   dock: ["dockEnabled", "dockLayout", "dockHeight", "dockArtwork", "progressStyle", "timeDisplay"],
-  center: ["centerEnabled", "centerDefaultTab", "centerLyricsSize"],
+  center: ["centerEnabled", "centerDefaultTab", "centerLyricsSize", "nowPlayingSections"],
   cinematic: ["cinematicMode", "cinematicBg", "cinematicStaticColor", "cinematicAlign", "cinematicFontSize", "cinematicLineHeight", "cinematicInactiveOpacity", "cinematicOffsetMs", "cinematicIdleSec", "cinematicBrightness", "cinematicBlur", "cinematicFullscreen", "cinematicIslandStyle", "cinematicIslandOpacity", "cinematicClockFormat", "cinematicClockSeconds", "cinematicClockDate", "cinematicClockSize", "cinematicArtSize", "cinematicShowArtist"],
   shuffle: ["shuffleMode", "shuffleWeights"],
   history: ["historyEnabled", "historyRetentionDays"],

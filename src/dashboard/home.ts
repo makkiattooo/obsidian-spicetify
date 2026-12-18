@@ -12,6 +12,13 @@ import { icon } from "../icons/index.ts";
 import { t } from "../i18n/index.ts";
 import { q } from "../platform/selectors.ts";
 import { downloadText } from "../history/utils.ts";
+import { openPopoverMenu } from "../components/ui.ts";
+import { fmtDuration } from "../core/format.ts";
+import { locale, tp } from "../i18n/index.ts";
+import { openHomeDialog } from "./dialog.ts";
+import { HomeHeader } from "../home/header.ts";
+import { openModuleLibrary, setHistoryProbe } from "./picker.ts";
+import { moduleName } from "./modules/shared.ts";
 import {
   clampModuleBounds,
   compactLayout,
@@ -22,7 +29,7 @@ import {
   UndoRedoStack,
   validateAndMigrateLayout,
 } from "./grid.ts";
-import { BUILTIN_DASHBOARD_PRESETS, createPresetLayout } from "./presets.ts";
+import { BUILTIN_DASHBOARD_PRESETS, LEGACY_MINIMAL_SIGNATURE, createPresetLayout, layoutSignature } from "./presets.ts";
 import { createDefaultRegistry } from "./modules/index.ts";
 import type {
   DashboardLayout,
@@ -34,8 +41,11 @@ import type {
   ModuleInstance,
 } from "./types.ts";
 
-const ROW_HEIGHT = 76;
-const GRID_GAP = 12;
+const HOME_UI_REV = 2;
+const ROW_HEIGHT = 80;
+const GRID_GAP = 16;
+/** Modules whose own presentation replaces the card chrome when not editing. */
+const CHROMELESS = new Set(["now-playing", "spacer", "divider", "large-artwork", "compact-now-playing", "playback-controls", "playback-progress", "up-next"]);
 
 export class ObsidianHome {
   readonly registry = createDefaultRegistry();
@@ -48,12 +58,24 @@ export class ObsidianHome {
   private undoStack = new UndoRedoStack<DashboardLayout>(40);
   private moduleDisposers: Disposer[] = [];
   private deps: DashboardRuntimeDeps;
+  private editSnapshot: DashboardLayout | null = null;
+  private userName = "";
+  private pendingFocus: string | null = null;
+  private liveEl: HTMLElement | null = null;
+  private header: HomeHeader | null = null;
+  private headerScope: Scope | null = null;
+  /** Developer inspector data: one record per mounted module (local only, no account data). */
+  private modStats = new Map<string, { type: string; deps: string[]; mountedAt: number; refreshes: number; lastAt: number; lastMs: number }>();
 
   constructor(deps: DashboardRuntimeDeps) {
     this.deps = deps;
   }
 
   init(): void {
+    // One-time upgrade: Obsidian Home is the default experience. A "native" mode persisted by an earlier build is
+    // switched once; afterwards Native Home is an explicit opt-out in Settings -> Home and is never overridden again.
+    const cur = this.deps.store.get();
+    if ((cur.homeUiRev ?? 0) < HOME_UI_REV) this.deps.store.update({ homeUiRev: HOME_UI_REV, ...(cur.homeMode === "native" ? { homeMode: "obsidian" as HomeMode } : {}) });
     this.scope.add(this.deps.platform.events.on("route", () => this.syncRoute()));
     this.scope.add(
       this.deps.store.events.on("change", ({ keys }) => {
@@ -87,7 +109,9 @@ export class ObsidianHome {
     const cfg = this.deps.store.get();
     const layouts = cfg.dashboardLayouts ?? {};
     const activeId = cfg.activeLayoutId || "preset-minimal";
-    if (layouts[activeId]) return structuredClone(layouts[activeId]);
+    const stored = layouts[activeId];
+    // A stored default that still has the untouched 6.1.0-beta.1 geometry was never customized: upgrade it to the new design.
+    if (stored && !(activeId === "preset-minimal" && layoutSignature(stored) === LEGACY_MINIMAL_SIGNATURE)) return structuredClone(stored);
     const presetKey = activeId.replace(/^preset-/, "") as DashboardPresetId;
     if (BUILTIN_DASHBOARD_PRESETS.includes(presetKey)) {
       return createPresetLayout(presetKey);
@@ -122,9 +146,22 @@ export class ObsidianHome {
     this.saveLayout(fresh, true);
   }
 
-  setEditMode(on: boolean): void {
+  /** Enter/leave edit mode. Leaving with `commit=false` restores the layout captured when editing began (Cancel). */
+  setEditMode(on: boolean, commit = true): void {
+    if (on === this.isEditing) return;
+    if (on) {
+      this.editSnapshot = this.getActiveLayout();
+      this.undoStack.clear();
+    } else if (!commit && this.editSnapshot) {
+      this.saveLayout(this.editSnapshot, false);
+    }
+    if (!on) this.editSnapshot = null;
     this.isEditing = on;
     if (this.rootEl) this.render();
+  }
+
+  isEditingLayout(): boolean {
+    return this.isEditing;
   }
 
   toggleEditMode(): void {
@@ -162,10 +199,10 @@ export class ObsidianHome {
     this.unmount();
     this.mountScope = new Scope("obsidian-home-mount");
     const root = h("section", {
-      className: `ob-home${mode === "hybrid" ? " is-hybrid" : ""}`,
+      className: `oh-home${mode === "hybrid" ? " is-hybrid" : ""}`,
       "data-ob-home": "true",
       role: "region",
-      "aria-label": "Obsidian Home Dashboard",
+      "aria-label": t("home.region"),
     });
     if (mode === "hybrid") {
       host.prepend(root);
@@ -196,6 +233,11 @@ export class ObsidianHome {
     }
     this.mountScope?.dispose();
     this.mountScope = null;
+    this.header?.dispose();
+    this.header = null;
+    this.headerScope?.dispose();
+    this.headerScope = null;
+    this.editSnapshot = null;
     this.rootEl?.remove();
     this.rootEl = null;
     this.gridEl = null;
@@ -209,159 +251,118 @@ export class ObsidianHome {
     return t("home.greeting.evening");
   }
 
+  private announce(msg: string): void {
+    if (this.liveEl) this.liveEl.textContent = msg;
+  }
+
+  private installedCounts(): Map<string, number> {
+    const m = new Map<string, number>();
+    for (const x of this.getActiveLayout().modules) m.set(x.type, (m.get(x.type) ?? 0) + 1);
+    return m;
+  }
+
+  private undo(): void {
+    const prev = this.undoStack.undo(this.getActiveLayout());
+    if (prev) { this.saveLayout(prev, false); this.announce(t("home.edit.undone")); }
+  }
+
+  private redo(): void {
+    const next = this.undoStack.redo(this.getActiveLayout());
+    if (next) { this.saveLayout(next, false); this.announce(t("home.edit.redone")); }
+  }
+
   private render(): void {
     if (!this.rootEl) return;
     const cfg = this.deps.store.get();
     const hdr = cfg.dashboardHeader;
     const layout = this.getActiveLayout();
+    this.rootEl.setAttribute("data-font", cfg.dashboardFont ?? "sans");
+    this.rootEl.setAttribute("data-density", cfg.dashboardDensity ?? "comfortable");
+    this.rootEl.classList.toggle("is-editing", this.isEditing);
 
-    const leftHdr: (HTMLElement | null)[] = [];
-    if (hdr.showGreeting) leftHdr.push(h("span", { className: "ob-home-greet" }, this.greeting()));
-    if (hdr.showTitle) leftHdr.push(h("h1", { className: "ob-home-title" }, hdr.titleText || "Obsidian Home"));
-    if (hdr.showClock || hdr.showDate) {
-      const now = new Date();
-      const parts: string[] = [];
-      if (hdr.showClock) parts.push(now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }));
-      if (hdr.showDate) parts.push(now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }));
-      leftHdr.push(h("span", { className: "ob-home-datetime" }, parts.join(" · ")));
-    }
+    // The header owns its greeting/date/message elements and updates them in place (no dashboard re-render).
+    this.header?.dispose();
+    this.headerScope?.dispose();
+    this.headerScope = new Scope("home-header");
+    this.header = new HomeHeader({ platform: this.deps.platform, history: this.deps.history, store: this.deps.store }, this.rootEl, this.headerScope);
+    this.header.start();
+    const titleEl = this.header.titleEl, summaryEl = this.header.summaryEl;
 
-    const modeSelect = h(
-      "select",
-      {
-        className: "ob-home-select",
-        "aria-label": t("home.mode"),
-        onChange: (e: Event) => this.setHomeMode((e.target as HTMLSelectElement).value as HomeMode),
-      },
-      h("option", { value: "obsidian", selected: cfg.homeMode === "obsidian" }, t("home.mode.obsidian")),
-      h("option", { value: "hybrid", selected: cfg.homeMode === "hybrid" }, t("home.mode.hybrid")),
-      h("option", { value: "native", selected: cfg.homeMode === "native" }, t("home.mode.native")),
-    );
+    const moreBtn = h("button", { className: "oh-icon-btn", type: "button", "aria-label": t("home.menu.more"), "aria-haspopup": "menu", "aria-expanded": "false", onClick: () => this.openMenu(moreBtn) }, icon("more", { size: 20 }));
+    const actions = h("div", { className: "oh-home-actions" },
+      hdr.showEditButton ? h("button", { className: "oh-btn oh-btn-primary", type: "button", onClick: () => this.setEditMode(true) }, icon("edit", { size: 16 }), h("span", {}, t("home.customize"))) : null,
+      h("button", { className: "oh-btn oh-btn-secondary", type: "button", onClick: () => this.deps.openInsights() }, icon("insights", { size: 16 }), h("span", {}, t("insights.title"))),
+      moreBtn);
 
-    const layoutSelect = hdr.showLayoutSelector
-      ? h(
-          "select",
-          {
-            className: "ob-home-select",
-            "aria-label": t("home.layout"),
-            onChange: (e: Event) => {
-              const v = (e.target as HTMLSelectElement).value;
-              if (v.startsWith("preset:")) this.applyPreset(v.slice(7) as DashboardPresetId);
-              else this.deps.store.update({ activeLayoutId: v });
-            },
-          },
-          ...BUILTIN_DASHBOARD_PRESETS.map((p) =>
-            h("option", { value: `preset:${p}`, selected: layout.id === `preset-${p}` }, p.charAt(0).toUpperCase() + p.slice(1)),
-          ),
-          ...Object.values(cfg.dashboardLayouts ?? {})
-            .filter((l) => !l.id.startsWith("preset-"))
-            .map((l) => h("option", { value: l.id, selected: layout.id === l.id }, l.name)),
-        )
+    const headerEl = h("header", { className: "oh-home-header" }, h("div", { className: "oh-home-heading" }, titleEl, summaryEl), this.isEditing ? null : actions);
+
+    const editBar = this.isEditing
+      ? h("div", { className: "oh-editbar", role: "toolbar", "aria-label": t("home.edit.toolbar") },
+          h("div", { className: "oh-editbar-text" }, h("strong", {}, t("home.edit.title")), h("span", {}, t("home.edit.hint"))),
+          h("div", { className: "oh-editbar-actions" },
+            h("button", { className: "oh-btn oh-btn-secondary", type: "button", onClick: () => this.openModulePicker() }, icon("add", { size: 16 }), h("span", {}, t("home.addModule"))),
+            h("button", { className: "oh-icon-btn", type: "button", "aria-label": t("home.edit.undo"), title: t("home.edit.undo"), disabled: !this.undoStack.canUndo, onClick: () => this.undo() }, icon("undo", { size: 20 })),
+            h("button", { className: "oh-icon-btn oh-flip", type: "button", "aria-label": t("home.edit.redo"), title: t("home.edit.redo"), disabled: !this.undoStack.canRedo, onClick: () => this.redo() }, icon("undo", { size: 20 })),
+            h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => this.setEditMode(false, false) }, t("cancel")),
+            h("button", { className: "oh-btn oh-btn-primary", type: "button", onClick: () => this.setEditMode(false, true) }, icon("check", { size: 16 }), h("span", {}, t("home.doneEditing")))))
       : null;
 
-    const actions = h(
-      "div",
-      { className: "ob-home-actions" },
-      modeSelect,
-      layoutSelect,
-      h(
-        "button",
-        { className: "ob-home-btn", type: "button", onClick: () => this.deps.openInsights() },
-        icon("insights", { size: 16 }),
-        h("span", {}, t("insights.title")),
-      ),
-      hdr.showAddButton
-        ? h(
-            "button",
-            { className: "ob-home-btn", type: "button", onClick: () => this.openModulePicker() },
-            icon("add", { size: 16 }),
-            h("span", {}, t("home.addModule")),
-          )
-        : null,
-      hdr.showEditButton
-        ? h(
-            "button",
-            {
-              className: `ob-home-btn${this.isEditing ? " is-active" : ""}`,
-              type: "button",
-              onClick: () => this.toggleEditMode(),
-            },
-            icon(this.isEditing ? "check" : "edit", { size: 16 }),
-            h("span", {}, this.isEditing ? t("home.doneEditing") : t("home.editLayout")),
-          )
-        : null,
-      this.isEditing
-        ? h(
-            "button",
-            {
-              className: "ob-home-btn",
-              type: "button",
-              disabled: !this.undoStack.canUndo,
-              onClick: () => {
-                const prev = this.undoStack.undo(this.getActiveLayout());
-                if (prev) this.saveLayout(prev, false);
-              },
-            },
-            icon("undo", { size: 16 }),
-          )
-        : null,
-      this.isEditing
-        ? h(
-            "button",
-            {
-              className: "ob-home-btn",
-              type: "button",
-              onClick: () => downloadText(`obsidian-layout-${layout.id}.json`, JSON.stringify(layout, null, 2), "application/json"),
-            },
-            icon("export", { size: 16 }),
-          )
-        : null,
-      this.isEditing && hdr.showResetButton
-        ? h(
-            "button",
-            { className: "ob-home-btn", type: "button", onClick: () => this.resetActiveLayout() },
-            icon("reset", { size: 16 }),
-          )
-        : null,
-    );
-
-    const headerEl = h("header", { className: "ob-home-header" }, h("div", { className: "ob-home-header-left" }, ...leftHdr), actions);
-    const hintDismissed = (() => {
-      try { return globalThis.localStorage?.getItem("obsidian:home:hint-dismissed") === "1"; } catch { return true; }
-    })();
-    const hintEl = !hintDismissed
-      ? h(
-          "div",
-          { className: "ob-home-hint" },
-          h("span", {}, "Obsidian Home is modular — click Edit Layout to drag, resize, or configure modules, or click Add Module to customize your dashboard."),
-          h(
-            "button",
-            {
-              className: "ob-card-tool",
-              type: "button",
-              "aria-label": "Dismiss hint",
-              onClick: () => {
-                try { globalThis.localStorage?.setItem("obsidian:home:hint-dismissed", "1"); } catch { /* ignore */ }
-                hintEl?.remove();
-              },
-            },
-            icon("close", { size: 16 }),
-          ),
-        )
-      : null;
-
-    const gridEl = h("div", {
-      className: `ob-home-grid${this.isEditing ? " is-editing" : ""}`,
-      "data-density": cfg.dashboardDensity ?? "comfortable",
-      "data-borders": cfg.dashboardBorders ?? "subtle",
-    });
+    this.liveEl = h("div", { className: "oh-sr-only", "aria-live": "polite", role: "status" });
+    const gridEl = h("div", { className: `oh-grid${this.isEditing ? " is-editing" : ""}`, "data-borders": cfg.dashboardBorders ?? "subtle" });
     this.gridEl = gridEl;
-    replace(this.rootEl, headerEl, hintEl, gridEl);
+    replace(this.rootEl, headerEl, editBar, gridEl, this.liveEl);
     this.renderGrid();
+    void layout;
+  }
+
+  private openMenu(anchor: HTMLElement): void {
+    const cfg = this.deps.store.get();
+    const activeId = this.getActiveLayout().id;
+    const items = [
+      { label: t("home.layout"), header: true, onSelect: () => undefined },
+      ...BUILTIN_DASHBOARD_PRESETS.filter((p) => p !== "custom").map((p) => ({ label: t(`home.preset.${p}`), active: activeId === `preset-${p}`, onSelect: () => this.applyPreset(p) })),
+      ...Object.values(cfg.dashboardLayouts ?? {}).filter((l) => !l.id.startsWith("preset-")).map((l) => ({ label: l.name, active: activeId === l.id, onSelect: () => this.deps.store.update({ activeLayoutId: l.id }) })),
+      { label: t("home.mode"), header: true, onSelect: () => undefined },
+      ...(["obsidian", "hybrid", "native"] as HomeMode[]).map((m) => ({ label: t(`home.mode.${m}`), active: (cfg.homeMode ?? "obsidian") === m, onSelect: () => this.setHomeMode(m) })),
+      { label: t("home.menu.manage"), header: true, onSelect: () => undefined },
+      { label: t("home.addModule"), iconName: "add" as const, onSelect: () => this.openModulePicker() },
+      { label: t("home.menu.export"), iconName: "export" as const, onSelect: () => downloadText(`obsidian-layout-${activeId}.json`, JSON.stringify(this.getActiveLayout(), null, 2), "application/json") },
+      { label: t("home.menu.import"), iconName: "import" as const, onSelect: () => this.pickImport() },
+      { label: t("home.menu.reset"), iconName: "reset" as const, onSelect: () => this.resetActiveLayout() },
+      { label: t("home.menu.settings"), iconName: "settings" as const, onSelect: () => this.deps.openSettings("home") },
+    ];
+    openPopoverMenu(anchor, items, "right");
+  }
+
+  private pickImport(): void {
+    const input = h("input", { type: "file", accept: "application/json,.json", style: "display:none" });
+    input.addEventListener("change", async () => {
+      const f = input.files?.[0];
+      input.remove();
+      if (!f) return;
+      const res = this.importLayoutJSON(await f.text());
+      this.announce(res.ok ? t("home.menu.imported") : t("home.menu.importFailed"));
+    });
+    document.body.append(input);
+    input.click();
+  }
+
+  /** Live dashboard inspector: mounted modules, their data dependencies and refresh timings. */
+  inspector(): Record<string, unknown> {
+    const now = Date.now();
+    return {
+      mounted: this.rootEl !== null,
+      editing: this.isEditing,
+      modules: [...this.modStats.entries()].map(([id, m]) => ({ id, type: m.type, deps: m.deps, refreshes: m.refreshes, lastRefreshAgoMs: m.lastAt ? now - m.lastAt : null, lastRefreshMs: Math.round(m.lastMs * 10) / 10, mountedForMs: now - m.mountedAt })),
+      subscriptions: { platform: this.deps.platform.events.count(), history: this.deps.history.events.count(), config: this.deps.store.events.count() },
+      history: { ...this.deps.history.stats, live: this.deps.history.liveSession() ? true : false },
+      disposers: this.moduleDisposers.length,
+    };
   }
 
   private renderGrid(): void {
     if (!this.gridEl) return;
+    this.modStats.clear();
     for (const d of this.moduleDisposers.splice(0)) {
       try { d(); } catch { /* ignore */ }
     }
@@ -369,184 +370,185 @@ export class ObsidianHome {
     const layout = this.getActiveLayout();
     const cols = this.activeCols;
     const projected = projectLayoutForColumns(layout.modules, cols, layout.columns);
-    this.gridEl.style.setProperty("--ob-grid-cols", String(cols));
-    this.gridEl.style.setProperty("--ob-row-h", `${ROW_HEIGHT}px`);
-    this.gridEl.style.setProperty("--ob-grid-gap", `${GRID_GAP}px`);
+    this.gridEl.style.setProperty("--oh-cols", String(cols));
+    this.gridEl.style.setProperty("--oh-row-h", `${ROW_HEIGHT}px`);
+    this.gridEl.style.setProperty("--oh-gap", `${GRID_GAP}px`);
 
     const cards: HTMLElement[] = [];
+    let maxRow = 0;
     for (const inst of projected) {
       if (inst.hidden && !this.isEditing) continue;
       const def = this.registry.get(inst.type);
       if (!def) continue;
+      maxRow = Math.max(maxRow, inst.y + inst.h);
+      const name = moduleName(def);
+      const body = h("div", { className: `oh-card-body oh-p-${def.pattern ?? "utility"}` });
+      const canMove = this.isEditing && !inst.locked && !layout.locked;
+      const chromeless = CHROMELESS.has(inst.type) && !this.isEditing;
+      const card = h("article", {
+        className: `oh-card${inst.hidden ? " is-hidden" : ""}${inst.locked ? " is-locked" : ""}${chromeless ? " is-chromeless" : ""}${inst.w <= 3 ? " is-narrow" : ""}${inst.h <= 2 ? " is-short" : ""}`,
+        "data-mod-id": inst.id, "data-mod-type": inst.type, "data-pattern": def.pattern ?? "utility",
+        tabIndex: this.isEditing ? 0 : -1,
+        "aria-label": this.isEditing ? t("home.edit.cardLabel", { name }) : undefined,
+        style: `grid-column:${inst.x + 1} / span ${inst.w};grid-row:${inst.y + 1} / span ${inst.h};`,
+      },
+        h("header", { className: "oh-card-head" },
+          this.isEditing ? h("span", { className: `oh-handle${canMove ? "" : " is-disabled"}`, title: canMove ? t("home.edit.drag") : t("home.edit.locked"), "aria-hidden": "true" }, icon(canMove ? "drag" : "privacy", { size: 20 })) : null,
+          h("h2", { className: "oh-card-title" }, h("span", {}, name)),
+          this.isEditing ? null : this.rangeChip(inst, def),
+          this.isEditing ? this.buildEditControls(inst, def, name) : null),
+        body);
 
-      const body = h("div", { className: "ob-card-body" });
-      const card = h(
-        "article",
-        {
-          className: `ob-card${inst.hidden ? " is-hidden" : ""}${inst.locked ? " is-locked" : ""}`,
-          "data-mod-id": inst.id,
-          "data-mod-type": inst.type,
-          tabIndex: this.isEditing ? 0 : -1,
-          style: `grid-column: ${inst.x + 1} / span ${inst.w}; grid-row: ${inst.y + 1} / span ${inst.h};`,
-        },
-        h(
-          "div",
-          { className: "ob-card-head" },
-          h("span", { className: "ob-card-title" }, icon(def.icon, { size: 16 }), h("span", {}, def.name)),
-          this.isEditing ? this.buildEditControls(inst, def) : null,
-        ),
-        body,
-      );
-
-      if (this.isEditing && !inst.locked && !layout.locked) {
+      if (canMove) {
         this.attachDragAndResize(card, inst, def);
         card.addEventListener("keydown", (e) => this.handleCardKeydown(e, inst, def));
       }
 
       try {
+        this.modStats.set(inst.id, { type: inst.type, deps: def.dataDependencies, mountedAt: Date.now(), refreshes: 0, lastAt: 0, lastMs: 0 });
         const disp = def.render({
-          container: body,
-          instance: inst,
-          deps: this.deps,
-          isEditing: this.isEditing,
+          container: body, instance: inst, deps: this.deps, isEditing: this.isEditing,
           onConfigChange: (patch) => this.updateModuleConfig(inst.id, patch),
+          touch: (ms) => { const m = this.modStats.get(inst.id); if (m) { m.refreshes++; m.lastAt = Date.now(); m.lastMs = ms; } },
         });
         if (typeof disp === "function") this.moduleDisposers.push(disp);
       } catch (err) {
-        replace(body, h("div", { className: "ob-mod-empty" }, `Module error: ${err instanceof Error ? err.message : "unknown"}`));
+        replace(body, h("div", { className: "oh-empty is-error", role: "alert" }, icon("warning", { size: 28 }), h("p", {}, t("home.state.error")), h("code", {}, err instanceof Error ? err.message : "")));
       }
-
       cards.push(card);
     }
 
     if (!cards.length) {
-      cards.push(
-        h(
-          "div",
-          { className: "ob-home-empty" },
-          h("p", {}, "Your dashboard has no visible modules."),
-          h("button", { className: "ob-home-btn", type: "button", onClick: () => this.openModulePicker() }, icon("add", { size: 16 }), "Add Module"),
-        ),
-      );
+      cards.push(h("div", { className: "oh-empty oh-home-empty" }, icon("homePage", { size: 40 }), h("h2", {}, t("home.empty.title")), h("p", {}, t("home.empty.body")),
+        h("button", { className: "oh-btn oh-btn-primary", type: "button", onClick: () => this.openModulePicker() }, icon("add", { size: 16 }), h("span", {}, t("home.addModule")))));
     }
 
-    replace(this.gridEl, ...cards);
+    if (this.isEditing) {
+      const guides: HTMLElement[] = [];
+      for (let r = 0; r < maxRow + 2; r++) for (let c = 0; c < cols; c++) guides.push(h("i", { className: "oh-guide", style: `grid-column:${c + 1};grid-row:${r + 1}`, "aria-hidden": "true" }));
+      replace(this.gridEl, ...guides, ...cards);
+    } else replace(this.gridEl, ...cards);
+
+    if (this.pendingFocus) {
+      const id = this.pendingFocus;
+      this.pendingFocus = null;
+      this.gridEl.querySelector<HTMLElement>(`[data-mod-id="${CSS.escape(id)}"]`)?.focus();
+    }
   }
 
-  private buildEditControls(inst: ModuleInstance, def: ModuleDefinition): HTMLElement {
-    return h(
-      "div",
-      { className: "ob-card-tools" },
-      def.configSchema.length
-        ? h("button", { className: "ob-card-tool", type: "button", title: "Configure", onClick: (e: Event) => { e.stopPropagation(); this.openModuleSettings(inst, def); } }, icon("settings", { size: 16 }))
-        : null,
-      h("button", { className: "ob-card-tool", type: "button", title: "Duplicate", onClick: (e: Event) => { e.stopPropagation(); this.duplicateModule(inst); } }, icon("copy", { size: 16 })),
-      h("button", { className: "ob-card-tool", type: "button", title: inst.locked ? "Unlock" : "Lock", onClick: (e: Event) => { e.stopPropagation(); this.toggleModuleFlag(inst.id, "locked"); } }, icon("privacy", { size: 16 })),
-      h("button", { className: "ob-card-tool is-danger", type: "button", title: "Remove", onClick: (e: Event) => { e.stopPropagation(); this.removeModule(inst.id); } }, icon("delete", { size: 16 })),
-    );
+  /** Shows which period a ranking/statistic covers and lets the user change it in place (no settings workspace needed). */
+  private rangeChip(inst: ModuleInstance, def: ModuleDefinition): HTMLElement | null {
+    const field = def.configSchema.find((f) => f.key === "range" && f.type === "select" && f.options);
+    if (!field?.options) return null;
+    const current = String(inst.config.range ?? def.defaultConfig.range ?? field.options[0].value);
+    const label = (v: string) => { const o = field.options!.find((x) => x.value === v); return o ? t(o.label) : v; };
+    const btn = h("button", { className: "oh-range", type: "button", "aria-haspopup": "menu", "aria-label": `${t("cfg.range")}: ${label(current)}`, title: t("cfg.range"),
+      onClick: () => openPopoverMenu(btn, [{ label: t("cfg.range"), header: true, onSelect: () => undefined }, ...field.options!.map((o) => ({ label: t(o.label), active: o.value === current, onSelect: () => this.updateModuleConfig(inst.id, { range: o.value }) }))], "right") },
+      h("span", {}, label(current)), icon("chevronRight", { size: 16 }));
+    return btn;
+  }
+
+  private toolBtn(label: string, ic: Parameters<typeof icon>[0], onClick: () => void, extra = ""): HTMLButtonElement {
+    return h("button", { className: `oh-icon-btn is-small${extra}`, type: "button", title: label, "aria-label": label, onClick: (e: Event) => { e.stopPropagation(); onClick(); } }, icon(ic, { size: 16 }));
+  }
+
+  private buildEditControls(inst: ModuleInstance, def: ModuleDefinition, name: string): HTMLElement {
+    return h("div", { className: "oh-card-tools" },
+      def.configSchema.length ? this.toolBtn(`${t("home.edit.configure")}: ${name}`, "settings", () => this.openModuleSettings(inst, def)) : null,
+      this.toolBtn(`${t("home.edit.duplicate")}: ${name}`, "copy", () => this.duplicateModule(inst)),
+      this.toolBtn(`${inst.locked ? t("home.edit.unlock") : t("home.edit.lock")}: ${name}`, "privacy", () => this.toggleModuleFlag(inst.id, "locked"), inst.locked ? " is-on" : ""),
+      this.toolBtn(`${t("home.edit.remove")}: ${name}`, "delete", () => this.removeModule(inst.id), " is-danger"));
   }
 
   private attachDragAndResize(card: HTMLElement, inst: ModuleInstance, def: ModuleDefinition): void {
-    const head = card.querySelector(".ob-card-head") as HTMLElement | null;
-    const resizeHandle = h("div", { className: "ob-card-resize", title: "Drag to resize" });
+    const handle = card.querySelector<HTMLElement>(".oh-handle");
+    const head = card.querySelector<HTMLElement>(".oh-card-head");
+    const resizeHandle = h("div", { className: "oh-resize", title: t("home.edit.resize"), "aria-hidden": "true" }, h("i", {}));
     card.append(resizeHandle);
-
-    const colWidth = () => {
-      const gw = this.gridEl?.clientWidth || 1000;
-      return (gw - GRID_GAP * (this.activeCols - 1)) / this.activeCols;
+    const gridEl = this.gridEl;
+    if (!gridEl) return;
+    const metrics = () => {
+      const gw = gridEl.clientWidth || 1000;
+      const colW = (gw - GRID_GAP * (this.activeCols - 1)) / this.activeCols;
+      return { cw: colW + GRID_GAP, rh: ROW_HEIGHT + GRID_GAP };
     };
 
-    if (head) {
-      head.addEventListener("pointerdown", (e: PointerEvent) => {
-        if ((e.target as HTMLElement).closest("button")) return;
-        e.preventDefault();
-        const startX = e.clientX;
-        const startY = e.clientY;
-        const origX = inst.x;
-        const origY = inst.y;
-        const cw = colWidth() + GRID_GAP;
-        const rh = ROW_HEIGHT + GRID_GAP;
-        let curX = origX;
-        let curY = origY;
-        card.classList.add("is-dragging");
-
-        const onMove = (ev: PointerEvent) => {
-          const dx = Math.round((ev.clientX - startX) / cw);
-          const dy = Math.round((ev.clientY - startY) / rh);
-          curX = Math.max(0, Math.min(this.activeCols - inst.w, origX + dx));
-          curY = Math.max(0, origY + dy);
-          card.style.gridColumn = `${curX + 1} / span ${inst.w}`;
-          card.style.gridRow = `${curY + 1} / span ${inst.h}`;
-        };
-
-        const onUp = () => {
-          window.removeEventListener("pointermove", onMove);
-          window.removeEventListener("pointerup", onUp);
-          card.classList.remove("is-dragging");
-          if (curX !== origX || curY !== origY) {
-            this.commitModuleRect(inst.id, { x: curX, y: curY, w: inst.w, h: inst.h });
-          }
-        };
-
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-      });
-    }
-
-    resizeHandle.addEventListener("pointerdown", (e: PointerEvent) => {
+    const startGesture = (e: PointerEvent, mode: "move" | "resize") => {
+      if (e.button !== 0) return;
+      if ((e.target as HTMLElement).closest("button")) return;
       e.preventDefault();
       e.stopPropagation();
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const origW = inst.w;
-      const origH = inst.h;
-      const cw = colWidth() + GRID_GAP;
-      const rh = ROW_HEIGHT + GRID_GAP;
-      let curW = origW;
-      let curH = origH;
-      card.classList.add("is-resizing");
+      const { cw, rh } = metrics();
+      const sx = e.clientX, sy = e.clientY;
+      const ox = inst.x, oy = inst.y, ow = inst.w, oh = inst.h;
+      let cur = { x: ox, y: oy, w: ow, h: oh };
+      const ghost = h("div", { className: "oh-drop", "aria-hidden": "true" });
+      ghost.style.gridColumn = `${ox + 1} / span ${ow}`;
+      ghost.style.gridRow = `${oy + 1} / span ${oh}`;
+      gridEl.append(ghost);
+      card.classList.add(mode === "move" ? "is-dragging" : "is-resizing");
+      document.documentElement.setAttribute("data-oh-gesture", "1"); // background refreshes wait until the gesture ends
+      const target = e.currentTarget as HTMLElement;
+      try { target.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
 
       const onMove = (ev: PointerEvent) => {
-        const dw = Math.round((ev.clientX - startX) / cw);
-        const dh = Math.round((ev.clientY - startY) / rh);
-        const clamped = clampModuleBounds({ ...inst, w: origW + dw, h: origH + dh }, def, this.activeCols);
-        curW = clamped.w;
-        curH = clamped.h;
-        card.style.gridColumn = `${inst.x + 1} / span ${curW}`;
-        card.style.gridRow = `${inst.y + 1} / span ${curH}`;
-      };
-
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        card.classList.remove("is-resizing");
-        if (curW !== origW || curH !== origH) {
-          this.commitModuleRect(inst.id, { x: inst.x, y: inst.y, w: curW, h: curH });
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (mode === "move") {
+          card.style.transform = `translate(${dx}px, ${dy}px)`;
+          cur = { x: Math.max(0, Math.min(this.activeCols - ow, ox + Math.round(dx / cw))), y: Math.max(0, oy + Math.round(dy / rh)), w: ow, h: oh };
+        } else {
+          const c = clampModuleBounds({ ...inst, w: ow + Math.round(dx / cw), h: oh + Math.round(dy / rh) }, def, this.activeCols);
+          cur = { x: ox, y: oy, w: c.w, h: c.h };
+          card.style.gridColumn = `${ox + 1} / span ${cur.w}`;
+          card.style.gridRow = `${oy + 1} / span ${cur.h}`;
         }
+        ghost.style.gridColumn = `${cur.x + 1} / span ${cur.w}`;
+        ghost.style.gridRow = `${cur.y + 1} / span ${cur.h}`;
       };
+      const finish = (apply: boolean) => {
+        target.removeEventListener("pointermove", onMove);
+        target.removeEventListener("pointerup", onUp);
+        target.removeEventListener("pointercancel", onCancel);
+        window.removeEventListener("keydown", onEsc, true);
+        try { target.releasePointerCapture(e.pointerId); } catch { /* released */ }
+        ghost.remove();
+        document.documentElement.removeAttribute("data-oh-gesture");
+        document.dispatchEvent(new Event("oh-gesture-end"));
+        card.classList.remove("is-dragging", "is-resizing");
+        card.style.transform = "";
+        if (apply && (cur.x !== ox || cur.y !== oy || cur.w !== ow || cur.h !== oh)) { this.pendingFocus = inst.id; this.commitModuleRect(inst.id, cur); }
+        else { card.style.gridColumn = `${ox + 1} / span ${ow}`; card.style.gridRow = `${oy + 1} / span ${oh}`; }
+      };
+      const onUp = () => finish(true);
+      const onCancel = () => finish(false);
+      const onEsc = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); finish(false); } };
+      target.addEventListener("pointermove", onMove);
+      target.addEventListener("pointerup", onUp);
+      target.addEventListener("pointercancel", onCancel);
+      window.addEventListener("keydown", onEsc, true);
+    };
 
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    });
+    for (const el of [handle, head]) el?.addEventListener("pointerdown", (e) => startGesture(e as PointerEvent, "move"));
+    resizeHandle.addEventListener("pointerdown", (e) => startGesture(e, "resize"));
   }
 
   private handleCardKeydown(e: KeyboardEvent, inst: ModuleInstance, def: ModuleDefinition): void {
-    if (!this.isEditing || inst.locked) return;
-    const step = e.shiftKey ? "resize" : "move";
+    if (!this.isEditing || inst.locked || e.target !== e.currentTarget) return;
+    const resize = e.shiftKey;
     let { x, y, w, h: height } = inst;
-    if (e.key === "ArrowRight") step === "resize" ? w++ : x++;
-    else if (e.key === "ArrowLeft") step === "resize" ? w-- : x--;
-    else if (e.key === "ArrowDown") step === "resize" ? height++ : y++;
-    else if (e.key === "ArrowUp") step === "resize" ? height-- : y--;
-    else if (e.key === "Delete" || e.key === "Backspace") {
-      e.preventDefault();
-      this.removeModule(inst.id);
-      return;
-    } else return;
-
+    if (e.key === "ArrowRight") resize ? w++ : x++;
+    else if (e.key === "ArrowLeft") resize ? w-- : x--;
+    else if (e.key === "ArrowDown") resize ? height++ : y++;
+    else if (e.key === "ArrowUp") resize ? height-- : y--;
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); this.removeModule(inst.id); return; }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); return; }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); this.redo(); return; }
+    else return;
     e.preventDefault();
-    const clamped = clampModuleBounds({ ...inst, x, y, w, h: height }, def, this.activeCols);
-    this.commitModuleRect(inst.id, { x: clamped.x, y: clamped.y, w: clamped.w, h: clamped.h });
+    const c = clampModuleBounds({ ...inst, x, y, w, h: height }, def, this.activeCols);
+    this.pendingFocus = inst.id;
+    this.commitModuleRect(inst.id, { x: c.x, y: c.y, w: c.w, h: c.h });
+    this.announce(t("home.edit.moved", { name: moduleName(def), x: c.x + 1, y: c.y + 1, w: c.w, h: c.h }));
   }
 
   private commitModuleRect(id: string, rect: { x: number; y: number; w: number; h: number }): void {
@@ -566,19 +568,14 @@ export class ObsidianHome {
   private duplicateModule(inst: ModuleInstance): void {
     const layout = this.getActiveLayout();
     const pos = findNextOpenSlot(layout.modules, inst.w, inst.h, layout.columns);
-    const copy: ModuleInstance = {
-      ...structuredClone(inst),
-      id: `${inst.type}-${Date.now().toString(36)}`,
-      x: pos.x,
-      y: pos.y,
-    };
-    layout.modules.push(copy);
+    layout.modules.push({ ...structuredClone(inst), id: `${inst.type}-${Date.now().toString(36)}`, x: pos.x, y: pos.y, locked: false });
     this.saveLayout(layout, true);
   }
 
   private toggleModuleFlag(id: string, flag: "locked" | "hidden"): void {
     const layout = this.getActiveLayout();
     layout.modules = layout.modules.map((m) => (m.id === id ? { ...m, [flag]: !m[flag] } : m));
+    this.pendingFocus = id;
     this.saveLayout(layout, true);
   }
 
@@ -587,6 +584,7 @@ export class ObsidianHome {
     layout.modules = layout.modules.filter((m) => m.id !== id);
     if (layout.autoCompact) layout.modules = compactLayout(layout.modules, layout.columns);
     this.saveLayout(layout, true);
+    this.announce(t("home.edit.removed"));
   }
 
   addModule(type: string): void {
@@ -597,145 +595,50 @@ export class ObsidianHome {
     const inst = this.registry.createInstance(type, pos);
     if (!inst) return;
     layout.modules.push(inst);
+    if (!this.isEditing) this.editSnapshot = null;
     this.saveLayout(layout, true);
+    this.announce(t("home.library.added", { name: moduleName(def) }));
   }
 
   openModulePicker(): void {
-    let activeCat: ModuleCategory | "all" = "all";
-    let query = "";
-    const overlay = h("div", { className: "ob-modal-backdrop", onClick: (e: Event) => { if (e.target === overlay) overlay.remove(); } });
-    const listEl = h("div", { className: "ob-picker-grid" });
-
-    const renderList = () => {
-      const items = this.registry.search(query).filter((d) => activeCat === "all" || d.category === activeCat);
-      replace(listEl, 
-        ...items.map((d) =>
-          h(
-            "button",
-            {
-              className: "ob-picker-item",
-              type: "button",
-              onClick: () => {
-                this.addModule(d.type);
-                overlay.remove();
-              },
-            },
-            h("div", { className: "ob-picker-head" }, icon(d.icon, { size: 16 }), h("span", { className: "ob-picker-name" }, d.name), h("span", { className: "ob-mod-badge" }, d.category)),
-            h("div", { className: "ob-picker-desc" }, d.description),
-          ),
-        ),
-      );
-    };
-
-    const cats: (ModuleCategory | "all")[] = ["all", "playback", "library", "discovery", "analytics", "utility"];
-    const catBar = h(
-      "div",
-      { className: "ob-mod-chips" },
-      ...cats.map((c) =>
-        h(
-          "button",
-          {
-            className: `ob-mod-chip${c === activeCat ? " is-active" : ""}`,
-            type: "button",
-            onClick: (e: Event) => {
-              activeCat = c;
-              catBar.querySelectorAll(".ob-mod-chip").forEach((b) => b.classList.remove("is-active"));
-              (e.currentTarget as HTMLElement).classList.add("is-active");
-              renderList();
-            },
-          },
-          c.charAt(0).toUpperCase() + c.slice(1),
-        ),
-      ),
-    );
-
-    const searchInput = h("input", {
-      className: "ob-input",
-      type: "search",
-      placeholder: t("home.searchModules"),
-      onInput: (e: Event) => {
-        query = (e.target as HTMLInputElement).value;
-        renderList();
-      },
+    setHistoryProbe(() => this.deps.store.get().historyEnabled);
+    openModuleLibrary(this.registry, () => this.installedCounts(), (type) => {
+      if (!this.isEditing) this.setEditMode(true);
+      this.addModule(type);
     });
-
-    const modal = h(
-      "div",
-      { className: "ob-modal ob-picker-modal" },
-      h("div", { className: "ob-modal-head" }, h("h2", {}, t("home.addModule")), h("button", { className: "ob-card-tool", type: "button", onClick: () => overlay.remove() }, icon("close", { size: 16 }))),
-      searchInput,
-      catBar,
-      listEl,
-    );
-    overlay.append(modal);
-    document.body.append(overlay);
-    renderList();
-    searchInput.focus();
   }
 
   private openModuleSettings(inst: ModuleInstance, def: ModuleDefinition): void {
     const draft: Record<string, unknown> = { ...def.defaultConfig, ...inst.config };
-    const overlay = h("div", { className: "ob-modal-backdrop", onClick: (e: Event) => { if (e.target === overlay) overlay.remove(); } });
-
-    const fields = def.configSchema.map((f) => {
-      if (f.type === "boolean") {
-        const cb = h("input", { type: "checkbox", checked: !!draft[f.key], onChange: () => { draft[f.key] = cb.checked; } });
-        return h("label", { className: "ob-field-row" }, h("span", {}, f.label), cb);
-      }
-      if (f.type === "select" && f.options) {
-        const sel = h(
-          "select",
-          { className: "ob-home-select", onChange: () => { draft[f.key] = sel.value; } },
-          ...f.options.map((o) => h("option", { value: o.value, selected: String(draft[f.key] ?? "") === o.value }, o.label)),
-        );
-        return h("label", { className: "ob-field-row" }, h("span", {}, f.label), sel);
-      }
-      if (f.type === "number") {
-        const inp = h("input", {
-          className: "ob-input",
-          type: "number",
-          min: f.min !== undefined ? String(f.min) : undefined,
-          max: f.max !== undefined ? String(f.max) : undefined,
-          value: String(draft[f.key] ?? ""),
-          onInput: () => { draft[f.key] = Number(inp.value); },
+    const lbl = (k: string) => { const v = t(k); return v === k ? k : v; };
+    openHomeDialog({
+      title: t("home.settings.title", { name: moduleName(def) }),
+      build: (body) => {
+        const fields = def.configSchema.map((f) => {
+          const label = lbl(f.label);
+          if (f.type === "boolean") {
+            const cb = h("input", { type: "checkbox", className: "oh-check", checked: !!draft[f.key], onChange: () => { draft[f.key] = cb.checked; } });
+            return h("label", { className: "oh-field is-row" }, h("span", {}, label), cb);
+          }
+          if (f.type === "select" && f.options) {
+            const sel = h("select", { className: "oh-input", onChange: () => { draft[f.key] = sel.value; } },
+              ...f.options.map((o) => h("option", { value: o.value, selected: String(draft[f.key] ?? "") === o.value }, lbl(o.label))));
+            return h("label", { className: "oh-field" }, h("span", {}, label), sel);
+          }
+          if (f.type === "number") {
+            const inp = h("input", { className: "oh-input", type: "number", min: f.min !== undefined ? String(f.min) : undefined, max: f.max !== undefined ? String(f.max) : undefined, value: String(draft[f.key] ?? ""), onInput: () => { draft[f.key] = Number(inp.value); } });
+            return h("label", { className: "oh-field" }, h("span", {}, label), inp);
+          }
+          const inp = h("input", { className: "oh-input", type: "text", placeholder: f.placeholder ?? "", value: String(draft[f.key] ?? ""), onInput: () => { draft[f.key] = inp.value; } });
+          return h("label", { className: "oh-field" }, h("span", {}, label), inp);
         });
-        return h("label", { className: "ob-field-row" }, h("span", {}, f.label), inp);
-      }
-      const inp = h("input", {
-        className: "ob-input",
-        type: "text",
-        placeholder: f.placeholder ?? "",
-        value: String(draft[f.key] ?? ""),
-        onInput: () => { draft[f.key] = inp.value; },
-      });
-      return h("label", { className: "ob-field-col" }, h("span", {}, f.label), inp);
+        replace(body, ...fields);
+      },
+      footer: (close) => [
+        h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: close }, t("cancel")),
+        h("button", { className: "oh-btn oh-btn-primary", type: "button", onClick: () => { this.updateModuleConfig(inst.id, draft); close(); } }, t("home.settings.save")),
+      ],
     });
-
-    const modal = h(
-      "div",
-      { className: "ob-modal" },
-      h("div", { className: "ob-modal-head" }, h("h2", {}, `${def.name} Settings`), h("button", { className: "ob-card-tool", type: "button", onClick: () => overlay.remove() }, icon("close", { size: 16 }))),
-      h("div", { className: "ob-modal-body" }, ...fields),
-      h(
-        "div",
-        { className: "ob-modal-foot" },
-        h("button", { className: "ob-home-btn", type: "button", onClick: () => overlay.remove() }, "Cancel"),
-        h(
-          "button",
-          {
-            className: "ob-home-btn is-active",
-            type: "button",
-            onClick: () => {
-              this.updateModuleConfig(inst.id, draft);
-              overlay.remove();
-            },
-          },
-          "Save",
-        ),
-      ),
-    );
-    overlay.append(modal);
-    document.body.append(overlay);
   }
 
   importLayoutJSON(jsonText: string): { ok: boolean; error?: string } {

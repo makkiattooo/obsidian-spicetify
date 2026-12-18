@@ -1,316 +1,104 @@
 /**
- * Library Dashboard Modules (9):
- * quick-access, pinned-albums, pinned-artists, pinned-playlists, liked-songs,
+ * Library modules (9): quick-access, pinned-albums, pinned-artists, pinned-playlists, liked-songs,
  * recently-played, recently-added, favorite-collections, custom-shortcuts.
  */
-import { replace, h, safeImageUrl } from "../../core/dom.ts";
+import { replace, h } from "../../core/dom.ts";
 import { Scope } from "../../core/lifecycle.ts";
-import { icon } from "../../icons/index.ts";
-import type { SpotifyEntity } from "../../platform/spotify.ts";
+import { t } from "../../i18n/index.ts";
+import { fmtClock } from "../../core/format.ts";
 import type { ModuleDefinition, ModuleRenderContext } from "../types.ts";
+import type { Track } from "../../platform/track.ts";
+import { emptyBlock, errorBlock, mediaCard, mediaRow, skeleton } from "../kit.ts";
+import { artistNames, asyncEntities, defineModule, gestureActive, limitField, openEntity } from "./shared.ts";
+import { morph } from "../morph.ts";
 
-function emptyState(text: string): HTMLElement {
-  return h("div", { className: "ob-mod-empty" }, text);
-}
-
-function renderEntityGrid(ctx: ModuleRenderContext, items: SpotifyEntity[], emptyMsg: string): HTMLElement {
-  if (!items.length) return emptyState(emptyMsg);
-  return h(
-    "div",
-    { className: "ob-mod-entity-grid" },
-    ...items.map((it) =>
-      h(
-        "button",
-        {
-          className: "ob-mod-entity-card",
-          type: "button",
-          onClick: () => {
-            const p = ctx.deps.platform.uriToPath(it.uri);
-            if (p) ctx.deps.platform.navigate(p);
-            else ctx.deps.platform.play(it.uri);
-          },
-        },
-        it.image
-          ? h("img", { className: "ob-mod-entity-img", src: it.image, alt: "" })
-          : h("div", { className: "ob-mod-entity-img ob-mod-art-ph" }, icon("playlist", { size: 16 })),
-        h(
-          "div",
-          { className: "ob-mod-row-meta" },
-          h("div", { className: "ob-mod-row-title ob-trunc" }, it.name || it.uri),
-          it.subtitle ? h("div", { className: "ob-mod-row-sub ob-trunc" }, it.subtitle) : null,
-        ),
-      ),
-    ),
-  );
-}
-
-function makeLibraryModule(
-  type: string,
-  name: string,
-  description: string,
-  iconName: ModuleDefinition["icon"],
-  kind: "all" | "playlists" | "albums" | "artists",
-  pinnedOnly = false,
-): ModuleDefinition {
-  return {
-    type,
-    category: "library",
-    name,
-    description,
-    icon: iconName,
-    defaultSize: { w: 6, h: 3 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 12, h: 6 },
-    configSchema: [{ key: "limit", label: "Items to show", type: "number", min: 2, max: 24, step: 1 }],
-    defaultConfig: { limit: 6 },
-    dataDependencies: ["library"],
+function entityModule(type: string, name: string, icon: ModuleDefinition["icon"], kind: "all" | "playlists" | "albums" | "artists", pinnedOnly: boolean, size: [number, number], emptyKey: string): ModuleDefinition {
+  return defineModule({
+    type, category: "library", pattern: "media", name, icon, size: [size[0], size[1], 3, 2, 12, 6], config: [limitField(0, 48)], defaults: { limit: 0 }, deps: ["library"],
     render(ctx) {
-      const root = h("div", { className: "ob-mod-fill" }, emptyState("Loading…"));
-      replace(ctx.container, root);
-      let alive = true;
-      const limit = Number(ctx.instance.config.limit) || 6;
-
-      ctx.deps.platform.libraryItems(kind, Math.max(limit * 2, 16)).then((items) => {
-        if (!alive) return;
+      const limit = Number(ctx.instance.config.limit) || 24; // 0 = fit the available space
+      return asyncEntities(ctx, async () => {
+        const items = await ctx.deps.platform.libraryItems(kind, Math.max(limit * 2, 24));
         const filtered = pinnedOnly ? items.filter((i) => i.pinned) : items;
-        const list = (filtered.length ? filtered : pinnedOnly ? [] : items).slice(0, limit);
-        replace(root, 
-          renderEntityGrid(
-            ctx,
-            list,
-            pinnedOnly ? `No pinned ${kind} found in your Spotify library` : "No library items available",
-          ),
-        );
-      });
-
-      return () => {
-        alive = false;
-      };
+        return (filtered.length ? filtered : pinnedOnly ? [] : items).slice(0, limit);
+      }, t(emptyKey));
     },
-  };
+  });
+}
+
+function trackList(ctx: ModuleRenderContext, tracks: Track[], limit: number): HTMLElement {
+  const p = ctx.deps.platform;
+  return h("div", { className: "oh-list" }, ...tracks.slice(0, limit).map((tr) =>
+    mediaRow({ title: tr.title, subtitle: artistNames(tr), trailing: tr.durationMs ? fmtClock(tr.durationMs) : undefined, image: tr.image || p.trackImage(tr.uri), onOpen: () => p.play(tr.uri), onPlay: () => p.play(tr.uri) })));
+}
+
+function trackModule(type: string, name: string, icon: ModuleDefinition["icon"], deps: ModuleDefinition["dataDependencies"], load: (ctx: ModuleRenderContext, limit: number) => Promise<Track[]>, emptyKey: string, redraw: "recorded" | null, onSong = false): ModuleDefinition {
+  return defineModule({
+    type, category: "library", pattern: "tracks", name, icon, size: [6, 4, 3, 2, 12, 8], config: [limitField(3, 25)], defaults: { limit: 6 }, deps,
+    render(ctx) {
+      const scope = new Scope(`mod:${type}`);
+      const root = h("div", { className: "oh-mod-fill" }, skeleton(4));
+      replace(ctx.container, root);
+      let alive = true, seq = 0, hasData = false, dirty = false;
+      const run = async () => {
+        if (!alive) return;
+        if (gestureActive() || (typeof document !== "undefined" && document.hidden)) { dirty = true; return; }
+        dirty = false;
+        const my = ++seq; const limit = Number(ctx.instance.config.limit) || 6;
+        const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+        try {
+          const tracks = await load(ctx, limit);
+          if (!alive || my !== seq) return;
+          const next = tracks.length ? trackList(ctx, tracks, limit) : emptyBlock(t(emptyKey), "history");
+          if (hasData) morph(root, [next]); else replace(root, next);
+          hasData = true;
+          ctx.container.removeAttribute("data-stale");
+          ctx.touch?.((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0);
+        } catch {
+          if (!alive || my !== seq) return;
+          if (hasData) { ctx.container.setAttribute("data-stale", "true"); ctx.container.title = t("home.state.stale"); }
+          else replace(root, errorBlock(t("home.state.error"), () => void run()));
+        }
+      };
+      void run();
+      scope.add(ctx.deps.platform.events.on("library", () => void run()));
+      if (onSong) scope.add(ctx.deps.platform.events.on("song", () => setTimeout(() => void run(), 1500)));
+      if (typeof document !== "undefined") {
+        scope.on(document, "oh-gesture-end", () => { if (dirty) void run(); });
+        scope.on(document, "visibilitychange", () => { if (!document.hidden && dirty) void run(); });
+      }
+      if (redraw) scope.add(ctx.deps.history.events.on(redraw, () => void run()));
+      return () => { alive = false; scope.dispose(); };
+    },
+  });
 }
 
 export const LIBRARY_MODULES: ModuleDefinition[] = [
-  makeLibraryModule("quick-access", "Quick Access", "Fast shortcuts to your pinned and recent playlists, albums, and artists.", "homePage", "all", false),
-  makeLibraryModule("pinned-albums", "Pinned Albums", "Albums pinned in your Spotify library.", "album", "albums", true),
-  makeLibraryModule("pinned-artists", "Pinned Artists", "Artists pinned in your Spotify library.", "artist", "artists", true),
-  makeLibraryModule("pinned-playlists", "Pinned Playlists", "Playlists pinned in your Spotify library.", "playlist", "playlists", true),
-  makeLibraryModule("favorite-collections", "Favorite Collections", "Your saved playlists and albums.", "library", "playlists", false),
+  entityModule("quick-access", "Quick Access", "homePage", "all", false, [12, 3], "home.mod.noLibrary"),
+  entityModule("pinned-albums", "Pinned Albums", "album", "albums", true, [6, 3], "home.mod.noPinned"),
+  entityModule("pinned-artists", "Pinned Artists", "artist", "artists", true, [6, 3], "home.mod.noPinned"),
+  entityModule("pinned-playlists", "Pinned Playlists", "playlist", "playlists", true, [6, 3], "home.mod.noPinned"),
+  entityModule("favorite-collections", "Favorite Collections", "library", "playlists", false, [6, 3], "home.mod.noLibrary"),
 
-  {
-    type: "liked-songs",
-    category: "library",
-    name: "Liked Songs",
-    description: "Recent tracks from your Liked Songs collection.",
-    icon: "favorite",
-    defaultSize: { w: 6, h: 3 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 12, h: 6 },
-    configSchema: [{ key: "limit", label: "Tracks to show", type: "number", min: 3, max: 25, step: 1 }],
-    defaultConfig: { limit: 6 },
-    dataDependencies: ["library"],
+  trackModule("liked-songs", "Liked Songs", "favorite", ["library"], (ctx, n) => ctx.deps.platform.likedTracks(n), "home.mod.noLiked", null),
+  trackModule("recently-played", "Recently Played", "history", ["library", "history"], async (ctx, n) => {
+    const spotify = await ctx.deps.platform.recentlyPlayed(n);
+    if (spotify.length) return spotify;
+    const local = ctx.deps.history.db.supported ? await ctx.deps.history.db.query({ limit: n }) : [];
+    return local.map((ev) => ({ uri: ev.uri, id: ev.uri.split(":").pop() ?? "", title: ev.title, artists: ev.artists, album: "", albumUri: "", image: "", durationMs: 0, isLocal: false, isEpisode: false }) as Track);
+  }, "home.mod.noRecent", "recorded", true),
+  trackModule("recently-added", "Recently Added", "add", ["library"], (ctx, n) => ctx.deps.platform.likedTracks(n), "home.mod.noRecentAdded", null),
+
+  defineModule({
+    type: "custom-shortcuts", category: "library", pattern: "media", name: "Custom URI Shortcuts", icon: "openNew",
+    size: [4, 3, 3, 2, 12, 6], config: [{ key: "uris", label: "cfg.uris", type: "uri-list", placeholder: "spotify:playlist:…" }], defaults: { uris: "" }, deps: [],
     render(ctx) {
-      const root = h("div", { className: "ob-mod-list" }, emptyState("Loading Liked Songs…"));
-      replace(ctx.container, root);
-      let alive = true;
-      const limit = Number(ctx.instance.config.limit) || 6;
-
-      ctx.deps.platform.likedTracks(limit).then((tracks) => {
-        if (!alive) return;
-        if (!tracks.length) {
-          replace(root, emptyState("No Liked Songs available from Spotify API"));
-          return;
-        }
-        replace(root, 
-          ...tracks.map((tr) => {
-            const artUrl = safeImageUrl(tr.image);
-            return h(
-              "button",
-              { className: "ob-mod-row", type: "button", onClick: () => ctx.deps.platform.play(tr.uri) },
-              artUrl ? h("img", { className: "ob-mod-art-xs", src: artUrl, alt: "" }) : icon("favorite", { size: 16 }),
-              h(
-                "div",
-                { className: "ob-mod-row-meta" },
-                h("div", { className: "ob-mod-row-title ob-trunc" }, tr.title),
-                h("div", { className: "ob-mod-row-sub ob-trunc" }, tr.artists.map((a) => a.name).join(", ")),
-              ),
-            );
-          }),
-        );
-      });
-
-      return () => {
-        alive = false;
-      };
+      const uris = String(ctx.instance.config.uris ?? "").split(/[\n,]+/).map((s) => s.trim()).filter((s) => /^spotify:(track|album|artist|playlist|show|episode):[A-Za-z0-9]+$/.test(s));
+      if (!uris.length) { replace(ctx.container, emptyBlock(t("home.mod.configureUris"), "openNew")); return; }
+      replace(ctx.container, h("div", { className: "oh-media-grid is-compact" }, ...uris.map((uri) => {
+        const kind = uri.split(":")[1];
+        return mediaCard({ title: t(`home.kind.${kind}`), subtitle: uri.split(":")[2], fallback: kind === "album" ? "album" : kind === "artist" ? "artist" : "playlist", round: kind === "artist", onOpen: () => openEntity(ctx, uri), onPlay: () => ctx.deps.platform.play(uri) });
+      })));
     },
-  },
-
-  {
-    type: "recently-played",
-    category: "library",
-    name: "Recently Played",
-    description: "Recently played tracks from Spotify or local Obsidian history.",
-    icon: "history",
-    defaultSize: { w: 6, h: 3 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 12, h: 6 },
-    configSchema: [{ key: "limit", label: "Tracks to show", type: "number", min: 3, max: 25, step: 1 }],
-    defaultConfig: { limit: 6 },
-    dataDependencies: ["library", "history"],
-    render(ctx) {
-      const scope = new Scope("mod:recently-played");
-      const root = h("div", { className: "ob-mod-list" }, emptyState("Loading…"));
-      replace(ctx.container, root);
-      let alive = true;
-
-      const load = async () => {
-        const limit = Number(ctx.instance.config.limit) || 6;
-        const spotifyRecent = await ctx.deps.platform.recentlyPlayed(limit);
-        if (!alive) return;
-        if (spotifyRecent.length) {
-          replace(root, 
-            ...spotifyRecent.slice(0, limit).map((tr) =>
-              h(
-                "button",
-                { className: "ob-mod-row", type: "button", onClick: () => ctx.deps.platform.play(tr.uri) },
-                safeImageUrl(tr.image) ? h("img", { className: "ob-mod-art-xs", src: safeImageUrl(tr.image)!, alt: "" }) : icon("history", { size: 16 }),
-                h(
-                  "div",
-                  { className: "ob-mod-row-meta" },
-                  h("div", { className: "ob-mod-row-title ob-trunc" }, tr.title),
-                  h("div", { className: "ob-mod-row-sub ob-trunc" }, tr.artists.map((a) => a.name).join(", ")),
-                ),
-              ),
-            ),
-          );
-          return;
-        }
-        // Fallback to local Obsidian history if Spotify API returns empty
-        const local = ctx.deps.history.db.supported ? await ctx.deps.history.db.query({ limit }) : [];
-        if (!alive) return;
-        if (!local.length) {
-          replace(root, emptyState("No recently played tracks yet"));
-          return;
-        }
-        replace(root, 
-          ...local.map((ev) =>
-            h(
-              "button",
-              { className: "ob-mod-row", type: "button", onClick: () => ctx.deps.platform.play(ev.uri) },
-              icon("history", { size: 16 }),
-              h(
-                "div",
-                { className: "ob-mod-row-meta" },
-                h("div", { className: "ob-mod-row-title ob-trunc" }, ev.title),
-                h("div", { className: "ob-mod-row-sub ob-trunc" }, ev.artists.map((a) => a.name).join(", ")),
-              ),
-            ),
-          ),
-        );
-      };
-
-      void load();
-      scope.add(ctx.deps.history.events.on("recorded", () => void load()));
-      return () => {
-        alive = false;
-        scope.dispose();
-      };
-    },
-  },
-
-  {
-    type: "recently-added",
-    category: "library",
-    name: "Recently Added",
-    description: "Tracks most recently added to your Liked Songs.",
-    icon: "add",
-    defaultSize: { w: 6, h: 3 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 12, h: 6 },
-    configSchema: [{ key: "limit", label: "Tracks to show", type: "number", min: 3, max: 20, step: 1 }],
-    defaultConfig: { limit: 6 },
-    dataDependencies: ["library"],
-    render(ctx) {
-      const root = h("div", { className: "ob-mod-list" }, emptyState("Loading…"));
-      replace(ctx.container, root);
-      let alive = true;
-      const limit = Number(ctx.instance.config.limit) || 6;
-
-      ctx.deps.platform.likedTracks(limit).then((tracks) => {
-        if (!alive) return;
-        if (!tracks.length) {
-          replace(root, emptyState("Recently Added unavailable in this Spotify client"));
-          return;
-        }
-        replace(root, 
-          ...tracks.map((tr) =>
-            h(
-              "button",
-              { className: "ob-mod-row", type: "button", onClick: () => ctx.deps.platform.play(tr.uri) },
-              icon("add", { size: 16 }),
-              h(
-                "div",
-                { className: "ob-mod-row-meta" },
-                h("div", { className: "ob-mod-row-title ob-trunc" }, tr.title),
-                h("div", { className: "ob-mod-row-sub ob-trunc" }, tr.artists.map((a) => a.name).join(", ")),
-              ),
-            ),
-          ),
-        );
-      });
-      return () => {
-        alive = false;
-      };
-    },
-  },
-
-  {
-    type: "custom-shortcuts",
-    category: "library",
-    name: "Custom URI Shortcuts",
-    description: "Pin validated Spotify URIs (playlists, albums, artists, tracks).",
-    icon: "openNew",
-    defaultSize: { w: 4, h: 3 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 12, h: 6 },
-    configSchema: [{ key: "uris", label: "Spotify URIs (comma-separated)", type: "uri-list", placeholder: "spotify:playlist:..., spotify:album:..." }],
-    defaultConfig: { uris: "" },
-    dataDependencies: [],
-    render(ctx) {
-      const raw = String(ctx.instance.config.uris ?? "");
-      const validUris = raw
-        .split(/[\n,]+/)
-        .map((s) => s.trim())
-        .filter((s) => /^spotify:(track|album|artist|playlist|show|episode):[A-Za-z0-9]+$/.test(s));
-
-      if (!validUris.length) {
-        replace(ctx.container, emptyState("Configure valid Spotify URIs in module settings"));
-        return;
-      }
-      replace(ctx.container, 
-        h(
-          "div",
-          { className: "ob-mod-list" },
-          ...validUris.map((uri) => {
-            const [, kind, id] = uri.split(":");
-            return h(
-              "button",
-              {
-                className: "ob-mod-row",
-                type: "button",
-                onClick: () => {
-                  const p = ctx.deps.platform.uriToPath(uri);
-                  if (p) ctx.deps.platform.navigate(p);
-                  else ctx.deps.platform.play(uri);
-                },
-              },
-              icon(kind === "album" ? "album" : kind === "artist" ? "artist" : "playlist", { size: 16 }),
-              h("div", { className: "ob-mod-row-meta" }, h("div", { className: "ob-mod-row-title ob-trunc" }, `${kind}: ${id}`)),
-              icon("chevronRight", { size: 16 }),
-            );
-          }),
-        ),
-      );
-    },
-  },
+  }),
 ];

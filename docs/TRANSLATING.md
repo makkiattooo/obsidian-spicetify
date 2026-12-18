@@ -34,3 +34,7 @@ By default, Obsidian uses **Automatic (Spotify)** (`language: "auto"`), which re
 4. **Preserve all `{placeholder}` tokens** (e.g. `{n}`, `{name}`) verbatim.
 5. **Never translate** track titles, artist names, album names, or user-generated content.
 6. Run `npm run check` — strict tests verify raw dictionary completeness (100% key parity, zero missing/extra keys, placeholder consistency, and non-English translation coverage).
+
+## Module descriptions and sidebar strings (6.1.0-beta.2)
+
+Every module has its own description key `moddesc.<module-type>` (50 keys) and the sidebars use `sb.*`, `np.*`, `set.sb.*`, `set.np.*`. Add translations to `src/i18n/locales/<locale>.ts` (or `en.ts` / `pl.ts`). The parity test fails when a key or `{placeholder}` is missing, and a dedicated test checks that all 50 module descriptions exist in every locale and are not copies of English. Generator data used for the initial drafts lives in `scripts/i18n/`.

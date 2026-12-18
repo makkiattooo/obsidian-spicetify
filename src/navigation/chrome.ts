@@ -31,7 +31,6 @@ export class ChromeController {
   private layout: LayoutEngine;
   private actions: ChromeActions;
   private barEl: HTMLElement | null = null;
-  private libBarEl: HTMLElement | null = null;
 
   constructor(platform: SpotifyPlatform, layout: LayoutEngine, actions: ChromeActions) {
     this.platform = platform;
@@ -87,12 +86,12 @@ export class ChromeController {
     syncFs();
 
     // Bounded startup mount check
-    if (!this.barEl || !this.libBarEl) {
+    if (!this.barEl) {
       let tries = 0;
       const stop = this.scope.interval(() => {
         this.mountControls();
         tries++;
-        if ((this.barEl && this.libBarEl) || tries >= 25) stop();
+        if (this.barEl || tries >= 25) stop();
       }, 350);
     }
   }
@@ -118,41 +117,17 @@ export class ChromeController {
         target.prepend(this.barEl);
       }
     }
-
-    if (!this.libBarEl || !this.libBarEl.isConnected) {
-      const lib = q("leftSidebar");
-      const container = lib?.querySelector(".main-yourLibraryX-libraryContainer") ?? lib;
-      if (container) {
-        this.libBarEl?.remove();
-        const chip = (ic: Parameters<typeof icon>[0], label: string, fn: () => void) =>
-          h("button", { type: "button", class: "ob-lib-chip is-icon", title: label, "aria-label": label, onClick: fn }, icon(ic, { size: 20 }));
-        this.libBarEl = h(
-          "div",
-          { class: "ob-lib-shortcuts", role: "navigation", "aria-label": t("app_name") },
-          chip("homePage", t("home.mode.obsidian"), () => { this.actions.closeWorkspace(); this.platform.navigate("/"); }),
-          chip("insights", t("insights.title"), () => this.actions.openWorkspace("insights")),
-          chip("history", t("nav_history"), () => this.actions.openWorkspace("history")),
-          chip("smartShuffle", t("dock_smart_shuffle"), () => this.actions.openShufflePreview()),
-          chip("settings", t("nav_settings"), () => this.actions.openWorkspace("settings")),
-        );
-        container.prepend(this.libBarEl);
-      }
-    }
   }
 
   refreshLabels(): void {
     this.barEl?.remove();
     this.barEl = null;
-    this.libBarEl?.remove();
-    this.libBarEl = null;
     this.mountControls();
   }
 
   dispose(): void {
     this.barEl?.remove();
-    this.libBarEl?.remove();
     this.barEl = null;
-    this.libBarEl = null;
     this.scope.dispose();
   }
 }

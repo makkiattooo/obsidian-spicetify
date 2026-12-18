@@ -81,6 +81,9 @@ type PlatformEvents = {
   progress: number;
   route: string;
   queue: QueueSnapshot;
+  /** Library / playlist / rootlist changed (liked songs, saved albums, playlist edits). Coalesced. */
+  library: void;
+  online: boolean;
 };
 
 export interface Capabilities {
@@ -161,11 +164,11 @@ export class SpotifyPlatform {
     this.hookLate();
     // Spotify exposes Platform.History / PlayerAPI._events slightly after the Player API at startup;
     // retry (bounded) instead of silently never subscribing (route changes then never closed workspaces).
-    if (!this.historyHooked || !this.queueHooked) {
+    if (!this.historyHooked || !this.queueHooked || !this.libHooked) {
       let tries = 0;
       const id = setInterval(() => {
         this.hookLate();
-        if ((this.historyHooked && this.queueHooked) || ++tries >= 60) clearInterval(id);
+        if ((this.historyHooked && this.queueHooked && this.libHooked) || ++tries >= 60) clearInterval(id);
       }, 500);
       this.unsubs.push(() => clearInterval(id));
     }
@@ -173,7 +176,45 @@ export class SpotifyPlatform {
 
   private historyHooked = false;
   private queueHooked = false;
+  private libHooked = false;
+  private hookLibrary(): void {
+    const P = S()?.Platform;
+    if (this.libHooked || !P?.LibraryAPI?.getEvents) return;
+    // Event names verified against the running client: LibraryAPI "update_item" / "operation_complete",
+    // PlaylistAPI and RootlistAPI "operation_complete".
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const bump = () => {
+      if (timer) return;
+      timer = setTimeout(() => { timer = null; this.events.emit("library", undefined); }, 400);
+    };
+    const subs: [any, string][] = [
+      [P.LibraryAPI.getEvents?.(), "update_item"],
+      [P.LibraryAPI.getEvents?.(), "operation_complete"],
+      [P.PlaylistAPI?.getEvents?.(), "operation_complete"],
+      [P.RootlistAPI?.getEvents?.(), "operation_complete"],
+    ];
+    let ok = 0;
+    for (const [em, name] of subs) {
+      if (typeof em?.addListener !== "function") continue;
+      try {
+        em.addListener(name, bump);
+        ok++;
+        this.unsubs.push(() => { try { em.removeListener?.(name, bump); } catch { /* gone */ } });
+      } catch { /* unsupported in this build */ }
+    }
+    if (ok) {
+      this.libHooked = true;
+      this.unsubs.push(() => { if (timer) clearTimeout(timer); });
+    }
+    if (typeof window !== "undefined") {
+      const on = () => this.events.emit("online", true), off = () => this.events.emit("online", false);
+      window.addEventListener("online", on);
+      window.addEventListener("offline", off);
+      this.unsubs.push(() => { window.removeEventListener("online", on); window.removeEventListener("offline", off); });
+    }
+  }
   private hookLate(): void {
+    this.hookLibrary();
     const s = S();
     const H = s?.Platform?.History;
     if (!this.historyHooked && typeof H?.listen === "function") {
@@ -208,6 +249,7 @@ export class SpotifyPlatform {
   disconnect(): void {
     this.historyHooked = false;
     this.queueHooked = false;
+    this.libHooked = false;
     for (const u of this.unsubs.splice(0)) {
       try {
         u();
@@ -238,8 +280,15 @@ export class SpotifyPlatform {
   progress(): number {
     return safe(() => Number(S()?.Player?.getProgress?.()) || 0, 0);
   }
+  /**
+   * Playback duration, from the SAME field the native bottom bar renders (Player.data.duration, the stream length).
+   * `item.duration` is the catalogue length and can differ by several seconds (e.g. 3:20 vs 3:14); mixing the two made
+   * Home and the native player disagree. getDuration() is only a fallback while data is not populated yet.
+   */
   duration(): number {
-    return safe(() => Number(S()?.Player?.getDuration?.()) || 0, 0);
+    const P = S()?.Player;
+    const d = safe(() => Number(P?.data?.duration), 0);
+    return d > 0 ? d : safe(() => Number(P?.getDuration?.()) || 0, 0);
   }
   togglePlay(): void {
     safe(() => S()?.Player?.togglePlay?.(), undefined);
@@ -387,6 +436,58 @@ export class SpotifyPlatform {
     this.artistCache.set(id, p);
     return p;
   }
+
+  private userNameCache: Promise<string> | null = null;
+  /** Spotify display name of the signed-in user (for the Home greeting). Empty string when unavailable; never guessed. */
+  userName(): Promise<string> {
+    if (this.userNameCache) return this.userNameCache;
+    const api = S()?.Platform?.UserAPI;
+    this.userNameCache = Promise.resolve()
+      .then(() => (typeof api?.getUser === "function" ? api.getUser() : null))
+      .then((u: any) => sanitizeText(String(u?.displayName ?? u?.display_name ?? ""), 60))
+      .catch(() => "");
+    return this.userNameCache;
+  }
+
+  private coverCache = new Map<string, Promise<string>>();
+  /** HTTP 429 handling: after a rate-limit answer every remote lookup pauses (exponential backoff 30 s … 10 min). */
+  private cooldownUntil = 0;
+  private cooldownStep = 0;
+  private rateLimited(res: any): boolean {
+    const hit = res?.code === 429 || res?.status === 429 || /\b429\b/.test(String(res?.message ?? res?.errors?.[0]?.message ?? ""));
+    if (hit) {
+      this.cooldownStep = Math.min(this.cooldownStep + 1, 5);
+      this.cooldownUntil = Date.now() + Math.min(600_000, 15_000 * 2 ** this.cooldownStep);
+    }
+    return hit;
+  }
+  private coolingDown(): boolean {
+    return Date.now() < this.cooldownUntil;
+  }
+  /** Cover art through Spotify's own GraphQL session (the v1 REST endpoint rejects the desktop client). Bounded cache; "" when unavailable. */
+  private cover(uri: string, def: "getTrack" | "getAlbum"): Promise<string> {
+    const hit = this.coverCache.get(uri);
+    if (hit) return hit;
+    if (this.coolingDown()) return Promise.resolve(""); // not cached: asked again after the cooldown
+    const G = S()?.GraphQL;
+    const vars = def === "getTrack" ? { uri } : { uri, locale: "", offset: 0, limit: 1 };
+    const p: Promise<string> = !uri || typeof G?.Request !== "function" || !G?.Definitions?.[def]
+      ? Promise.resolve("")
+      : Promise.resolve(G.Request(G.Definitions[def], vars))
+          .then((r: any) => {
+            if (this.rateLimited(r)) { this.coverCache.delete(uri); return ""; }
+            this.cooldownStep = 0;
+            const src: any[] = (def === "getTrack" ? r?.data?.trackUnion?.albumOfTrack?.coverArt?.sources : r?.data?.albumUnion?.coverArt?.sources) ?? [];
+            const pick = [...src].sort((x, y) => (x?.width ?? 0) - (y?.width ?? 0)).find((i) => (i?.width ?? 0) >= 160) ?? src[0];
+            return safeImageUrl(pick?.url ?? "");
+          })
+          .catch(() => "");
+    if (this.coverCache.size > 300) this.coverCache.delete(this.coverCache.keys().next().value as string);
+    this.coverCache.set(uri, p);
+    return p;
+  }
+  trackImage(uri: string): Promise<string> { return /^spotify:track:/.test(uri) ? this.cover(uri, "getTrack") : Promise.resolve(""); }
+  albumImage(uri: string): Promise<string> { return /^spotify:album:/.test(uri) ? this.cover(uri, "getAlbum") : Promise.resolve(""); }
 
   private artistInfoCache = new Map<string, Promise<ArtistInfo | null>>();
   /** Real artist metadata from Spotify's own GraphQL (monthly listeners, followers, bio). Nothing is invented: missing fields stay null. */
@@ -666,17 +767,18 @@ export class SpotifyPlatform {
    */
   spotifyLocale(): string | null {
     const s = S();
+    // The rendered UI language first (<html lang>), then Spotify's own translation/session/locale sources.
     const candidates: unknown[] = [
+      safe(() => (typeof document !== "undefined" ? document.documentElement?.lang : null), null),
+      safe(() => s?.Platform?.Translations?.locale, null),
+      safe(() => s?.Platform?.Session?.locale, null),
       safe(() => s?.Locale?.getLocale?.(), null),
       safe(() => s?.Locale?._locale, null),
-      safe(() => s?.Platform?.Translations?.locale, null),
       safe(() => s?.Platform?.UserAPI?._user?.locale, null),
-      safe(() => (typeof document !== "undefined" ? document.documentElement?.lang : null), null),
     ];
-    for (const c of candidates) {
-      if (typeof c === "string" && c.trim().length >= 2) return c.trim();
-    }
-    return null;
+    const valid = candidates.filter((c): c is string => typeof c === "string" && c.trim().length >= 2).map((c) => c.trim());
+    // Some sources lag behind or default to "en" while the UI is already translated: any non-English report wins.
+    return valid.find((c) => !/^en([-_]|$)/i.test(c)) ?? valid[0] ?? null;
   }
 
   versions(): { spicetify: string | null; spotify: string | null } {
@@ -832,11 +934,23 @@ export class SpotifyPlatform {
   }
 
   /** Fetches real Spotify new releases (graceful empty array when API unavailable). */
+  private releasesCache: { at: number; limit: number; items: SpotifyEntity[] } | null = null;
+  /** Remote data, refreshed conservatively: at most once per 30 minutes (empty/failed answers are retried after 5). */
   async newReleases(limit = 12): Promise<SpotifyEntity[]> {
+    const c = this.releasesCache;
+    if (this.coolingDown()) return c?.items.slice(0, limit) ?? [];
+    if (c && c.limit >= limit && Date.now() - c.at < (c.items.length ? 30 * 60_000 : 5 * 60_000)) return c.items.slice(0, limit);
+    const items = await this.fetchNewReleases(limit);
+    this.releasesCache = { at: Date.now(), limit, items };
+    return items;
+  }
+
+  private async fetchNewReleases(limit: number): Promise<SpotifyEntity[]> {
     const s = S();
     try {
       if (typeof s?.CosmosAsync?.get === "function") {
         const res = await s.CosmosAsync.get(`https://api.spotify.com/v1/browse/new-releases?limit=${Math.min(20, limit)}`);
+        if (this.rateLimited(res)) return [];
         const items = Array.isArray(res?.albums?.items) ? res.albums.items : [];
         return items
           .filter((a: any) => a?.uri)

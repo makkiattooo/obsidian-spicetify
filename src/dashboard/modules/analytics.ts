@@ -1,529 +1,209 @@
 /**
- * Analytics Dashboard Modules (16):
- * listening-today, listening-overview, listening-activity, top-artists, top-tracks,
- * top-albums, listening-heatmap, listening-records, listening-trends, skip-rate,
- * repeat-rate, discovery-stats, listening-sessions, most-active-hours,
- * listening-streak, genre-breakdown.
+ * Analytics modules (16): listening-today, listening-overview, listening-activity, top-artists, top-tracks,
+ * top-albums, listening-heatmap, listening-records, listening-trends, skip-rate, repeat-rate, discovery-stats,
+ * listening-sessions, most-active-hours, listening-streak, genre-breakdown.
+ * All read the shared, cached analytics service (30 s cache); numbers are never fabricated: "no baseline" is shown as such.
  */
 import { replace, h } from "../../core/dom.ts";
-import { Scope } from "../../core/lifecycle.ts";
 import { fmtDuration, fmtPct } from "../../core/format.ts";
-import type { FullAnalytics, RankedItem, TimeRangePreset } from "../../history/analytics.ts";
-import type { ModuleConfigField, ModuleDefinition, ModuleRenderContext } from "../types.ts";
+import { locale, t, tp } from "../../i18n/index.ts";
+import type { RankedItem } from "../../history/analytics.ts";
+import type { ModuleDefinition, ModuleRenderContext } from "../types.ts";
+import { mountChart, niceDurationMax, type ChartHandle } from "../chart.ts";
+import { emptyBlock, mediaRow, statTile } from "../kit.ts";
+import { RANGE_FIELD, bindAnalytics, defineModule, limitField, openEntity } from "./shared.ts";
 
-const RANGE_FIELD: ModuleConfigField = {
-  key: "range",
-  label: "Time range",
-  type: "select",
-  options: [
-    { value: "today", label: "Today" },
-    { value: "7d", label: "Last 7 days" },
-    { value: "30d", label: "Last 30 days" },
-    { value: "90d", label: "Last 90 days" },
-    { value: "thisYear", label: "This year" },
-    { value: "all", label: "All time" },
-  ],
-};
+const num = (n: number) => new Intl.NumberFormat(locale()).format(n);
+const LIMIT_DEFAULT = { range: "30d", limit: 6 };
 
-function disabledState(ctx: ModuleRenderContext): HTMLElement {
-  return h(
-    "div",
-    { className: "ob-mod-empty" },
-    h("div", {}, "Local listening history is disabled."),
-    h("button", { className: "ob-mod-btn", type: "button", onClick: () => ctx.deps.openSettings("history") }, "History Settings"),
-  );
+function ranked(ctx: ModuleRenderContext, items: RankedItem[], kind: "artist" | "track" | "album", emptyMsg: string): HTMLElement {
+  if (!items.length) return emptyBlock(emptyMsg, kind === "artist" ? "artist" : kind === "track" ? "play" : "album");
+  const limit = Number(ctx.instance.config.limit) || 6;
+  const max = items[0]?.listenedMs || 1;
+  const p = ctx.deps.platform;
+  return h("div", { className: "oh-list" }, ...items.slice(0, limit).map((it, i) =>
+    mediaRow({
+      rank: i + 1, title: it.name, subtitle: it.subtitle, trailing: fmtDuration(it.listenedMs), bar: it.listenedMs / max, round: kind === "artist",
+      fallback: kind === "artist" ? "artist" : kind === "track" ? "play" : "album",
+      image: kind === "artist" && it.uri ? p.artistImage(it.uri) : kind === "track" && it.uri ? p.trackImage(it.uri) : kind === "album" && it.uri ? p.albumImage(it.uri) : null,
+      onOpen: () => { if (it.uri) openEntity(ctx, it.uri); },
+      onPlay: it.uri ? () => p.play(it.uri) : undefined,
+    })));
 }
 
-function emptyState(text: string): HTMLElement {
-  return h("div", { className: "ob-mod-empty" }, text);
+function rankedModule(type: string, name: string, _key: "topArtists" | "topTracks" | "topAlbums", kind: "artist" | "track" | "album", icon: ModuleDefinition["icon"], emptyKey: string): ModuleDefinition {
+  return defineModule({
+    type, category: "analytics", pattern: kind === "artist" ? "artists" : "tracks", name, icon,
+    size: [4, 4, 3, 2, 12, 8], config: [RANGE_FIELD, limitField()], defaults: { ...LIMIT_DEFAULT }, deps: ["history"],
+    // rankings come from the incremental per-day entity aggregates for large histories (exact computation for small ones)
+    render: (ctx) => bindAnalytics<RankedItem[]>(ctx, "30d", (items, root) => replace(root, ranked(ctx, items, kind, t(emptyKey))), {
+      fetch: (range, sortBy) => ctx.deps.history.getRankings(range, kind, sortBy, Math.max(20, Number(ctx.instance.config.limit) || 6)),
+    }),
+  });
 }
 
-function bindAnalytics(
-  ctx: ModuleRenderContext,
-  defaultRange: TimeRangePreset,
-  renderData: (a: FullAnalytics, root: HTMLElement) => void,
-): () => void {
-  const scope = new Scope(`mod:${ctx.instance.type}`);
-  const root = h("div", { className: "ob-mod-fill" }, emptyState("Loading…"));
-  replace(ctx.container, root);
-  let alive = true;
-
-  const load = async () => {
-    if (!ctx.deps.store.get().historyEnabled) {
-      replace(root, disabledState(ctx));
-      return;
-    }
-    const range = (ctx.instance.config.range as TimeRangePreset) || defaultRange;
-    const sortBy = (ctx.instance.config.sortBy as "listenedMs" | "qualifiedPlays") || "listenedMs";
-    const a = await ctx.deps.history.getAnalytics(range, { sortBy });
-    if (!alive) return;
-    renderData(a, root);
-  };
-
-  void load();
-  scope.add(ctx.deps.history.events.on("changed", () => void load()));
-  return () => {
-    alive = false;
-    scope.dispose();
-  };
-}
-
-function renderRankedList(ctx: ModuleRenderContext, items: RankedItem[], limit: number, emptyMsg: string): HTMLElement {
-  if (!items.length) return emptyState(emptyMsg);
-  const maxMs = items[0]?.listenedMs || 1;
-  return h(
-    "div",
-    { className: "ob-mod-list" },
-    ...items.slice(0, limit).map((it, idx) =>
-      h(
-        "button",
-        {
-          className: "ob-mod-row ob-mod-rank-row",
-          type: "button",
-          onClick: () => {
-            if (!it.uri) return;
-            const p = ctx.deps.platform.uriToPath(it.uri);
-            if (p) ctx.deps.platform.navigate(p);
-            else ctx.deps.platform.play(it.uri);
-          },
-        },
-        h("span", { className: "ob-mod-idx" }, String(idx + 1)),
-        h(
-          "div",
-          { className: "ob-mod-row-meta" },
-          h("div", { className: "ob-mod-row-title ob-trunc" }, it.name),
-          it.subtitle ? h("div", { className: "ob-mod-row-sub ob-trunc" }, it.subtitle) : null,
-          h("div", { className: "ob-mod-bar-track" }, h("div", { className: "ob-mod-bar-fill", style: `width:${Math.max(4, Math.round((it.listenedMs / maxMs) * 100))}%` })),
-        ),
-        h("span", { className: "ob-mod-muted" }, fmtDuration(it.listenedMs)),
-      ),
-    ),
-  );
+function stat(label: string, value: string, extra: Partial<Parameters<typeof statTile>[0]> = {}): HTMLElement {
+  return statTile({ label, value, ...extra });
 }
 
 export const ANALYTICS_MODULES: ModuleDefinition[] = [
-  {
-    type: "listening-today",
-    category: "analytics",
-    name: "Listening Today",
-    description: "Today's observed listening time, qualified plays, and unique tracks.",
-    icon: "stats",
-    defaultSize: { w: 4, h: 3 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 8, h: 4 },
-    configSchema: [],
-    defaultConfig: {},
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "today", (a, root) => {
-        replace(root, 
-          h(
-            "div",
-            { className: "ob-mod-kpi-grid" },
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, fmtDuration(a.overview.totalListenedMs)), h("div", { className: "ob-mod-muted" }, "Listened today")),
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, String(a.overview.qualifiedPlays)), h("div", { className: "ob-mod-muted" }, "Qualified plays")),
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, String(a.overview.uniqueTracks)), h("div", { className: "ob-mod-muted" }, "Unique tracks")),
-          ),
-        );
-      });
-    },
-  },
+  defineModule({
+    type: "listening-today", category: "analytics", pattern: "stats", name: "Listening Today", icon: "stats",
+    size: [4, 3, 3, 2, 8, 4], deps: ["history"],
+    render: (ctx) => bindAnalytics(ctx, "today", (a, root) => {
+      const o = a.overview;
+      replace(root, h("div", { className: "oh-stat-grid" },
+        stat(t("home.stat.listenedToday"), fmtDuration(o.totalListenedMs), { accent: true }),
+        stat(t("home.stat.qualifiedPlays"), num(o.qualifiedPlays), { hint: t("home.stat.qualifiedHint") }),
+        stat(t("home.stat.uniqueTracks"), num(o.uniqueTracks))));
+    }),
+  }),
 
-  {
-    type: "listening-overview",
-    category: "analytics",
-    name: "Listening Overview",
-    description: "Key metrics summary with period-over-period comparison.",
-    icon: "insights",
-    defaultSize: { w: 12, h: 2 },
-    minSize: { w: 6, h: 2 },
-    maxSize: { w: 12, h: 4 },
-    configSchema: [RANGE_FIELD],
-    defaultConfig: { range: "30d" },
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "30d", (a, root) => {
-        const o = a.overview;
-        replace(root, 
-          h(
-            "div",
-            { className: "ob-mod-kpi-grid ob-mod-kpi-wide" },
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, fmtDuration(o.totalListenedMs)), h("div", { className: "ob-mod-muted" }, "Total time")),
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, String(o.qualifiedPlays)), h("div", { className: "ob-mod-muted" }, "Qualified plays")),
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, String(o.uniqueTracks)), h("div", { className: "ob-mod-muted" }, "Tracks")),
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, String(o.uniqueArtists)), h("div", { className: "ob-mod-muted" }, "Artists")),
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, fmtPct(o.completionRate)), h("div", { className: "ob-mod-muted" }, "Completion")),
-          ),
-        );
-      });
-    },
-  },
+  defineModule({
+    type: "listening-overview", category: "analytics", pattern: "stats", name: "Listening Overview", icon: "insights",
+    size: [12, 2, 6, 2, 12, 4], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
+    render: (ctx) => bindAnalytics(ctx, "30d", (a, root) => {
+      const o = a.overview; const d = o.deltas;
+      replace(root, h("div", { className: "oh-stat-grid is-wide" },
+        stat(t("home.stat.listeningTime"), fmtDuration(o.totalListenedMs), { delta: d?.listenedMs, accent: true, hint: o.importedMs > 0 ? t("home.stat.includesImported") : t("home.stat.observed") }),
+        stat(t("home.stat.qualifiedPlays"), num(o.qualifiedPlays), { delta: d?.qualifiedPlays, hint: t("home.stat.qualifiedHint") }),
+        stat(t("home.stat.uniqueTracks"), num(o.uniqueTracks), { delta: d?.uniqueTracks }),
+        stat(t("home.stat.uniqueArtists"), num(o.uniqueArtists), { delta: d?.uniqueArtists }),
+        stat(t("home.stat.streak"), tp("home.unit.days", a.records.currentStreak), { hint: a.records.longestStreak ? t("home.stat.best", { n: tp("home.unit.days", a.records.longestStreak.days) }) : undefined })));
+    }, { comparison: true }),
+  }),
 
-  {
-    type: "listening-activity",
-    category: "analytics",
-    name: "Listening Activity",
-    description: "Daily listening duration bar chart over the selected period.",
-    icon: "stats",
-    defaultSize: { w: 8, h: 3 },
-    minSize: { w: 4, h: 2 },
-    maxSize: { w: 12, h: 6 },
-    configSchema: [RANGE_FIELD],
-    defaultConfig: { range: "30d" },
-    dataDependencies: ["history"],
+  defineModule({
+    type: "listening-activity", category: "analytics", pattern: "chart", name: "Listening Activity", icon: "stats",
+    size: [8, 4, 4, 3, 12, 6], config: [RANGE_FIELD, { key: "chart", label: "cfg.chart", type: "select", options: [{ value: "area", label: "cfg.chart.area" }, { value: "bar", label: "cfg.chart.bar" }] }],
+    defaults: { range: "30d", chart: "area" }, deps: ["history"],
     render(ctx) {
-      return bindAnalytics(ctx, "30d", (a, root) => {
-        if (!a.dailySeries.length) {
-          replace(root, emptyState("No activity recorded in this period"));
+      let chart: ChartHandle | null = null;
+      let sum: HTMLElement | null = null, sub: HTMLElement | null = null;
+      const dispose = bindAnalytics(ctx, "30d", (a, root) => {
+        if (!a.dailySeries.length || a.overview.totalListenedMs === 0) { chart?.dispose(); chart = null; replace(root, emptyBlock(t("home.mod.noActivity"), "stats")); return; }
+        const total = a.dailySeries.reduce((s2, p) => s2 + p.listenedMs, 0);
+        const avg = fmtDuration(Math.round(total / Math.max(1, a.dailySeries.length)));
+        const pts = a.dailySeries.map((p) => ({ key: p.key, value: p.listenedMs, detail: tp("home.unit.plays", p.qualifiedPlays) }));
+        if (chart && sum && sub && root.contains(sum)) { // live refresh: update text and chart in place
+          sum.textContent = fmtDuration(total);
+          sub.textContent = t("home.mod.activitySummary", { avg });
+          chart.update(pts);
           return;
         }
-        const pts = a.dailySeries.slice(-30);
-        const maxMs = pts.reduce((m, p) => Math.max(m, p.listenedMs), 1);
-        replace(root, 
-          h(
-            "div",
-            { className: "ob-mod-bars" },
-            ...pts.map((p) =>
-              h(
-                "div",
-                { className: "ob-mod-bar-col", title: `${p.key}: ${fmtDuration(p.listenedMs)} (${p.qualifiedPlays} plays)` },
-                h("div", { className: "ob-mod-bar-v", style: `height:${Math.max(4, Math.round((p.listenedMs / maxMs) * 100))}%` }),
-              ),
-            ),
-          ),
-        );
-      });
+        chart?.dispose();
+        const chartHost = h("div", { className: "oh-chart-host" });
+        sum = h("strong", {}, fmtDuration(total));
+        sub = h("span", {}, t("home.mod.activitySummary", { avg }));
+        replace(root, h("div", { className: "oh-activity" }, h("div", { className: "oh-activity-sum" }, sum, sub), chartHost));
+        chart = mountChart(chartHost, pts, {
+          kind: ctx.instance.config.chart === "bar" ? "bar" : "area", formatValue: (v) => fmtDuration(Math.round(v)), niceMax: niceDurationMax, ariaLabel: t("home.mod.activityAria"),
+        });
+      }, { direct: true });
+      return () => { chart?.dispose(); dispose(); };
     },
-  },
+  }),
 
-  {
-    type: "top-artists",
-    category: "analytics",
-    name: "Top Artists",
-    description: "Most listened artists ranked by listening duration or plays.",
-    icon: "artist",
-    defaultSize: { w: 4, h: 4 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 12, h: 6 },
-    configSchema: [RANGE_FIELD, { key: "limit", label: "Limit", type: "number", min: 3, max: 20, step: 1 }],
-    defaultConfig: { range: "30d", limit: 6 },
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "30d", (a, root) => {
-        replace(root, renderRankedList(ctx, a.topArtists, Number(ctx.instance.config.limit) || 6, "No artist history yet"));
-      });
-    },
-  },
+  rankedModule("top-artists", "Top Artists", "topArtists", "artist", "artist", "home.mod.noArtists"),
+  rankedModule("top-tracks", "Top Tracks", "topTracks", "track", "play", "home.mod.noTracks"),
+  rankedModule("top-albums", "Top Albums", "topAlbums", "album", "album", "home.mod.noAlbums"),
 
-  {
-    type: "top-tracks",
-    category: "analytics",
-    name: "Top Tracks",
-    description: "Most listened tracks ranked by listening duration or plays.",
-    icon: "play",
-    defaultSize: { w: 4, h: 4 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 12, h: 6 },
-    configSchema: [RANGE_FIELD, { key: "limit", label: "Limit", type: "number", min: 3, max: 20, step: 1 }],
-    defaultConfig: { range: "30d", limit: 6 },
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "30d", (a, root) => {
-        replace(root, renderRankedList(ctx, a.topTracks, Number(ctx.instance.config.limit) || 6, "No track history yet"));
-      });
-    },
-  },
+  defineModule({
+    type: "listening-heatmap", category: "analytics", pattern: "chart", name: "Listening Heatmap", icon: "calendar",
+    size: [12, 3, 4, 2, 12, 4], config: [RANGE_FIELD], defaults: { range: "90d" }, deps: ["history"],
+    render: (ctx) => bindAnalytics(ctx, "90d", (a, root) => {
+      if (!a.calendarHeatmap.length) { replace(root, emptyBlock(t("home.mod.noActivity"), "calendar")); return; }
+      replace(root, h("div", { className: "oh-heat" }, ...a.calendarHeatmap.slice(-120).map((c) =>
+        h("i", { className: `oh-heat-cell l${c.level}`, title: `${c.dayKey} · ${fmtDuration(c.listenedMs)}` }))));
+    }),
+  }),
 
-  {
-    type: "top-albums",
-    category: "analytics",
-    name: "Top Albums",
-    description: "Most listened albums ranked by listening duration.",
-    icon: "album",
-    defaultSize: { w: 4, h: 4 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 12, h: 6 },
-    configSchema: [RANGE_FIELD, { key: "limit", label: "Limit", type: "number", min: 3, max: 20, step: 1 }],
-    defaultConfig: { range: "30d", limit: 6 },
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "30d", (a, root) => {
-        replace(root, renderRankedList(ctx, a.topAlbums, Number(ctx.instance.config.limit) || 6, "No album history yet"));
-      });
-    },
-  },
+  defineModule({
+    type: "listening-records", category: "analytics", pattern: "stats", name: "Listening Records", icon: "goals",
+    size: [4, 3, 3, 2, 8, 5], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
+    render: (ctx) => bindAnalytics(ctx, "30d", (a, root) => {
+      const r = a.records;
+      replace(root, h("div", { className: "oh-stat-grid is-stack" },
+        stat(t("home.rec.longestDay"), r.longestDay ? fmtDuration(r.longestDay.listenedMs) : "—", { hint: r.longestDay?.dayKey }),
+        stat(t("home.rec.longestSession"), r.longestSession ? fmtDuration(r.longestSession.listenedMs) : "—"),
+        stat(t("home.rec.longestStreak"), r.longestStreak ? tp("home.unit.days", r.longestStreak.days) : "—")));
+    }),
+  }),
 
-  {
-    type: "listening-heatmap",
-    category: "analytics",
-    name: "Listening Heatmap",
-    description: "Calendar intensity heatmap of daily listening activity.",
-    icon: "calendar",
-    defaultSize: { w: 12, h: 3 },
-    minSize: { w: 4, h: 2 },
-    maxSize: { w: 12, h: 4 },
-    configSchema: [RANGE_FIELD],
-    defaultConfig: { range: "90d" },
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "90d", (a, root) => {
-        if (!a.calendarHeatmap.length) {
-          replace(root, emptyState("No listening activity for heatmap"));
-          return;
-        }
-        replace(root, 
-          h(
-            "div",
-            { className: "ob-mod-heatmap" },
-            ...a.calendarHeatmap.slice(-90).map((c) =>
-              h("div", { className: `ob-heat-cell ob-heat-${c.level}`, title: `${c.dayKey}: ${fmtDuration(c.listenedMs)}` }),
-            ),
-          ),
-        );
-      });
-    },
-  },
+  defineModule({
+    type: "listening-trends", category: "analytics", pattern: "stats", name: "Listening Trends", icon: "insights",
+    size: [6, 3, 3, 2, 12, 5], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
+    render: (ctx) => bindAnalytics(ctx, "30d", (a, root) => {
+      const pct = (d: { pct: number | null } | null) => (d && d.pct !== null ? `${d.pct >= 0 ? "+" : ""}${new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(d.pct * 100)}%` : "—");
+      const base = (d: { pct: number | null } | null) => (d && d.pct !== null ? t("home.stat.vsPrevious") : t("home.stat.noBaseline"));
+      replace(root, h("div", { className: "oh-stat-grid" },
+        stat(t("home.trend.duration"), pct(a.trends.durationChange), { hint: base(a.trends.durationChange) }),
+        stat(t("home.trend.plays"), pct(a.trends.frequencyChange), { hint: base(a.trends.frequencyChange) })));
+    }, { comparison: true }),
+  }),
 
-  {
-    type: "listening-records",
-    category: "analytics",
-    name: "Listening Records",
-    description: "Personal bests: longest day, longest session, and best streak.",
-    icon: "goals",
-    defaultSize: { w: 4, h: 3 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 8, h: 5 },
-    configSchema: [RANGE_FIELD],
-    defaultConfig: { range: "30d" },
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "30d", (a, root) => {
-        const r = a.records;
-        replace(root, 
-          h(
-            "div",
-            { className: "ob-mod-list" },
-            h("div", { className: "ob-mod-row" }, h("span", { className: "ob-mod-row-title" }, "Longest day"), h("span", { className: "ob-mod-muted" }, r.longestDay ? `${fmtDuration(r.longestDay.listenedMs)} (${r.longestDay.dayKey})` : "—")),
-            h("div", { className: "ob-mod-row" }, h("span", { className: "ob-mod-row-title" }, "Longest session"), h("span", { className: "ob-mod-muted" }, r.longestSession ? fmtDuration(r.longestSession.listenedMs) : "—")),
-            h("div", { className: "ob-mod-row" }, h("span", { className: "ob-mod-row-title" }, "Longest streak"), h("span", { className: "ob-mod-muted" }, r.longestStreak ? `${r.longestStreak.days}d` : "0d")),
-          ),
-        );
-      });
-    },
-  },
+  defineModule({
+    type: "skip-rate", category: "analytics", pattern: "stats", name: "Skip Rate", icon: "next",
+    size: [3, 2, 2, 2, 6, 3], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
+    render: (ctx) => bindAnalytics(ctx, "30d", (a, root) => replace(root, h("div", { className: "oh-stat-grid is-stack" },
+      stat(t("home.mod.skipRate"), a.overview.totalEvents ? fmtPct(a.overview.skipRate) : "—", { hint: t("home.stat.ofEvents", { n: num(a.overview.skippedPlays), total: num(a.overview.totalEvents) }) })))),
+  }),
 
-  {
-    type: "listening-trends",
-    category: "analytics",
-    name: "Listening Trends",
-    description: "Period-over-period shifts in listening duration and frequency.",
-    icon: "insights",
-    defaultSize: { w: 6, h: 3 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 12, h: 5 },
-    configSchema: [RANGE_FIELD],
-    defaultConfig: { range: "30d" },
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "30d", (a, root) => {
-        const d = a.trends.durationChange;
-        const f = a.trends.frequencyChange;
-        const fmtD = (pct: number | null) => (pct === null ? "No prior baseline" : `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`);
-        replace(root, 
-          h(
-            "div",
-            { className: "ob-mod-kpi-grid" },
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, d ? fmtD(d.pct) : "—"), h("div", { className: "ob-mod-muted" }, "Duration vs prior")),
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, f ? fmtD(f.pct) : "—"), h("div", { className: "ob-mod-muted" }, "Plays vs prior")),
-          ),
-        );
-      });
-    },
-  },
+  defineModule({
+    type: "repeat-rate", category: "analytics", pattern: "stats", name: "Repeat Rate", icon: "repeat",
+    size: [3, 2, 2, 2, 6, 3], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
+    render: (ctx) => bindAnalytics(ctx, "30d", (a, root) => replace(root, h("div", { className: "oh-stat-grid is-stack" },
+      stat(t("home.mod.repeatRate"), a.overview.totalEvents ? fmtPct(a.overview.repeatRate) : "—", { hint: tp("home.unit.replays", a.overview.replayPlays) })))),
+  }),
 
-  {
-    type: "skip-rate",
-    category: "analytics",
-    name: "Skip Rate",
-    description: "Percentage of tracks skipped before completion.",
-    icon: "next",
-    defaultSize: { w: 3, h: 2 },
-    minSize: { w: 2, h: 2 },
-    maxSize: { w: 6, h: 3 },
-    configSchema: [RANGE_FIELD],
-    defaultConfig: { range: "30d" },
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "30d", (a, root) => {
-        replace(root, 
-          h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, fmtPct(a.overview.skipRate)), h("div", { className: "ob-mod-muted" }, `${a.overview.skippedPlays} of ${a.overview.totalEvents} events`)),
-        );
-      });
-    },
-  },
+  defineModule({
+    type: "discovery-stats", category: "analytics", pattern: "stats", name: "Discovery Statistics", icon: "navigation",
+    size: [4, 2, 3, 2, 8, 3], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
+    render: (ctx) => bindAnalytics(ctx, "30d", (a, root) => replace(root, h("div", { className: "oh-stat-grid" },
+      stat(t("home.stat.uniqueTracks"), num(a.overview.uniqueTracks)), stat(t("home.stat.uniqueArtists"), num(a.overview.uniqueArtists)), stat(t("home.stat.uniqueAlbums"), num(a.overview.uniqueAlbums))))),
+  }),
 
-  {
-    type: "repeat-rate",
-    category: "analytics",
-    name: "Repeat Rate",
-    description: "Share of consecutive track replays in your listening history.",
-    icon: "repeat",
-    defaultSize: { w: 3, h: 2 },
-    minSize: { w: 2, h: 2 },
-    maxSize: { w: 6, h: 3 },
-    configSchema: [RANGE_FIELD],
-    defaultConfig: { range: "30d" },
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "30d", (a, root) => {
-        replace(root, 
-          h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, fmtPct(a.overview.repeatRate)), h("div", { className: "ob-mod-muted" }, `${a.overview.replayPlays} replays`)),
-        );
-      });
-    },
-  },
+  defineModule({
+    type: "listening-sessions", category: "analytics", pattern: "tracks", name: "Listening Sessions", icon: "history",
+    size: [6, 3, 3, 2, 12, 6], config: [RANGE_FIELD], defaults: { range: "7d" }, deps: ["history"],
+    render: (ctx) => bindAnalytics(ctx, "7d", (a, root) => {
+      if (!a.sessions.length) { replace(root, emptyBlock(t("home.mod.noSessions"), "history")); return; }
+      const fmt = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
+      replace(root, h("div", { className: "oh-list" }, ...a.sessions.slice(0, 6).map((s) => h("div", { className: "oh-row is-static" },
+        h("span", { className: "oh-row-meta" }, h("span", { className: "oh-row-title oh-trunc" }, `${tp("home.unit.tracks", s.trackCount)} · ${s.topArtist}`), h("span", { className: "oh-row-sub" }, fmt.format(new Date(s.startTs)))),
+        h("span", { className: "oh-row-trail" }, fmtDuration(s.listenedMs))))));
+    }),
+  }),
 
-  {
-    type: "discovery-stats",
-    category: "analytics",
-    name: "Discovery Statistics",
-    description: "Unique tracks, artists, and albums explored in the period.",
-    icon: "navigation",
-    defaultSize: { w: 4, h: 2 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 8, h: 3 },
-    configSchema: [RANGE_FIELD],
-    defaultConfig: { range: "30d" },
-    dataDependencies: ["history"],
+  defineModule({
+    type: "most-active-hours", category: "analytics", pattern: "chart", name: "Most Active Hours", icon: "clock",
+    size: [6, 3, 4, 2, 12, 4], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
     render(ctx) {
-      return bindAnalytics(ctx, "30d", (a, root) => {
-        replace(root, 
-          h(
-            "div",
-            { className: "ob-mod-kpi-grid" },
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, String(a.overview.uniqueTracks)), h("div", { className: "ob-mod-muted" }, "Tracks")),
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, String(a.overview.uniqueArtists)), h("div", { className: "ob-mod-muted" }, "Artists")),
-            h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, String(a.overview.uniqueAlbums)), h("div", { className: "ob-mod-muted" }, "Albums")),
-          ),
-        );
-      });
+      let chart: ChartHandle | null = null;
+      let hostEl: HTMLElement | null = null;
+      const dispose = bindAnalytics(ctx, "30d", (a, root) => {
+        if (a.overview.totalListenedMs === 0) { chart?.dispose(); chart = null; hostEl = null; replace(root, emptyBlock(t("home.mod.noActivity"), "clock")); return; }
+        const pts = a.hourlyDistribution.map((ms, hr) => ({ key: `${String(hr).padStart(2, "0")}:00`, value: ms }));
+        if (chart && hostEl && root.contains(hostEl)) { chart.update(pts); return; }
+        chart?.dispose();
+        hostEl = h("div", { className: "oh-chart-host" });
+        replace(root, h("div", { className: "oh-activity" }, hostEl));
+        chart = mountChart(hostEl, pts, { kind: "bar", formatValue: (v) => fmtDuration(Math.round(v)), niceMax: niceDurationMax, ariaLabel: t("home.mod.hoursAria") });
+      }, { direct: true });
+      return () => { chart?.dispose(); dispose(); };
     },
-  },
+  }),
 
-  {
-    type: "listening-sessions",
-    category: "analytics",
-    name: "Listening Sessions",
-    description: "Recent continuous listening sessions and average duration.",
-    icon: "history",
-    defaultSize: { w: 6, h: 3 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 12, h: 6 },
-    configSchema: [RANGE_FIELD],
-    defaultConfig: { range: "7d" },
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "7d", (a, root) => {
-        if (!a.sessions.length) {
-          replace(root, emptyState("No listening sessions recorded"));
-          return;
-        }
-        replace(root, 
-          h(
-            "div",
-            { className: "ob-mod-list" },
-            ...a.sessions.slice(0, 6).map((s) =>
-              h(
-                "div",
-                { className: "ob-mod-row" },
-                h("div", { className: "ob-mod-row-meta" }, h("div", { className: "ob-mod-row-title" }, `${s.trackCount} tracks · ${s.topArtist}`), h("div", { className: "ob-mod-row-sub" }, new Date(s.startTs).toLocaleString())),
-                h("span", { className: "ob-mod-muted" }, fmtDuration(s.listenedMs)),
-              ),
-            ),
-          ),
-        );
-      });
-    },
-  },
+  defineModule({
+    type: "listening-streak", category: "analytics", pattern: "stats", name: "Listening Streak", icon: "goals",
+    size: [3, 2, 2, 2, 6, 3], defaults: {}, deps: ["history"],
+    render: (ctx) => bindAnalytics(ctx, "all", (a, root) => replace(root, h("div", { className: "oh-stat-grid is-stack" },
+      stat(t("home.stat.streak"), tp("home.unit.days", a.records.currentStreak), { accent: true, hint: t("home.stat.best", { n: tp("home.unit.days", a.records.longestStreak?.days ?? 0) }) })))),
+  }),
 
-  {
-    type: "most-active-hours",
-    category: "analytics",
-    name: "Most Active Hours",
-    description: "24-hour distribution of your listening time.",
-    icon: "clock",
-    defaultSize: { w: 6, h: 3 },
-    minSize: { w: 4, h: 2 },
-    maxSize: { w: 12, h: 4 },
-    configSchema: [RANGE_FIELD],
-    defaultConfig: { range: "30d" },
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "30d", (a, root) => {
-        const maxH = Math.max(1, ...a.hourlyDistribution);
-        if (a.overview.totalListenedMs === 0) {
-          replace(root, emptyState("No hourly activity yet"));
-          return;
-        }
-        replace(root, 
-          h(
-            "div",
-            { className: "ob-mod-bars" },
-            ...a.hourlyDistribution.map((ms, hr) =>
-              h(
-                "div",
-                { className: "ob-mod-bar-col", title: `${String(hr).padStart(2, "0")}:00 — ${fmtDuration(ms)}` },
-                h("div", { className: "ob-mod-bar-v", style: `height:${Math.max(4, Math.round((ms / maxH) * 100))}%` }),
-              ),
-            ),
-          ),
-        );
-      });
-    },
-  },
-
-  {
-    type: "listening-streak",
-    category: "analytics",
-    name: "Listening Streak",
-    description: "Current consecutive listening days and all-time best streak.",
-    icon: "goals",
-    defaultSize: { w: 3, h: 2 },
-    minSize: { w: 2, h: 2 },
-    maxSize: { w: 6, h: 3 },
-    configSchema: [],
-    defaultConfig: {},
-    dataDependencies: ["history"],
-    render(ctx) {
-      return bindAnalytics(ctx, "all", (a, root) => {
-        replace(root, 
-          h(
-            "div",
-            { className: "ob-mod-kpi" },
-            h("div", { className: "ob-mod-kpi-val" }, `${a.records.currentStreak}d`),
-            h("div", { className: "ob-mod-muted" }, `Best: ${a.records.longestStreak?.days ?? 0}d`),
-          ),
-        );
-      });
-    },
-  },
-
-  {
-    type: "genre-breakdown",
-    category: "analytics",
-    name: "Genre Breakdown",
-    description: "Displays genre distribution only when reliable genre metadata is available.",
-    icon: "filter",
-    defaultSize: { w: 4, h: 3 },
-    minSize: { w: 3, h: 2 },
-    maxSize: { w: 8, h: 5 },
-    configSchema: [],
-    defaultConfig: {},
-    dataDependencies: ["history"],
-    render(ctx) {
-      replace(ctx.container, 
-        emptyState("Genre metadata is not reliably exposed by the local Spotify desktop player API. Obsidian does not fabricate genre classifications."),
-      );
-    },
-  },
+  defineModule({
+    type: "genre-breakdown", category: "analytics", pattern: "stats", name: "Genre Breakdown", icon: "filter",
+    size: [4, 3, 3, 2, 8, 5], deps: ["history"],
+    render(ctx) { replace(ctx.container, emptyBlock(t("home.mod.genreUnavailable"), "filter")); },
+  }),
 ];

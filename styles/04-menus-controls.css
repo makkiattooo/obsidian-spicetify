@@ -5,8 +5,10 @@
 
 /* Native Spotify Context Menus: zero horizontal scrollbars */
 .main-contextMenu-menu,
-[data-testid="context-menu"] ul,
-#context-menu ul {
+[data-testid="context-menu"] ul:not(form > ul),
+#context-menu ul:not(form > ul),
+/* Encore menus (track/album/artist/playlist/queue context menus, sort & view picker): one surface, same as every other menu */
+#context-menu [role="menu"]:not(form [role="menu"], [class*="-popover"] [role="menu"]) {
   background-color: var(--ob-surface-2);
   border: 1px solid var(--ob-border-strong);
   border-radius: var(--ob-radius);
@@ -447,7 +449,21 @@ html[data-ob-perf="reduced"] .ob-workspace, html[data-ob-perf="reduced"] .ob-ws-
 html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-container > *, html[data-ob-perf="maximum"] .ob-center-body > * { animation: none !important; }
 
 /* ---- Toasts (Spotify notistack snackbars): ONE card, nothing nested; text always readable ---- */
-.notistack-SnackbarContainer { bottom: calc(var(--ob-dock-height, 88px) + 28px) !important; }
+/* Position comes from src/navigation/toasts.ts (measures the real player + main view); fallbacks keep it sane before it runs. */
+.notistack-SnackbarContainer {
+  position: fixed !important;
+  bottom: var(--ob-toast-bottom, calc(var(--ob-dock-height, 88px) + 28px)) !important;
+  left: var(--ob-toast-left, 0px) !important;
+  right: auto !important;
+  width: var(--ob-toast-width, 100%) !important;
+  transform: none !important;
+  align-items: center !important;
+  pointer-events: none;
+}
+.notistack-SnackbarContainer > * { pointer-events: auto; }
+.notistack-Snackbar { animation: ob-toast-in var(--ob-dur-norm) var(--ob-ease) both; }
+@keyframes ob-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .notistack-Snackbar { animation: none; } }
 .notistack-Snackbar, .notistack-Snackbar > div { background: transparent !important; box-shadow: none !important; border: 0 !important; }
 .notistack-Snackbar [class*="legacy-box--elevated"] {
   background-color: var(--ob-surface-3) !important;
@@ -466,6 +482,45 @@ html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-
 
 /* Spotify's own confirm / generic modal (e.g. "delete folder?"): keep it dark with the theme tokens.
    The destructive button keeps Spotify's red. */
+/* Menu opened inside a popover (e.g. "Add to playlist" submenu with a search field): the POPOVER is the surface, its menu is not. */
+#context-menu [class*="-popover"] {
+  background-color: var(--ob-surface-2);
+  border: 1px solid var(--ob-border-strong);
+  border-radius: var(--ob-radius-lg);
+  box-shadow: var(--ob-shadow-lg);
+  padding: var(--ob-s2);
+}
+#context-menu [class*="-popover"] [role="menu"] { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+
+/* Native "Add to playlist" popover: title + search + list + footer must read as ONE surface.
+   Spotify renders #context-menu > form > header, search, ul#curation-sheet-list, footer. The generic context-menu rule above
+   now skips lists that sit directly in a form (ul:not(form > ul)), so no second bordered card is drawn inside the form. */
+#context-menu form:has(> ul[role="menu"]) {
+  display: flex; flex-direction: column;
+  background-color: var(--ob-surface-2);
+  border: 1px solid var(--ob-border-strong);
+  border-radius: var(--ob-radius-lg);
+  box-shadow: var(--ob-shadow-lg);
+  overflow: hidden;
+  max-height: min(440px, calc(100vh - 24px));
+}
+#context-menu form > ul[role="menu"] {
+  flex: 1 1 auto; min-height: 0;
+  width: 100%; min-width: 0; max-width: none; max-height: none;
+  padding: var(--ob-s1) var(--ob-s2);
+  background: transparent; border: 0; border-radius: 0; box-shadow: none;
+  overflow-y: auto; overflow-x: hidden;
+}
+#context-menu form:has(> ul[role="menu"]) > div:first-child { padding: var(--ob-s3) var(--ob-s3) var(--ob-s1); }
+#context-menu form:has(> ul[role="menu"]) > div:nth-child(2) { padding: 0 var(--ob-s3) var(--ob-s2); }
+#context-menu form:has(> ul[role="menu"]) > div:last-child {
+  flex: none; display: flex; justify-content: flex-end; gap: var(--ob-s2);
+  padding: var(--ob-s2) var(--ob-s3);
+  background: transparent; border-top: 1px solid var(--ob-border);
+}
+#context-menu form > ul[role="menu"] [role="menuitem"], #context-menu form > ul[role="menu"] li > * { min-width: 0; }
+#context-menu form > ul[role="menu"] li [class*="Row"] span, #context-menu form > ul[role="menu"] li p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .GenericModal,
 .GenericModal .encore-dark-theme,
 .GenericModal [class*="modal"] {

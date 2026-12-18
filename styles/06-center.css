@@ -341,3 +341,32 @@ html[data-ob-center-active="true"] .Root__right-sidebar > :not(.ob-center):not(.
   background: color-mix(in srgb, var(--ob-surface-1) 82%, transparent); backdrop-filter: blur(4px);
   font-weight: 700; font-size: 15px; animation: ob-fade-in var(--ob-dur-norm) var(--ob-ease) both;
 }
+
+
+/* Obsidian sections of the Now Playing panel (src/queue/insights.ts) */
+.ob-npx { display: flex; flex-direction: column; gap: var(--ob-s2); margin-top: var(--ob-s3); }
+.ob-npx-sec { border-radius: var(--ob-radius); background: var(--ob-surface-2); overflow: hidden; }
+.ob-npx-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 0 var(--ob-s3); border: 0; background: transparent; color: var(--ob-text); font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ob-npx-head svg { transition: transform var(--ob-dur-fast) var(--ob-ease); transform: rotate(90deg); opacity: .7; }
+.ob-npx-sec.is-collapsed .ob-npx-head svg { transform: none; }
+.ob-npx-sec.is-collapsed .ob-npx-body { display: none; }
+.ob-npx-head:hover { background: var(--ob-surface-3); }
+.ob-npx-head:focus-visible { outline: 2px solid var(--ob-accent); outline-offset: -2px; }
+.ob-npx-body { display: flex; flex-direction: column; gap: 2px; padding: 0 var(--ob-s3) var(--ob-s3); }
+.ob-npx-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ob-s3); font-size: 13px; padding: 3px 0; }
+.ob-npx-row span { color: var(--ob-subtext); }
+.ob-npx-row strong { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.ob-npx-sub { margin: 0 0 var(--ob-s1); font-weight: 700; font-size: 13px; }
+.ob-npx-note { margin: 0; color: var(--ob-muted); font-size: 12.5px; line-height: 1.45; }
+.ob-npx-track { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 6px var(--ob-s2); border: 0; border-radius: var(--ob-radius-sm); background: transparent; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.ob-npx-track:hover { background: var(--ob-surface-3); }
+.ob-npx-track-title { font-size: 13px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-npx-track-meta { font-size: 11.5px; color: var(--ob-muted); }
+
+/* Settings: Now Playing sections editor */
+.ob-np-editor { display: flex; flex-direction: column; gap: var(--ob-s1); min-width: 320px; }
+.ob-np-editor-row { display: flex; align-items: center; gap: var(--ob-s3); }
+.ob-np-editor-name { flex: 1; min-width: 0; font-size: 13px; }
+.ob-np-editor-row .is-up svg { transform: rotate(-90deg); }
+.ob-np-editor-row .is-down svg { transform: rotate(90deg); }
+.ob-set-chips { display: flex; flex-wrap: wrap; gap: var(--ob-s2) var(--ob-s4); }

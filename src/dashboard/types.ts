@@ -83,10 +83,14 @@ export interface ModuleRenderContext {
   deps: DashboardRuntimeDeps;
   isEditing: boolean;
   onConfigChange: (patch: Record<string, unknown>) => void;
+  /** Reports a completed data refresh (duration in ms) to the developer inspector. */
+  touch?: (durationMs: number) => void;
 }
 
 export interface ModuleDefinition {
   type: string;
+  /** Presentation pattern (drives picker previews and responsive behavior). */
+  pattern?: string;
   category: ModuleCategory;
   name: string;
   description: string;

@@ -251,6 +251,22 @@ export class ListenTracker {
     const c = this.cur;
     this.cur = null;
     if (!c) return null;
+    const ev = this.build(c, reason, now, true);
+    if (ev) this.emitEvent(ev);
+    return ev;
+  }
+
+  /**
+   * The event the current session would produce if it ended now, WITHOUT ending it or touching any state.
+   * Drives the live overlay (listening time advances during playback). Same id as the eventual persisted event, so
+   * the overlay can never be counted twice. Returns null while below the recording threshold.
+   */
+  preview(now: number): ListenEvent | null {
+    const c = this.cur;
+    return c ? this.build(c, "interrupted", now, false) : null;
+  }
+
+  private build(c: PendingSession, reason: EndReason, now: number, commit: boolean): ListenEvent | null {
     const d = c.info.durationMs;
     const listenedMs = Math.round(Math.max(0, d > 0 ? Math.min(c.listenedMs, d * 1.5) : c.listenedMs));
     const completed =
@@ -265,10 +281,10 @@ export class ListenTracker {
       listenedMs < (d > 0 ? Math.min(d * THRESHOLDS.SKIP_MAX_RATIO, THRESHOLDS.SKIP_MAX_MS) : THRESHOLDS.SKIP_MAX_MS);
     const replay = c.info.uri === this.lastUri;
     const endTs = reason === "interrupted" ? c.lastTs : Math.max(c.startTs, now);
-    this.lastEndTs = endTs;
+    if (commit) this.lastEndTs = endTs;
 
     if (listenedMs < THRESHOLDS.MIN_RECORD_MS && !skipped) return null;
-    this.lastUri = c.info.uri;
+    if (commit) this.lastUri = c.info.uri;
 
     const ev: ListenEvent = {
       id: `${c.info.uri}@${c.startTs}`,
@@ -297,7 +313,6 @@ export class ListenTracker {
       dayKey: toDayKey(endTs),
       schema: HISTORY_SCHEMA,
     };
-    this.emitEvent(ev);
     return ev;
   }
 }

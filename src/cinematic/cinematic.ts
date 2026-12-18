@@ -183,7 +183,7 @@ export class CinematicView {
     if (!this.root) return;
     this.syncPlayState(snap);
     const tr = snap.track;
-    this.durationMs = tr?.durationMs || this.platform.duration();
+    this.durationMs = this.platform.duration() || tr?.durationMs || 0; // same stream length the native bar shows (catalogue length can differ by seconds)
     if (!tr) {
       setText(this.titleEl, t("no_track_playing"));
       setText(this.artistEl, "");

@@ -4,6 +4,7 @@
  * - Header controls: Swap side, Cinematic mode, Native Spotify panel fallback, Collapse.
  * - Never renders an empty void: explicit loading, empty, error, or native fallback.
  */
+import { NowPlayingInsights } from "./insights.ts";
 import { clear, h } from "../core/dom.ts";
 import { formatClock, formatDate, formatDuration, formatPercent } from "../core/format.ts";
 import { Scope } from "../core/lifecycle.ts";
@@ -32,6 +33,7 @@ export class PlaybackCenter {
   private sidebarObserver: MutationObserver | null = null;
 
   private clock = new ProgressClock();
+  private npInsights: NowPlayingInsights | null = null;
   private lyricsTrackUri = "";
   private lyricsData: LyricsResult | null = null;
   private lyricEls: HTMLButtonElement[] = [];
@@ -240,6 +242,8 @@ export class PlaybackCenter {
   }
 
   private unmount(): void {
+    this.npInsights?.dispose();
+    this.npInsights = null;
     this.stopLyricsSync();
     this.setCenterActiveAttr(false);
     this.root?.remove();
@@ -257,6 +261,8 @@ export class PlaybackCenter {
 
   renderActive(): void {
     if (!this.bodyEl || this.nativeMode) return;
+    this.npInsights?.dispose();
+    this.npInsights = null;
     this.stopLyricsSync();
     try {
       if (this.activeTab === "now") this.renderNowPlaying(this.platform.snapshot(), this.platform.queue());
@@ -352,6 +358,10 @@ export class PlaybackCenter {
       : null;
 
     this.bodyEl.append(art, h("div", null, title, sub), links);
+    this.npInsights?.dispose();
+    this.npInsights = new NowPlayingInsights({ platform: this.platform, history: this.history, store: this.store }, tr);
+    this.bodyEl.append(this.npInsights.el);
+    this.npInsights.start();
     if (upNextCard) this.bodyEl.append(upNextCard);
   }
 

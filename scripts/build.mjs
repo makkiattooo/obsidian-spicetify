@@ -41,8 +41,23 @@ if (process.argv.includes("--icons-only")) process.exit(0);
 // 2. JS
 const esbuild = await import("esbuild");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+// 2a. Analytics worker: bundled first, embedded into theme.js as a string and started from a Blob URL at runtime.
+const workerBuild = await esbuild.build({
+  entryPoints: [join(root, "src/history/worker.ts")],
+  bundle: true,
+  format: "iife",
+  target: "chrome120",
+  write: false,
+  legalComments: "none",
+  charset: "utf8",
+  minify: !process.argv.includes("--dev"),
+  logLevel: "warning",
+});
+const workerSource = workerBuild.outputFiles[0].text;
+console.log(`analytics worker: ${(workerSource.length / 1024).toFixed(1)} KB`);
 await esbuild.build({
   entryPoints: [join(root, "src/main.ts")],
+  define: { __OBSIDIAN_WORKER__: JSON.stringify(workerSource) },
   bundle: true,
   format: "iife",
   target: "chrome120",

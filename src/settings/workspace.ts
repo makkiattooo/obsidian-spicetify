@@ -20,6 +20,7 @@ import { downloadText } from "../history/utils.ts";
 import { renderDiagnosticsPanel } from "../diagnostics/view.ts";
 import { formatClock } from "../core/format.ts";
 import { FONT_SYSTEM, GOOGLE_FONTS, INSTALLED_FONTS, googleCssUrl, loadGooglePreviews, parseFontInput, type FontDef } from "../design-system/fonts.ts";
+import { PERIODS, VariantPicker, buildGreeting, type PersonalizationPrefs } from "../home/context.ts";
 import { Button, ColorControl, FontSelect, confirmDialog, IconButton, PresetThumb, Segmented, Select, Slider, Switch, TextField } from "../components/ui.ts";
 
 export interface SettingsDeps {
@@ -91,6 +92,28 @@ interface SettingRow {
   render: () => HTMLElement;
 }
 
+/** Ordered, switchable list of the Obsidian sections in the Now Playing panel. */
+function npSectionsEditor(list: Config["nowPlayingSections"], save: (v: Config["nowPlayingSections"]) => void): HTMLElement {
+  const move = (i: number, d: -1 | 1) => { const a = list.map((x) => ({ ...x })); const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; save(a); };
+  const patch = (i: number, p: Partial<Config["nowPlayingSections"][number]>) => save(list.map((x, k) => (k === i ? { ...x, ...p } : { ...x })));
+  return h("div", { class: "ob-np-editor" }, ...list.map((s, i) => h("div", { class: "ob-np-editor-row" },
+    h("span", { class: "ob-np-editor-name" }, t(`np.s.${s.id}`)),
+    Switch(s.enabled, `${t("set.np.show")}: ${t(`np.s.${s.id}`)}`, (v) => patch(i, { enabled: v })),
+    Switch(s.collapsed, `${t("set.np.collapsed")}: ${t(`np.s.${s.id}`)}`, (v) => patch(i, { collapsed: v })),
+    IconButton("chevronRight", `${t("set.np.moveUp")}: ${t(`np.s.${s.id}`)}`, () => move(i, -1), { size: 20, disabled: i === 0, className: "is-up" }),
+    IconButton("chevronRight", `${t("set.np.moveDown")}: ${t(`np.s.${s.id}`)}`, () => move(i, 1), { size: 20, disabled: i === list.length - 1, className: "is-down" }))));
+}
+
+/** Shows the greeting of every time-of-day state with the current options (deterministic: first variant of the chosen style). */
+function greetingPreview(prefs: PersonalizationPrefs): HTMLElement {
+  const picker = new VariantPicker("preview");
+  const hours: Record<string, number> = { lateNight: 2, morning: 7, lateMorning: 10, midday: 13, afternoon: 15, evening: 19, night: 22 };
+  return h("div", { className: "oh-pers-preview" }, ...PERIODS.map((p) => {
+    const now = new Date(2026, 0, 14, hours[p], 0, 0);
+    return h("div", { className: "oh-pers-row" }, h("span", { className: "oh-pers-when" }, t(`home.period.${p}`)), h("span", { className: "oh-pers-text" }, buildGreeting({ now, prefs, spotifyName: prefs.displayName.trim(), picker })));
+  }));
+}
+
 export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): HTMLElement {
   let activeCat = deps.initialCategory && CATEGORIES.some(([c]) => c === deps.initialCategory) ? deps.initialCategory : "layout";
   let searchQuery = "";
@@ -159,12 +182,16 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
   };
 
   const u = (patch: Partial<Config>) => deps.store.update(patch);
+  const us = (patch: Partial<Config["sidebarSection"]>) => deps.store.update({ sidebarSection: { ...deps.store.get().sidebarSection, ...patch } });
+  const up = (patch: Partial<Config["homePersonalization"]>) => deps.store.update({ homePersonalization: { ...deps.store.get().homePersonalization, ...patch } });
 
   const buildRows = (): SettingRow[] => {
     const c = deps.store.get();
     const allPresets = [...Object.keys(BUILTIN_PRESETS), ...Object.keys(c.customPresets)].map((k) => [k, BUILTIN_PRESETS[k] ? t(`preset_${k}`) : k] as [string, string]);
     const hdrOpts = ENUMS.headerStyle.map((x) => [x, t(`opt_hdr_${x}`)] as [Config["artistHeader"], string]);
     return [
+      // Obsidian sections of the Now Playing panel: enable, collapse by default, reorder
+      { cat: "center", label: t("set.np.title"), desc: t("set.np.desc"), render: () => npSectionsEditor(c.nowPlayingSections, (v) => u({ nowPlayingSections: v })) },
       { cat: "center", label: t("s_centerShowArtist"), render: () => Switch(c.centerShowArtist, t("s_centerShowArtist"), (v) => u({ centerShowArtist: v })) },
       { cat: "center", label: t("s_centerShowAlbum"), render: () => Switch(c.centerShowAlbum, t("s_centerShowAlbum"), (v) => u({ centerShowAlbum: v })) },
       { cat: "center", label: t("s_centerShowNext"), render: () => Switch(c.centerShowNext, t("s_centerShowNext"), (v) => u({ centerShowNext: v })) },
@@ -178,6 +205,11 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       ]),
       { cat: "general", label: t("s_focusDim"), render: () => Slider(c.focusDim, 0.02, 0.6, 0.02, "", t("s_focusDim"), (v) => u({ focusDim: v })) },
       // Layout & Sidebars
+      // Obsidian section in the library sidebar
+      { cat: "layout", label: t("set.sb.enabled"), desc: t("set.sb.enabled_desc"), render: () => Switch(c.sidebarSection.enabled, t("set.sb.enabled"), (v) => us({ enabled: v })) },
+      { cat: "layout", label: t("set.sb.items"), render: () => h("div", { class: "ob-set-chips" }, ...(["home", "insights", "history", "shuffle", "settings", "customize"] as const).map((k) => Switch(c.sidebarSection[k], t(k === "customize" ? "sb.customize" : `sb.${k}`), (v) => us({ [k]: v } as Partial<Config["sidebarSection"]>)))) },
+      { cat: "layout", label: t("set.sb.stats"), desc: t("set.sb.stats_desc"), render: () => Switch(c.sidebarSection.stats, t("set.sb.stats"), (v) => us({ stats: v })) },
+      { cat: "layout", label: t("set.sb.streak"), render: () => Switch(c.sidebarSection.streak, t("set.sb.streak"), (v) => us({ streak: v })) },
       { cat: "layout", label: t("layout_swap"), desc: t("layout_swap_desc"), render: () => Switch(c.sidebarSwap, t("layout_swap"), (v) => u({ sidebarSwap: v })) },
       { cat: "layout", label: t("layout_left_collapse"), render: () => Switch(c.leftCollapsed, t("layout_left_collapse"), (v) => u({ leftCollapsed: v })) },
       { cat: "layout", label: t("layout_right_collapse"), render: () => Switch(c.rightCollapsed, t("layout_right_collapse"), (v) => u({ rightCollapsed: v })) },
@@ -252,12 +284,12 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
           Select(
             c.activeLayoutId,
             [
-              ["preset-minimal", "Obsidian Default"],
-              ["preset-productivity", "Productivity"],
-              ["preset-discovery", "Discovery"],
-              ["preset-analytics", "Analytics"],
-              ["preset-classic", "Classic"],
-              ["preset-custom", "Custom"],
+              ["preset-minimal", t("home.preset.minimal")],
+              ["preset-productivity", t("home.preset.productivity")],
+              ["preset-discovery", t("home.preset.discovery")],
+              ["preset-analytics", t("home.preset.analytics")],
+              ["preset-classic", t("home.preset.classic")],
+              ["preset-custom", t("home.preset.custom")],
             ],
             t("home.layout"),
             (v) => u({ activeLayoutId: v }),
@@ -265,10 +297,22 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       },
       { cat: "home", label: t("s_gridGap"), desc: t("s_gridGap_desc"), render: () => Slider(c.gridGap, 12, 24, 2, "px", t("s_gridGap"), (v) => u({ gridGap: v })) },
       { cat: "home", label: t("s_density"), render: () => Segmented(c.dashboardDensity, [["compact", t("opt_compact")], ["comfortable", t("opt_comfortable")], ["spacious", t("opt_spacious")]], (v) => u({ dashboardDensity: v })) },
-      { cat: "home", label: t("s_borders"), render: () => Segmented(c.dashboardBorders, [["subtle", "Subtle"], ["none", "None"], ["prominent", "Prominent"]], (v) => u({ dashboardBorders: v })) },
-      { cat: "home", label: t("home.greeting.morning"), render: () => Switch(c.dashboardHeader.showGreeting, t("home.greeting.morning"), (v) => u({ dashboardHeader: { ...c.dashboardHeader, showGreeting: v } })) },
-      { cat: "home", label: t("cine_mode_clock"), render: () => Switch(c.dashboardHeader.showClock, t("cine_mode_clock"), (v) => u({ dashboardHeader: { ...c.dashboardHeader, showClock: v } })) },
-      { cat: "home", label: t("s_cineClockDate"), render: () => Switch(c.dashboardHeader.showDate, t("s_cineClockDate"), (v) => u({ dashboardHeader: { ...c.dashboardHeader, showDate: v } })) },
+      { cat: "home", label: t("home.set.font"), desc: t("home.set.font_desc"), render: () => Segmented(c.dashboardFont, [["sans", t("home.font.sans")], ["theme", t("home.font.theme")], ["mono", t("home.font.mono")]], (v) => u({ dashboardFont: v })) },
+      // Home -> Personalization (every option is independent)
+      { cat: "home", label: t("home.pers.title"), desc: "", render: () => h("span", { className: "ob-muted" }, "") },
+      { cat: "home", label: t("home.pers.dynamicGreetings"), desc: t("home.pers.dynamicGreetings_desc"), render: () => Switch(c.homePersonalization.dynamicGreetings, t("home.pers.dynamicGreetings"), (v) => up({ dynamicGreetings: v })) },
+      { cat: "home", label: t("home.pers.greetingStyle"), render: () => Segmented(c.homePersonalization.greetingStyle, [["minimal", t("home.pers.style.minimal")], ["friendly", t("home.pers.style.friendly")], ["expressive", t("home.pers.style.expressive")], ["custom", t("home.pers.style.custom")]], (v) => up({ greetingStyle: v })) },
+      { cat: "home", label: t("home.pers.customGreeting"), desc: t("home.pers.customGreeting_desc"), render: () => TextField(c.homePersonalization.customGreeting, "{greeting}, {name}", (v) => up({ customGreeting: v })) },
+      { cat: "home", label: t("home.pers.displayName"), desc: t("home.pers.displayName_desc"), render: () => TextField(c.homePersonalization.displayName, "", (v) => up({ displayName: v })) },
+      { cat: "home", label: t("home.pers.contextMessages"), desc: t("home.pers.contextMessages_desc"), render: () => Switch(c.homePersonalization.contextMessages, t("home.pers.contextMessages"), (v) => up({ contextMessages: v })) },
+      { cat: "home", label: t("home.pers.statsInGreeting"), desc: t("home.pers.statsInGreeting_desc"), render: () => Switch(c.homePersonalization.statsInGreeting, t("home.pers.statsInGreeting"), (v) => up({ statsInGreeting: v })) },
+      { cat: "home", label: t("home.pers.seasonal"), desc: t("home.pers.seasonal_desc"), render: () => Switch(c.homePersonalization.seasonal, t("home.pers.seasonal"), (v) => up({ seasonal: v })) },
+      { cat: "home", label: t("home.pers.holidays"), desc: t("home.pers.holidays_desc"), render: () => Switch(c.homePersonalization.holidays, t("home.pers.holidays"), (v) => up({ holidays: v })) },
+      { cat: "home", label: t("home.pers.atmosphere"), desc: t("home.pers.atmosphere_desc"), render: () => Switch(c.homePersonalization.atmosphere, t("home.pers.atmosphere"), (v) => up({ atmosphere: v })) },
+      { cat: "home", label: t("home.pers.contextRecs"), desc: t("home.pers.contextRecs_desc"), render: () => Switch(c.homePersonalization.contextRecs, t("home.pers.contextRecs"), (v) => up({ contextRecs: v })) },
+      { cat: "home", label: t("home.pers.preview"), render: () => greetingPreview(c.homePersonalization) },
+      { cat: "home", label: t("s_borders"), render: () => Segmented(c.dashboardBorders, [["subtle", t("home.border.subtle")], ["none", t("home.border.none")], ["prominent", t("home.border.prominent")]], (v) => u({ dashboardBorders: v })) },
+      { cat: "home", label: t("home.set.greeting"), render: () => Switch(c.dashboardHeader.showGreeting, t("home.set.greeting"), (v) => u({ dashboardHeader: { ...c.dashboardHeader, showGreeting: v } })) },
       // Artists / Albums / Playlists
       { cat: "artists", label: t("s_artistHeader"), render: () => Select(c.artistHeader, hdrOpts, t("s_artistHeader"), (v) => u({ artistHeader: v })) },
       { cat: "albums", label: t("s_albumHeader"), render: () => Select(c.albumHeader, hdrOpts, t("s_albumHeader"), (v) => u({ albumHeader: v })) },

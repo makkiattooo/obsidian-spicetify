@@ -14,36 +14,32 @@
   overflow-x: hidden;
 }
 
-/* Quick Obsidian Library shortcuts bar */
-.ob-lib-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ob-s1);
-  padding: var(--ob-s2) var(--ob-s3);
-  border-bottom: 1px solid var(--ob-border);
-}
-
-.ob-lib-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: var(--ob-radius-pill);
-  border: 1px solid var(--ob-border);
-  background-color: var(--ob-surface-2);
-  color: var(--ob-subtext);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease), border-color var(--ob-dur-fast) var(--ob-ease);
-}
-
-.ob-lib-chip:hover {
-  background-color: var(--ob-surface-3);
-  color: var(--ob-text);
-  border-color: var(--ob-border-strong);
-}
+/* Obsidian section in the library sidebar (src/navigation/sidebar.ts) */
+.ob-sb { margin: var(--ob-s2) var(--ob-s2) var(--ob-s1); padding: var(--ob-s1); border-radius: var(--ob-radius); background: var(--ob-surface-2); }
+.ob-sb-head, .ob-sb-item, .ob-sb-stats-head { display: flex; align-items: center; gap: var(--ob-s3); width: 100%; border: 0; background: transparent; color: var(--ob-subtext); font-family: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; border-radius: var(--ob-radius-sm); }
+.ob-sb-head { min-height: 36px; padding: 0 var(--ob-s2) 0 var(--ob-s3); color: var(--ob-text); }
+.ob-sb-head > svg:last-child, .ob-sb-stats-head > svg { margin-left: auto; transition: transform var(--ob-dur-fast) var(--ob-ease); transform: rotate(90deg); opacity: .7; }
+.ob-sb.is-collapsed .ob-sb-head > svg:last-child, .ob-sb-stats.is-collapsed .ob-sb-stats-head > svg { transform: none; }
+.ob-sb-title { letter-spacing: .01em; }
+.ob-sb.is-collapsed .ob-sb-body { display: none; }
+.ob-sb-nav { display: flex; flex-direction: column; gap: 1px; }
+.ob-sb-item { min-height: 36px; padding: 0 var(--ob-s3); }
+.ob-sb-item.is-sub { color: var(--ob-muted); font-weight: 500; }
+.ob-sb-item:hover, .ob-sb-head:hover, .ob-sb-stats-head:hover { background: var(--ob-surface-3); color: var(--ob-text); }
+.ob-sb-item.is-active { background: var(--ob-accent-soft, var(--ob-surface-3)); color: var(--ob-accent); }
+.ob-sb-item:focus-visible, .ob-sb-head:focus-visible, .ob-sb-stats-head:focus-visible { outline: 2px solid var(--ob-accent); outline-offset: -2px; }
+.ob-sb-stats { margin-top: var(--ob-s1); padding-top: var(--ob-s1); border-top: 1px solid var(--ob-border); }
+.ob-sb-stats-head { min-height: 28px; padding: 0 var(--ob-s2) 0 var(--ob-s3); font-size: 11.5px; color: var(--ob-muted); }
+.ob-sb-stat-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(auto-fit, minmax(0, 1fr)); gap: var(--ob-s2); padding: var(--ob-s1) var(--ob-s3) var(--ob-s2); }
+.ob-sb-stats.is-collapsed .ob-sb-stat-grid { display: none; }
+.ob-sb-stat { display: flex; flex-direction: column; min-width: 0; }
+.ob-sb-stat-label { font-size: 11px; color: var(--ob-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-sb-val { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ob-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-sb[data-history="off"] .ob-sb-val { color: var(--ob-muted); }
+/* Native library rail (icons only): the section keeps its navigation as icons and drops labels/statistics */
+html[data-ob-left-icons] .ob-sb { margin-inline: var(--ob-s1); padding: 2px; }
+html[data-ob-left-icons] .ob-sb-label, html[data-ob-left-icons] .ob-sb-stats, html[data-ob-left-icons] .ob-sb-head > svg:last-child { display: none; }
+html[data-ob-left-icons] .ob-sb-head, html[data-ob-left-icons] .ob-sb-item { justify-content: center; padding: 0; }
 
 /* Row polish, artwork sizing & density */
 .main-yourLibraryX-listItem {
@@ -98,7 +94,6 @@ html[data-ob-hide-podcasts="true"] section[aria-label*="podcast"] {
   display: none;
 }
 
-.ob-lib-chip.is-icon { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: var(--ob-radius-sm); border-color: transparent; background: transparent; }
 
 /* Library tabs (drive the native chips; native chip strip stays in the DOM, hidden) */
 .ob-native-chips { position: absolute !important; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }

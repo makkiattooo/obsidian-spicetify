@@ -1,5 +1,33 @@
 # Changelog
 
+## 6.1.0-beta.2 — Home, sidebars and live analytics (pre-release)
+
+**Home**
+- Obsidian Home presentation rebuilt (`styles/10-home.css`, `src/dashboard/kit.ts`, `chart.ts`, `picker.ts`, `dialog.ts`). Root cause of the transparent dialogs and gray cards: `--ob-s1..s8` are spacing tokens, not surfaces.
+- Obsidian Home is the default after install/upgrade (one-time migration of a persisted "native" mode); Native Home remains an explicit opt-out in Settings -> Home and is never overwritten on later starts. Existing layouts are preserved.
+- Clean header with greeting and short context line (7 time-of-day periods, seasonal/holiday variants, 8 greetings each); no date, weekday or clock in the header. Optional atmosphere and a "Context picks" module built only from your library and local history. Settings -> Home -> Personalization.
+- Module library shows an individual, localized description for each of the 50 modules, plus default/minimum size, option count and an availability note when local history is off.
+- Charts fixed (bar heights, range chips), unified typography (proportional default, monospace only for numbers).
+
+**Live analytics and performance**
+- Today's listening, rankings and streaks include the track that is playing right now; no waiting for a play to finish.
+- IndexedDB `obsidian-history` v5: `events`, `daily_agg`, `entity_agg` (per day/artist/track/album rows, maintained in the same transaction as each event), `meta`. Non-destructive migration; aggregates are rebuilt from events when needed.
+- Large windows (> 5000 estimated events) are computed in a Web Worker (started from a Blob URL, reads IndexedDB itself). Requests are deduplicated, cancelled when superseded, and fall back to the main thread if workers are unavailable.
+- One shared analytics service feeds Home, Insights, both sidebars, mini player, Cinematic and the dock.
+
+**Sidebars**
+- Left sidebar: collapsible "Obsidian" section (Home, Insights, History, Smart Shuffle, Settings, Customize Home) with active state and live stats (today's time, qualified plays, streak). Items, stats and streak are configurable; icon-only rail supported.
+- Right sidebar (Now Playing): optional sections This track, This artist, Recent tracks by this artist, This session, Activity. Order, visibility and collapsed state are configurable and persisted. Unknown data shows "—", never an invented zero.
+
+**Native UI**
+- Add to playlist is one surface (generic context-menu card no longer nests in the form). Context menus, sort picker and profile menu share one surface. Toasts are measured against the real player (14 px clearance, centred over the main view).
+- One authoritative playback duration (stream length) in Home, dock and Cinematic.
+
+**Localization**
+- 15 languages with full key parity; all new strings, greetings, sidebar texts and 50 module descriptions translated (machine-assisted drafts, native review welcome - see docs/TRANSLATING.md).
+
+**Tests**: 118 unit/integration tests (aggregates equal the reference analytics; live overlay; worker request protocol; config migrations; key parity; module descriptions in all 15 locales).
+
 ## 6.1.0-beta.1 — Home & Insights Update
 
 Major feature release introducing **Obsidian Home** (modular customizable dashboard) and **Obsidian Insights** (local listening analytics).

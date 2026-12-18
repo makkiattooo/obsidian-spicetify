@@ -91,9 +91,26 @@ Developed and manually verified on: Windows 11, Spotify Desktop `1.3.14.3042`, S
 
 Open **Settings** with the gear button in the top bar or `Alt+O`. The *Basic* view shows the common options; *Advanced* shows everything. Settings can be exported and imported as JSON (imports are validated). The runtime exposes `window.__OBSIDIAN__` in Spotify's DevTools: `diagnostics()` (versions, layout measurements, queue state, counters; contains no tokens) and `hitTest()`.
 
+## Customizing Home and the sidebars
+
+- **Edit layout:** Home -> *Customize* (or the left sidebar's *Customize Home*). Drag modules, resize from the corner, use arrow keys / Shift+arrow to move and resize, Delete to remove; Undo/Redo, duplicate, lock, and *Cancel* to discard. Presets and JSON import/export are in the same menu. Your own layout is never replaced automatically.
+- **Module library:** *Add module* lists all 50 modules with a description, default and minimum size, and a note when a module needs local history.
+- **Home mode:** Settings -> Home -> Obsidian Dashboard (default), Hybrid, or Native Spotify Home. Personalization (greeting, atmosphere, context picks) is in the same page.
+- **Left sidebar:** Settings -> Layout -> Obsidian section (items, statistics, streak). **Right sidebar:** Settings -> Center -> Now Playing sections (enable, collapse, reorder).
+- **Insights and analytics:** everything is computed locally from your listening history (Settings -> History to turn it off or export/delete). Genre statistics are not shown because Spotify exposes no reliable genre data.
+
+## Troubleshooting and rollback
+
+- Nothing changes after update: `spicetify apply`; if Spotify was started with a debug flag, restart it normally.
+- Home shows the native page: Settings -> Home -> choose *Obsidian Dashboard*.
+- Roll back: `spicetify config current_theme <previous>` or reinstall the previous release ZIP; your history database (`obsidian-history`) is upgraded in place and older releases ignore the new store.
+
 ## Known limitations
 
-- Beta quality; verified mainly on one Windows machine and one Spotify account.
+- Beta quality; verified mainly on one Windows machine and one Spotify account (Spotify desktop, Polish locale, one display scale).
+- 6.1.0-beta.2 was visually verified in the real client only in part: Home, Insights entry, both sidebars, popovers and toasts were; every module in every language, CJK layouts, other display scales and narrow windows were not exhaustively reviewed. Screenshots in `docs/screenshots` predate 6.1 (no public demo-data screenshots of the new Home were produced).
+- Analytics benchmarks: measured in the client at 10k and 100k events (one machine). A 1M-event run was only done as a Node-side compute benchmark (about 5.4 s on the main thread, about 780 MB heap), not in the client; very large histories are slower on first open.
+- Module descriptions and sidebar texts for non-English languages are machine-assisted drafts.
 - Spotify offers no API to unpin library items, to anchor its native popovers to custom controls, or to follow/unfollow artists from the Playback Center, so these are not provided.
 - The Picture-in-Picture mini player needs a click to open and its window dragging/vertical layout were not verified.
 - Moving playback to another Spotify Connect device is implemented but was not exercised during testing.

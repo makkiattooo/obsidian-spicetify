@@ -48,3 +48,12 @@ Obsidian/
 - **Metadata**: `artistInfo` / `albumInfo` via `Spicetify.GraphQL` (monthly listeners, bio, verified only when `profile.verified === true`, year/type/tracks/duration); never invented.
 - **Performance rule**: no `:has()` page selectors over live virtualised lists (measured ~60–147 ms → ~7 ms median frame in a 684-track scroll test); route kind is a root attribute (`data-ob-route`).
 - **Limitations**: Spotify exposes no API to unpin library items; native popovers cannot be re-anchored (hence the custom Connect picker); Document PiP needs a user gesture; follow/unfollow of artists is not implemented.
+
+## 6.1.0-beta.2 additions
+
+- `src/history/`: `db.ts` (IndexedDB v5: events, daily_agg, entity_agg, meta), `aggregates.ts` (pure entity-aggregate maths), `service.ts` (live overlay, dedupe, throttle, worker delegation, rankings/header/track/artist/session stats), `worker.ts` + `workerClient.ts` (analytics worker, bundled to a string and started from a Blob URL), `bench.ts` (disposable-database benchmark, opt-in via `window.__OBSIDIAN__.bench(n)`).
+- `src/dashboard/`: grid engine, module registry (50 modules), `kit.ts` (shared UI atoms), `chart.ts`, `picker.ts` (module library), `dialog.ts`, `morph.ts`. Presentation lives in `styles/10-home.css` (`oh-*` classes).
+- `src/home/`: context engine (periods, seasons, injectable clock) and header controller.
+- `src/navigation/sidebar.ts` (left Obsidian section), `src/navigation/toasts.ts` (ToastDock), `src/queue/insights.ts` (right sidebar sections).
+- Data flow: tracker -> `HistoryService` (live overlay + IndexedDB) -> subscribers (Home modules, Insights, sidebars, dock). Heavy windows go through the worker; small ones through the exact in-memory path.
+- Bundle: `scripts/build.mjs` builds the worker first and injects it with an esbuild `define`.
