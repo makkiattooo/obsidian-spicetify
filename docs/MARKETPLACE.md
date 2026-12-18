@@ -39,3 +39,28 @@ Tested in the real Spotify client, installing only through Marketplace: discover
 **Prerequisite (not a bug):** Marketplace requires `current_theme = marketplace` in `config-xpui.ini`. With any other value (for example `Obsidian` after a manual install) the install button toggles but nothing is applied. This affects every Marketplace theme; the README documents the commands.
 
 Marketplace lists repositories 100 per page sorted by stars, so a new repository with no stars appears after "Load more" or when searching for its name.
+
+## Finding Obsidian in Marketplace (discoverability)
+
+How Marketplace finds themes (Spicetify Marketplace source, `CustomApps/marketplace`, version as installed in beta.2 testing):
+
+- It asks the GitHub search API for `topic:spicetify-themes` with `per_page=100`, and sorts by the **Sort by** option. The default is **stars**; the other options (newest, last updated, oldest, most stale, A–Z, Z–A) map to GitHub's `updated` sort.
+- It loads **one page of 100 results** at a time. The search box only filters the cards that are already loaded, so a repository on a later page cannot be found by searching until **Load more** brings it in.
+- The sort choice is remembered on the user's machine.
+
+Measured on 18 Dec 2026 with the same query Marketplace sends (287 repositories carry the topic):
+
+| Sort | Obsidian position | Visible on first page without Load more |
+| --- | --- | --- |
+| Stars (default) | not in the first 100 | No |
+| Last updated | 1st | Yes |
+
+Obsidian appears first only while it stays the most recently updated repository. Every push moves it up, and other theme updates push it down again.
+
+**Workaround for users (no Load more needed):** open Marketplace → Themes, choose the sort option for last updated, then search "Obsidian". If the card is not there, press Load more once.
+
+**Not possible from our side:** sorting by stars would need organic stars. We do not buy or solicit them. Repository topics stay as they are: `spicetify-themes` is the only topic and it is the one Marketplace uses.
+
+**Upstream limitation (requires a Marketplace change):** search does not query GitHub; it only filters loaded cards. Upstream issue #1170 ("Extension not appearing … (topic tag is set)") was closed with the answer that the user should check "load more" or search. A fix would be a server-side or per-query search in Marketplace.
+
+**Deep links:** Marketplace has no install link or per-theme route in the version tested (the only route is `/marketplace`). Users must open the card, so the README links to the repository and the release instead.

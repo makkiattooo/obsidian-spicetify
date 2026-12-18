@@ -57,7 +57,7 @@ Obsidian does not require Node.js or npm.
 
 ### Installing through Marketplace
 
-Obsidian is listed in Spicetify Marketplace (Marketplace → Themes → search "Obsidian", open the card and press Install). Marketplace only applies themes when Spicetify is configured for it; otherwise it reports *"Set current_theme in config-xpui.ini to marketplace to install themes using Marketplace"* and nothing is applied. Run once:
+Obsidian is listed in Spicetify Marketplace. Open Marketplace → Themes, choose the sort option for **last updated** (the default sorts by stars and Obsidian is not on the first page), then search "Obsidian" and open the card. If it is not there, press **Load more** once. Then press Install. Marketplace only applies themes when Spicetify is configured for it; otherwise it reports *"Set current_theme in config-xpui.ini to marketplace to install themes using Marketplace"* and nothing is applied. Run once:
 
 ```powershell
 spicetify config current_theme marketplace
