@@ -36,7 +36,7 @@ Screenshots were taken from the running application (English interface, Cascadia
 
 ## Installation (Windows, PowerShell)
 
-1. Download `obsidian-6.0.0-beta.1.zip` from the **Releases** page of this repository and extract it.
+1. Download `obsidian-6.0.0-beta.1.zip` from the [Releases](https://github.com/makkiattooo/obsidian-spicetify/releases) page and extract it.
 2. In PowerShell, from the extracted folder:
 
    ```powershell
@@ -53,7 +53,7 @@ spicetify config current_theme Obsidian color_scheme Obsidian inject_css 1 repla
 spicetify backup apply
 ```
 
-Obsidian does not require Node.js or npm. Marketplace installation is planned after the beta; see `docs/MARKETPLACE.md`.
+Obsidian does not require Node.js or npm. **Spicetify Marketplace:** once the repository topic is indexed, Obsidian appears under Marketplace → Themes. Marketplace installs `user.css`, `color.ini` and the hosted `theme.js` (see `docs/MARKETPLACE.md`).
 
 ## Updating
 
@@ -90,7 +90,7 @@ Open **Settings** with the gear button in the top bar or `Alt+O`. The *Basic* vi
 
 ## Reporting bugs
 
-Open an issue on this repository with your Obsidian, Spotify and Spicetify versions, steps to reproduce and, if possible, the output of `await window.__OBSIDIAN__.diagnostics()` from Spotify's DevTools (it contains no credentials). See `CONTRIBUTING.md`.
+Open an [issue](https://github.com/makkiattooo/obsidian-spicetify/issues) with your Obsidian, Spotify and Spicetify versions, steps to reproduce and, if possible, the output of `await window.__OBSIDIAN__.diagnostics()` from Spotify's DevTools (it contains no credentials). See `CONTRIBUTING.md`.
 
 ## Privacy
 

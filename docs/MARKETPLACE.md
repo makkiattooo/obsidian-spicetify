@@ -6,13 +6,13 @@ Checked against the official wiki page "Publishing to Marketplace" (https://gith
 
 | Requirement (from the wiki) | Status |
 |---|---|
-| Public GitHub repository | **Pending** (repository not published yet) |
-| Repository topic `spicetify-themes` | **Pending**: add it when the repository is created |
+| Public GitHub repository | **Done**: https://github.com/makkiattooo/obsidian-spicetify |
+| Repository topic `spicetify-themes` | Added after the assets were public |
 | `manifest.json` in the root with theme keys `name`, `description`, `preview`, `usercss`, `schemes`, `readme` (all required); optional `include`, `branch`, `authors`, `tags` | **Done**. `manifest.json` uses only these keys (`scripts/verify.mjs` enforces it) |
 | `preview`: image path relative to the repository root | **Done**: `docs/screenshots/desktop.png` (a screenshot of the running theme) |
 | `usercss` / `schemes` | **Done**: `user.css`, `color.ini` (scheme `[Obsidian]`, all standard keys) |
-| `include`: array of extension URLs ("GitHub RAW links will **not** work, use GitHub Pages URL") | **Pending, see below** |
-| `authors` (optional; repository owner is used when absent) | Omitted on purpose |
+| `include`: array of extension URLs ("GitHub RAW links will **not** work, use GitHub Pages URL") | **Done**: `https://makkiattooo.github.io/obsidian-spicetify/theme.js` (GitHub Pages, branch deployment, no workflows) |
+| `authors` (optional; repository owner is used when absent) | `makkiattooo` |
 
 ## `theme.js` and `include`
 
@@ -22,7 +22,7 @@ Obsidian's behaviour (layout engine, Playback Center, cinematic mode…) lives i
 2. Add to `manifest.json`: `"include": ["https://<owner>.github.io/<repo>/theme.js"]`.
 3. Confirm the URL serves `theme.js` with a JavaScript content type, then submit.
 
-Without `include`, a Marketplace install would apply only the CSS and color scheme (no Playback Center, cinematic mode, layout engine, etc.), so do not submit before this is done and tested. The manifest in this repository intentionally omits `include` because the final URL is unknown; it cannot be filled in without inventing it.
+Without `include`, a Marketplace install would apply only the CSS and color scheme (no Playback Center, cinematic mode, layout engine, etc.), so do not submit before this is done and tested. The manifest in this repository now carries that URL. Re-run the steps above if the repository is renamed or moved.
 
 ## Fonts
 

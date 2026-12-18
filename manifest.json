@@ -12,5 +12,14 @@
     "oled",
     "minimal",
     "layout"
+  ],
+  "include": [
+    "https://makkiattooo.github.io/obsidian-spicetify/theme.js"
+  ],
+  "authors": [
+    {
+      "name": "makkiattooo",
+      "url": "https://github.com/makkiattooo"
+    }
   ]
 }
