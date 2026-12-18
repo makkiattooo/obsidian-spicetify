@@ -3916,24 +3916,37 @@
   }
 
   // src/miniplayer/mini.ts
+  var SIZE_KEY = "obsidian:mini-size";
   var CSS = `
 :root{color-scheme:dark}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;background:var(--bg);color:var(--text);font:13px/1.3 "Segoe UI Variable Text","Segoe UI",sans-serif;overflow:hidden;user-select:none}
-.mp{display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;gap:10px 14px;height:100%;padding:14px}
-.mp-art{grid-row:1/2;width:84px;height:84px;border-radius:10px;object-fit:cover;background:var(--s2)}
-.mp-info{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px}
-.mp-title{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mp-artist{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mp-ctl{display:flex;align-items:center;gap:4px;margin-top:6px}
-.mp button{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:var(--text);cursor:pointer}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;overflow:hidden;user-select:none;-webkit-app-region:drag}
+button,input{-webkit-app-region:no-drag}
+.mp{--art:clamp(64px,min(46vh,34vw),240px);--fs:clamp(12px,min(3.4vh,2.6vw),20px);height:100%;display:grid;grid-template-columns:var(--art) 1fr;grid-template-rows:1fr auto;gap:calc(var(--fs)*.7) calc(var(--fs)*1.1);padding:calc(var(--fs)*1.1);font-size:var(--fs)}
+.mp-art{width:var(--art);height:var(--art);border-radius:calc(var(--fs)*.7);object-fit:cover;background:var(--s2);align-self:center;-webkit-app-region:drag}
+.mp-info{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.15em}
+.mp-title{font-size:1.15em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-artist{color:var(--sub);font-size:.95em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-ctl{display:flex;align-items:center;gap:.2em;margin-top:.5em}
+.mp button{display:grid;place-items:center;width:2.4em;height:2.4em;border:0;border-radius:.6em;background:transparent;color:var(--text);cursor:pointer}
 .mp button:hover{background:var(--s2)}
+.mp button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .mp button.on{color:var(--accent)}
-.mp button.play{width:40px;height:40px;border-radius:50%;background:var(--text);color:var(--bg)}
+.mp button.play{width:2.8em;height:2.8em;border-radius:50%;background:var(--text);color:var(--bg)}
 .mp button.play:hover{background:var(--text);opacity:.88}
-.mp-bar{grid-column:1/3;display:flex;align-items:center;gap:8px;color:var(--sub);font-size:11px;font-variant-numeric:tabular-nums}
-.mp-bar input{flex:1;height:4px;accent-color:var(--text);cursor:pointer}
-svg{width:22px;height:22px;fill:currentColor}
+.mp-vol{display:flex;align-items:center;gap:.2em;margin-inline-start:auto;color:var(--sub)}
+.mp-vol input{width:5.5em}
+.mp-bar{grid-column:1/3;display:flex;align-items:center;gap:.6em;color:var(--sub);font-size:.8em;font-variant-numeric:tabular-nums}
+.mp-bar input{flex:1;cursor:pointer}
+input[type=range]{-webkit-appearance:none;appearance:none;height:.3em;border-radius:1em;background:linear-gradient(to right,var(--text) var(--p,0%),var(--s3) var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:.9em;height:.9em;border-radius:50%;background:var(--text);opacity:0;transition:opacity .12s}
+input[type=range]:hover::-webkit-slider-thumb,input[type=range]:focus-visible::-webkit-slider-thumb{opacity:1}
+svg{width:1.5em;height:1.5em;fill:currentColor}
+/* tall window: stack, big artwork */
+@media (max-aspect-ratio:1/1){.mp{grid-template-columns:1fr;grid-template-rows:1fr auto auto;--art:clamp(64px,min(52vh,86vw),420px)}.mp-art{justify-self:center}.mp-bar{grid-column:1}.mp-info{align-items:center;text-align:center}.mp-title,.mp-artist{max-width:100%}.mp-ctl{justify-content:center}.mp-vol{display:none}}
+/* small window: artwork + title + transport only */
+@media (max-height:130px){.mp-artist,.mp-vol,.mp-bar span{display:none}.mp{--art:clamp(48px,70vh,96px)}}
+@media (max-width:300px) and (min-aspect-ratio:1/1){.mp-vol,.mp-art{display:none}.mp{grid-template-columns:1fr}.mp-bar{grid-column:1}}
 `;
   var MiniPlayer = class _MiniPlayer {
     win = null;
@@ -3962,7 +3975,7 @@ svg{width:22px;height:22px;fill:currentColor}
         return false;
       }
       try {
-        const pip = await window.documentPictureInPicture.requestWindow({ width: 400, height: 168 });
+        const pip = await window.documentPictureInPicture.requestWindow(this.savedSize());
         this.win = pip;
         this.build(pip.document);
         pip.addEventListener("pagehide", () => this.teardown());
@@ -3973,21 +3986,51 @@ svg{width:22px;height:22px;fill:currentColor}
         return false;
       }
     }
+    savedSize() {
+      try {
+        const v = JSON.parse(localStorage.getItem(SIZE_KEY) || "null");
+        if (v && v.width >= 200 && v.height >= 90) return { width: Math.round(v.width), height: Math.round(v.height) };
+      } catch {
+      }
+      return { width: 420, height: 180 };
+    }
     build(doc) {
       const rs = getComputedStyle(document.documentElement);
       const v = (n, f) => rs.getPropertyValue(n).trim() || f;
       const style = doc.createElement("style");
-      style.textContent = `:root{--bg:${v("--ob-bg", "#121214")};--s2:${v("--ob-surface-2", "#1d1d21")};--text:${v("--ob-text", "#f4f4f5")};--sub:${v("--ob-subtext", "#a1a1aa")};--accent:${v("--ob-accent", "#d4d4d8")}}${CSS}`;
+      style.textContent = `:root{--bg:${v("--ob-bg", "#121214")};--s2:${v("--ob-surface-2", "#1d1d21")};--text:${v("--ob-text", "#f4f4f5")};--sub:${v("--ob-subtext", "#a1a1aa")};--accent:${v("--ob-accent", "#d4d4d8")};--s3:${v("--ob-surface-3", "#26262b")}}${CSS}`;
       doc.head.append(style);
       doc.title = "Obsidian";
+      const win = doc.defaultView;
+      let rz = null;
+      win?.addEventListener("resize", () => {
+        if (rz) clearTimeout(rz);
+        rz = setTimeout(() => {
+          try {
+            localStorage.setItem(SIZE_KEY, JSON.stringify({ width: win.innerWidth, height: win.innerHeight }));
+          } catch {
+          }
+        }, 300);
+      });
+      doc.addEventListener("keydown", (e) => {
+        if (e.key === " " && e.target?.tagName !== "BUTTON") {
+          e.preventDefault();
+          this.platform.togglePlay();
+        } else if (e.key === "ArrowRight" && e.altKey) this.platform.next();
+        else if (e.key === "ArrowLeft" && e.altKey) this.platform.prev();
+      });
       const art = h("img", { class: "mp-art", alt: "" });
       const title = h("div", { class: "mp-title" }, "");
       const artist = h("div", { class: "mp-artist" }, "");
-      const btn = (name, label, fn, cls = "") => h("button", { type: "button", class: cls, title: label, "aria-label": label, onClick: fn }, icon(name, { size: 24, fill: name === "play" || name === "prev" || name === "next" }));
+      const btn = (name, label, fn, cls = "") => h("button", { type: "button", class: cls, title: label, "aria-label": label, onClick: fn }, icon(name, { size: 24, fill: name === "play" || name === "prev" || name === "next" || name === "favorite" }));
       const shuf = btn("shuffle", t("dock_shuffle"), () => this.platform.toggleShuffle());
       const playBtn = btn("play", t("dock_play"), () => this.platform.togglePlay(), "play");
       const rep = btn("repeat", t("dock_repeat_off"), () => this.platform.cycleRepeat());
       const ctl = h("div", { class: "mp-ctl" }, shuf, btn("prev", t("dock_prev"), () => this.platform.prev()), playBtn, btn("next", t("dock_next"), () => this.platform.next()), rep);
+      const heart = btn("favorite", t("dock_favorite_add"), () => this.platform.toggleHeart());
+      const vol = h("input", { type: "range", min: 0, max: 100, value: 100, "aria-label": t("dock_volume") });
+      vol.addEventListener("input", () => this.platform.setVolume(Number(vol.value) / 100));
+      ctl.append(heart, h("div", { class: "mp-vol" }, icon("volume", { size: 20 }), vol));
       const cur = h("span", null, "0:00");
       const tot = h("span", null, "0:00");
       const seek = h("input", { type: "range", min: 0, max: 1e3, value: 0, "aria-label": t("dock_seek") });
@@ -4016,11 +4059,17 @@ svg{width:22px;height:22px;fill:currentColor}
         rep.classList.toggle("on", s.repeat > 0);
         const rsvg = rep.querySelector("svg");
         if (rsvg) setIcon(rsvg, s.repeat === 2 ? "repeatOne" : "repeat", s.repeat > 0);
+        heart.classList.toggle("on", !!s.heart);
+        if (doc.activeElement !== vol) {
+          vol.value = String(Math.round(s.volume * 100));
+          vol.style.setProperty("--p", `${vol.value}%`);
+        }
         const p = this.platform.progress();
         const d = this.platform.duration();
         setText(cur, formatClock(p));
         setText(tot, formatClock(d));
         if (!seeking && d > 0) seek.value = String(Math.round(p / d * 1e3));
+        seek.style.setProperty("--p", `${Number(seek.value) / 10}%`);
       };
       sync();
       this.timer = setInterval(sync, 500);
@@ -4854,7 +4903,6 @@ svg{width:22px;height:22px;fill:currentColor}
           IconButton("cinematic", t("center_open_cinematic"), () => this.cb.openCinematic(), { size: 16 }),
           IconButton("swap", t("layout_swap"), () => this.layout.swapSidebars(), { size: 16 }),
           IconButton("fullscreen", t("layout_right_expand"), () => this.layout.toggleMaximize("right"), { size: 16 }),
-          IconButton("openNew", t("center_native_fallback"), () => this.toggleNativeMode(), { size: 16 }),
           IconButton("rightClose", t("layout_right_collapse"), () => this.layout.toggleRight(), { size: 16 })
         );
         const head = h("div", { class: "ob-center-head", title: t("layout_swap") }, tabs, actions);

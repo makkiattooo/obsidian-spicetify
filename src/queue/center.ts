@@ -175,7 +175,6 @@ export class PlaybackCenter {
         IconButton("cinematic", t("center_open_cinematic"), () => this.cb.openCinematic(), { size: 16 }),
         IconButton("swap", t("layout_swap"), () => this.layout.swapSidebars(), { size: 16 }),
         IconButton("fullscreen", t("layout_right_expand"), () => this.layout.toggleMaximize("right"), { size: 16 }),
-        IconButton("openNew", t("center_native_fallback"), () => this.toggleNativeMode(), { size: 16 }),
         IconButton("rightClose", t("layout_right_collapse"), () => this.layout.toggleRight(), { size: 16 }),
       );
 

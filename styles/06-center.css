@@ -299,3 +299,19 @@ html[data-ob-center-active="true"] .Root__right-sidebar > :not(.ob-center):not(.
 .ob-np-chip:hover { background-color: var(--ob-surface-3); }
 .ob-np-chip .ob-np-link-ic, .ob-np-chip .ob-np-link-art { width: 28px; height: 28px; background-color: var(--ob-surface-3); }
 .ob-np-chip-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Queue: rows keep their full width; hover actions float over the duration instead of reserving space */
+.ob-queue-row { position: relative; padding: 6px var(--ob-s2); min-height: 52px; }
+.ob-queue-title { font-weight: 600; }
+.ob-queue-dur { flex: none; min-width: 34px; text-align: end; }
+.ob-queue-actions {
+  position: absolute; inset-block: 0; inset-inline-end: 4px;
+  align-items: center; padding-inline-start: 24px; opacity: 0; pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--ob-surface-2) 24px);
+}
+.ob-queue-row:hover .ob-queue-actions, .ob-queue-row:focus-within .ob-queue-actions { opacity: 1; pointer-events: auto; }
+.ob-queue-row:hover .ob-queue-dur, .ob-queue-row:focus-within .ob-queue-dur { opacity: 0; }
+.ob-queue-summary { padding-bottom: var(--ob-s2); border-bottom: 1px solid var(--ob-border-subtle); margin-bottom: var(--ob-s2); }
+.ob-queue-summary .ob-badge { background: transparent; padding: 0; border: 0; font-size: 12px; color: var(--ob-subtext); }
+.ob-queue-summary .ob-badge.is-warn { color: var(--ob-muted); }
+.ob-center-body .ob-card-title { margin-top: var(--ob-s3); padding-inline: var(--ob-s2); }
