@@ -245,7 +245,7 @@ export const DEFAULT_CONFIG: Config = {
   cinematicBrightness: 0.5,
   cinematicBlur: 48,
   cinematicFullscreen: false,
-  cinematicIslandStyle: "transparent",
+  cinematicIslandStyle: "glass",
   cinematicIslandOpacity: 0.35,
   cinematicClockFormat: "24h",
   cinematicClockSeconds: false,
