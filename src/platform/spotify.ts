@@ -6,6 +6,7 @@
 import { Emitter, type Disposer } from "../core/lifecycle.ts";
 import { normalizeTrack, trackId, type Track } from "./track.ts";
 import { q, type SelectorKey } from "./selectors.ts";
+import { buildQueueModel, type QueueModel } from "../queue/parse.ts";
 
 const S = (): any => (globalThis as any).Spicetify;
 
@@ -26,6 +27,7 @@ export interface QueueSnapshot {
   current: Track | null;
   next: Track[];
   prev: Track[];
+  model: QueueModel;
 }
 
 export interface LyricLine {
@@ -129,10 +131,20 @@ export class SpotifyPlatform {
     // Queue change notifications: PlayerAPI event emitter where present.
     const ev = s?.Platform?.PlayerAPI?._events;
     if (typeof ev?.addListener === "function") {
-      const onUpd = () => this.refreshQueue();
+      // Queue/shuffle/repeat/context changes all arrive here; coalesce bursts, signature-dedupe emits.
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const onUpd = () => {
+        if (timer) return;
+        timer = setTimeout(() => { timer = null; this.refreshQueue(); }, 120);
+      };
       try {
         ev.addListener("queue_update", onUpd);
-        this.unsubs.push(() => ev.removeListener?.("queue_update", onUpd));
+        ev.addListener("update", onUpd);
+        this.unsubs.push(() => {
+          if (timer) clearTimeout(timer);
+          ev.removeListener?.("queue_update", onUpd);
+          ev.removeListener?.("update", onUpd);
+        });
       } catch {
         /* not supported in this client build */
       }
@@ -237,9 +249,15 @@ export class SpotifyPlatform {
     const Q = s?.Queue;
     const map = (arr: any[]) => (Array.isArray(arr) ? arr : []).filter((x) => !x?.removed?.length && !x?.blocked?.length).map(normalizeTrack).filter((t): t is Track => !!t && !t.uri.startsWith("spotify:delimiter"));
     if (Q) {
-      return { current: normalizeTrack(Q.track) ?? this.snapshot().track, next: map(Q.nextTracks), prev: map(Q.prevTracks) };
+      return this.finishQueue(normalizeTrack(Q.track) ?? this.snapshot().track, map(Q.nextTracks), map(Q.prevTracks));
     }
-    return { current: this.snapshot().track, next: [], prev: [] };
+    return this.finishQueue(this.snapshot().track, [], []);
+  }
+
+  /** Strips the current occurrence from the upcoming list and builds the classified model. */
+  private finishQueue(current: Track | null, rawNext: Track[], prev: Track[]): QueueSnapshot {
+    const model = buildQueueModel(current, rawNext, this.snapshot().repeat);
+    return { current, next: model.upcoming, prev, model };
   }
 
   /** Re-reads the queue (preferring whichever of Spicetify.Queue or PlayerAPI.getQueue actually has tracks). */
@@ -253,12 +271,12 @@ export class SpotifyPlatform {
         const map = (arr: any[]) => (Array.isArray(arr) ? arr : []).map(normalizeTrack).filter((t): t is Track => !!t && !t.uri.startsWith("spotify:delimiter"));
         const next = [...map(r?.queued), ...map(r?.nextUp)];
         const current = normalizeTrack(r?.current) ?? snap.current;
-        if (next.length > 0 || current) snap = { current, next, prev: map(r?.prevTracks) };
+        if (next.length > 0 || current) snap = this.finishQueue(current, next, map(r?.prevTracks));
       } catch {
         /* keep sync snapshot */
       }
     }
-    const sig = `${snap.current?.uri}|${snap.next.map((t) => t.uid ?? t.uri).join(",")}`;
+    const sig = `${snap.current?.uid ?? snap.current?.uri}|${this.snapshot().repeat}|${snap.next.map((t) => t.uid ?? t.uri).join(",")}`;
     if (sig !== this.lastQueueSig) {
       this.lastQueueSig = sig;
       this.events.emit("queue", snap);

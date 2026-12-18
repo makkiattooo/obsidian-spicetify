@@ -1,4 +1,4 @@
-/* Obsidian 5.1.1 for Spicetify — compiled from src/ (do not edit; run npm run build). MIT. Icons: Material Symbols (Apache-2.0). */
+/* Obsidian 5.2.0 for Spicetify — compiled from src/ (do not edit; run npm run build). MIT. Icons: Material Symbols (Apache-2.0). */
 "use strict";
 (() => {
   // src/core/lifecycle.ts
@@ -1369,6 +1369,47 @@
     return t2.artists.map((a) => a.name).join(", ");
   }
 
+  // src/queue/parse.ts
+  function sectionOf(t2) {
+    const p = (t2.provider ?? "").toLowerCase();
+    if (p === "queue") return "queue";
+    if (p === "autoplay" || p === "recommendation" || p === "radio") return "autoplay";
+    return "context";
+  }
+  function buildQueueModel(current2, rawNext, repeatMode = 0) {
+    const upcoming = [];
+    let dropped = 0;
+    rawNext.forEach((t2, i) => {
+      if (current2) {
+        const sameUid = !!t2.uid && !!current2.uid && t2.uid === current2.uid;
+        const uidUnknown = !t2.uid || !current2.uid;
+        const headDuplicate = i === 0 && dropped === 0 && uidUnknown && t2.uri === current2.uri && repeatMode !== 2 && sectionOf(t2) !== "queue";
+        if (sameUid || headDuplicate) {
+          dropped++;
+          return;
+        }
+      }
+      upcoming.push(t2);
+    });
+    const queued = upcoming.filter((t2) => sectionOf(t2) === "queue");
+    const autoplay = upcoming.filter((t2) => sectionOf(t2) === "autoplay");
+    const context = upcoming.filter((t2) => sectionOf(t2) === "context");
+    const sum = (a) => a.reduce((n, t2) => n + (t2.durationMs || 0), 0);
+    const next = upcoming[0] ?? null;
+    return {
+      current: current2,
+      queued,
+      context,
+      autoplay,
+      upcoming,
+      next,
+      nextSection: next ? sectionOf(next) : null,
+      droppedCurrent: dropped,
+      totalMs: sum(upcoming),
+      queuedMs: sum(queued)
+    };
+  }
+
   // src/platform/spotify.ts
   var S = () => globalThis.Spicetify;
   var SpotifyPlatform = class {
@@ -1431,10 +1472,22 @@
       }
       const ev = s?.Platform?.PlayerAPI?._events;
       if (typeof ev?.addListener === "function") {
-        const onUpd = () => this.refreshQueue();
+        let timer = null;
+        const onUpd = () => {
+          if (timer) return;
+          timer = setTimeout(() => {
+            timer = null;
+            this.refreshQueue();
+          }, 120);
+        };
         try {
           ev.addListener("queue_update", onUpd);
-          this.unsubs.push(() => ev.removeListener?.("queue_update", onUpd));
+          ev.addListener("update", onUpd);
+          this.unsubs.push(() => {
+            if (timer) clearTimeout(timer);
+            ev.removeListener?.("queue_update", onUpd);
+            ev.removeListener?.("update", onUpd);
+          });
         } catch {
         }
       }
@@ -1532,9 +1585,14 @@
       const Q = s?.Queue;
       const map = (arr) => (Array.isArray(arr) ? arr : []).filter((x) => !x?.removed?.length && !x?.blocked?.length).map(normalizeTrack).filter((t2) => !!t2 && !t2.uri.startsWith("spotify:delimiter"));
       if (Q) {
-        return { current: normalizeTrack(Q.track) ?? this.snapshot().track, next: map(Q.nextTracks), prev: map(Q.prevTracks) };
+        return this.finishQueue(normalizeTrack(Q.track) ?? this.snapshot().track, map(Q.nextTracks), map(Q.prevTracks));
       }
-      return { current: this.snapshot().track, next: [], prev: [] };
+      return this.finishQueue(this.snapshot().track, [], []);
+    }
+    /** Strips the current occurrence from the upcoming list and builds the classified model. */
+    finishQueue(current2, rawNext, prev) {
+      const model = buildQueueModel(current2, rawNext, this.snapshot().repeat);
+      return { current: current2, next: model.upcoming, prev, model };
     }
     /** Re-reads the queue (preferring whichever of Spicetify.Queue or PlayerAPI.getQueue actually has tracks). */
     async refreshQueue() {
@@ -1547,11 +1605,11 @@
           const map = (arr) => (Array.isArray(arr) ? arr : []).map(normalizeTrack).filter((t2) => !!t2 && !t2.uri.startsWith("spotify:delimiter"));
           const next = [...map(r?.queued), ...map(r?.nextUp)];
           const current2 = normalizeTrack(r?.current) ?? snap.current;
-          if (next.length > 0 || current2) snap = { current: current2, next, prev: map(r?.prevTracks) };
+          if (next.length > 0 || current2) snap = this.finishQueue(current2, next, map(r?.prevTracks));
         } catch {
         }
       }
-      const sig = `${snap.current?.uri}|${snap.next.map((t2) => t2.uid ?? t2.uri).join(",")}`;
+      const sig = `${snap.current?.uid ?? snap.current?.uri}|${this.snapshot().repeat}|${snap.next.map((t2) => t2.uid ?? t2.uri).join(",")}`;
       if (sig !== this.lastQueueSig) {
         this.lastQueueSig = sig;
         this.events.emit("queue", snap);
@@ -1824,7 +1882,7 @@
   }
 
   // src/state/config.ts
-  var VERSION = "5.1.1";
+  var VERSION = "5.2.0";
   var RELEASE_NAME = "Layout Engine Recovery";
   var SCHEMA_VERSION = 7;
   var STORAGE_KEY = "obsidian:config:v7";
@@ -2698,6 +2756,31 @@
       this.events.emit("change", g);
       return g;
     }
+    /** Measured (DOM) vs expected (model) panel rectangles, plus overlap detection. For diagnostics. */
+    measure() {
+      if (typeof document === "undefined") return { available: false };
+      const rect = (sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height) };
+      };
+      const left = rect(".Root__nav-bar");
+      const main = rect(".Root__main-view");
+      const right = rect(".Root__right-sidebar");
+      const cols = [left, main, right].filter((r) => !!r && r.w > 0).sort((a, b) => a.x - b.x);
+      const overlaps = [];
+      for (let i = 1; i < cols.length; i++) {
+        const prevEnd = cols[i - 1].x + cols[i - 1].w;
+        if (cols[i].x < prevEnd - 1) overlaps.push(`columns ${i - 1}/${i} overlap by ${prevEnd - cols[i].x}px`);
+      }
+      const g = this.geometry;
+      const drift = [];
+      if (left && g.leftWidth > 0 && Math.abs(left.w - g.leftWidth) > 2) drift.push(`left measured ${left.w} expected ${g.leftWidth}`);
+      if (right && g.rightWidth > 0 && Math.abs(right.w - g.rightWidth) > 2) drift.push(`right measured ${right.w} expected ${g.rightWidth}`);
+      if (main && Math.abs(main.w - g.mainWidth) > 2) drift.push(`main measured ${main.w} expected ${g.mainWidth}`);
+      return { viewportWidth: this.viewportWidth, state: { left: g.leftState, right: g.rightState, swap: g.swap }, measured: { left, main, right }, overlaps, drift, consistent: overlaps.length === 0 && drift.length === 0 };
+    }
     get geometry() {
       return this.lastGeom ?? this.effective();
     }
@@ -3562,7 +3645,7 @@
             mk("rightClose", t("layout_right_collapse"), () => this.layout.toggleRight()),
             mk("palette", t("nav_palette"), () => this.actions.openPalette()),
             mk("cinematic", t("nav_cinematic"), () => this.actions.openCinematic()),
-            mk("settings", t("nav_settings"), () => this.actions.openWorkspace("settings"), "ob-settings-trigger")
+            mk("settings", t("nav_settings"), () => this.actions.activeWorkspace() === "settings" ? this.actions.closeWorkspace() : this.actions.openWorkspace("settings"), "ob-settings-trigger")
           );
           target.prepend(this.barEl);
         }
@@ -3595,6 +3678,155 @@
       this.libBarEl?.remove();
       this.barEl = null;
       this.libBarEl = null;
+      this.scope.dispose();
+    }
+  };
+
+  // src/navigation/titlebar.ts
+  var INTERACTIVE = "button, a[href], input, select, textarea, [role='button'], [role='combobox'], [role='link'], [role='tab'], [tabindex]:not([tabindex='-1'])";
+  var describe = (el) => {
+    if (!el) return "null";
+    const id = el.id ? `#${el.id}` : "";
+    const tid = el.getAttribute("data-testid");
+    const cls = typeof el.className === "string" ? el.className.split(/\s+/).filter(Boolean).slice(0, 2).map((c) => `.${c}`).join("") : "";
+    return `${el.tagName.toLowerCase()}${id}${cls}${tid ? `[data-testid=${tid}]` : ""}`;
+  };
+  var appRegion = (el) => {
+    try {
+      const cs = getComputedStyle(el);
+      return (cs.webkitAppRegion || cs.getPropertyValue("-webkit-app-region") || "").trim();
+    } catch {
+      return "";
+    }
+  };
+  function auditControls(root, doc = document) {
+    const out = [];
+    root.querySelectorAll(INTERACTIVE).forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const label = el.getAttribute("aria-label") || el.getAttribute("data-testid") || describe(el);
+      const rect = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+      if (r.width < 1 || r.height < 1) {
+        out.push({ label, rect, ok: true, reason: "zero-size" });
+        return;
+      }
+      const top = doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (top && !(el === top || el.contains(top) || top.contains(el))) {
+        out.push({ label, rect, ok: false, reason: "occluded", occluder: describe(top) });
+        return;
+      }
+      if (appRegion(el) === "drag") {
+        out.push({ label, rect, ok: false, reason: "drag-region" });
+        return;
+      }
+      out.push({ label, rect, ok: true });
+    });
+    return out;
+  }
+  var TitlebarGuard = class {
+    scope = new Scope("titlebar");
+    events = [];
+    last = [];
+    repaired = 0;
+    raf = 0;
+    captionWidth = 138;
+    init() {
+      if (typeof document === "undefined") return;
+      this.measureCaption();
+      this.schedule();
+      const record = (e) => {
+        const t2 = e.target;
+        if (!t2?.closest?.(".Root__globalNav, .main-globalNav-globalNav, .ob-chrome-actions")) return;
+        this.events.push({ t: Date.now(), type: e.type, target: describe(t2), insideInteractive: !!t2.closest(INTERACTIVE), defaultPrevented: e.defaultPrevented });
+        if (this.events.length > 40) this.events.shift();
+      };
+      for (const type of ["pointerdown", "click"]) this.scope.on(document, type, record, true);
+      const nav = this.nav();
+      if (nav) this.scope.observe(nav, { childList: true, subtree: true }, () => this.schedule());
+      else {
+        let tries = 0;
+        const stop = this.scope.interval(() => {
+          tries++;
+          const n = this.nav();
+          if (n) {
+            stop();
+            this.scope.observe(n, { childList: true, subtree: true }, () => this.schedule());
+            this.schedule();
+          } else if (tries >= 40) stop();
+        }, 300);
+      }
+      this.scope.on(window, "resize", () => {
+        this.measureCaption();
+        this.schedule();
+      });
+      const wco = navigator.windowControlsOverlay;
+      if (wco?.addEventListener) {
+        const onGeo = () => {
+          this.measureCaption();
+          this.schedule();
+        };
+        wco.addEventListener("geometrychange", onGeo);
+        this.scope.add(() => wco.removeEventListener("geometrychange", onGeo));
+      }
+    }
+    nav() {
+      return q("globalNav");
+    }
+    /** Real caption-button width: Window Controls Overlay geometry where exposed, else the Windows default. */
+    measureCaption() {
+      let w = 138;
+      try {
+        const wco = navigator.windowControlsOverlay;
+        if (wco?.visible) {
+          const r = wco.getTitlebarAreaRect();
+          if (r && r.width > 0) w = Math.max(0, Math.round(window.innerWidth - (r.x + r.width)));
+        }
+      } catch {
+      }
+      if (document.fullscreenElement) w = 0;
+      this.captionWidth = w;
+      document.documentElement.style.setProperty("--ob-caption-w", `${w}px`);
+    }
+    schedule() {
+      if (this.raf || typeof requestAnimationFrame === "undefined") return;
+      this.raf = requestAnimationFrame(() => {
+        this.raf = 0;
+        this.audit(true);
+      });
+    }
+    /** Audits (and optionally repairs) the nav bar controls. Returns the hit results. */
+    audit(repair = false) {
+      const nav = this.nav();
+      if (!nav) return this.last = [];
+      let results = auditControls(nav);
+      if (repair) {
+        const bad = new Set(results.filter((r) => r.reason === "drag-region").map((r) => r.label));
+        if (bad.size) {
+          nav.querySelectorAll(INTERACTIVE).forEach((el) => {
+            const label = el.getAttribute("aria-label") || el.getAttribute("data-testid") || describe(el);
+            if (bad.has(label) && !el.classList.contains("ob-nodrag")) {
+              el.classList.add("ob-nodrag");
+              this.repaired++;
+            }
+          });
+          results = auditControls(nav);
+        }
+      }
+      return this.last = results;
+    }
+    report() {
+      const bad = this.last.filter((r) => !r.ok);
+      return {
+        captionWidthPx: this.captionWidth,
+        controls: this.last.length,
+        blocked: bad,
+        repairedControls: this.repaired,
+        recentEvents: this.events.slice(-15)
+      };
+    }
+    dispose() {
+      if (this.raf && typeof cancelAnimationFrame !== "undefined") cancelAnimationFrame(this.raf);
+      this.raf = 0;
+      document.querySelectorAll(".ob-nodrag").forEach((e) => e.classList.remove("ob-nodrag"));
       this.scope.dispose();
     }
   };
@@ -4535,7 +4767,7 @@
         h("div", { class: "ob-card-title" }, t("center_insights_title"), h("span", { class: "ob-badge" }, t("local_data_badge"))),
         h("div", { style: "font-size:12.5px;color:var(--ob-subtext)" }, t("loading"))
       );
-      const nextTrack = queue2.next[0];
+      const nextTrack = queue2.model.next;
       const upNextCard = nextTrack ? h(
         "div",
         { class: "ob-card" },
@@ -4653,8 +4885,8 @@
       clear(this.bodyEl);
       const caps = this.platform.capabilities();
       const analysis = analyzeQueue(qSnap.next, signals, Date.now(), this.store.get().shuffleWeights.recentExclusionHours);
-      const userQueued = qSnap.next.filter((x) => x.provider === "queue");
-      const contextNext = qSnap.next.filter((x) => x.provider !== "queue");
+      const userQueued = qSnap.model.queued;
+      const contextNext = [...qSnap.model.context, ...qSnap.model.autoplay];
       const summary = h(
         "div",
         { class: "ob-queue-summary" },
@@ -6193,6 +6425,7 @@
     timer;
     focus;
     chrome;
+    titlebar = new TitlebarGuard();
     dock;
     center;
     cinematic;
@@ -6272,6 +6505,7 @@
       this.bootModule("platform", () => this.platform.connect());
       this.bootModule("history", () => this.history.init());
       this.bootModule("chrome", () => this.chrome.init());
+      this.bootModule("titlebar", () => this.titlebar.init());
       this.bootModule("dock", () => this.dock.init());
       this.bootModule("center", () => this.center.init());
       this.scope.add(this.store.events.on("change", ({ next, keys }) => {
@@ -6374,7 +6608,17 @@
       this.center.openTab(tab);
     }
     async diagnostics() {
-      return buildSanitizedReport({ cfg: this.store.get(), platform: this.platform, history: this.history, theme: this.theme, profiler: this.profiler });
+      const report = await buildSanitizedReport({ cfg: this.store.get(), platform: this.platform, history: this.history, theme: this.theme, profiler: this.profiler });
+      const g = this.layout.geometry;
+      return {
+        ...report,
+        titlebar: this.titlebar.report(),
+        layout: { ...this.layout.measure(), expected: { left: g.leftWidth, main: g.mainWidth, right: g.rightWidth } },
+        queue: (() => {
+          const m = this.platform.queue().model;
+          return { current: m.current ? { uri: m.current.uri, uid: m.current.uid ?? null } : null, next: m.next ? { uri: m.next.uri, uid: m.next.uid ?? null, section: m.nextSection } : null, counts: { queued: m.queued.length, context: m.context.length, autoplay: m.autoplay.length }, droppedCurrent: m.droppedCurrent };
+        })()
+      };
     }
     dispose() {
       this.closeWorkspace();
@@ -6382,6 +6626,7 @@
       this.cinematic.dispose();
       this.center.dispose();
       this.dock.dispose();
+      this.titlebar.dispose();
       this.chrome.dispose();
       this.layout.dispose();
       this.focus.dispose();
@@ -6416,6 +6661,7 @@
         swapSidebars: () => app.layout.swapSidebars(),
         resetLayout: () => app.layout.resetLayout(),
         diagnostics: () => app.diagnostics(),
+        hitTest: () => app.titlebar.audit(false),
         dispose: () => app.dispose()
       };
     };

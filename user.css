@@ -1,4 +1,4 @@
-/* Obsidian 5.1.1 — compiled from styles/ (do not edit; run npm run build). */
+/* Obsidian 5.2.0 — compiled from styles/ (do not edit; run npm run build). */
 /* ---- 00-tokens.css ---- */
 :root {
   /* Core palette (synchronized by ThemeEngine) */
@@ -106,11 +106,13 @@ html[data-ob-swap="true"] .Root__top-container {
     "now-playing-bar now-playing-bar now-playing-bar";
 }
 
-/* Lock panel widths strictly to their grid tracks so native Spotify children never overflow into main-view */
+/* The grid track (width + gap) is the ONLY width authority: panels stretch to their track minus the
+   inner gap margin, so there is no second width declaration to drift out of sync after a resize. */
 .Root__nav-bar {
-  width: var(--ob-left-w) !important;
-  max-width: var(--ob-left-w) !important;
+  width: auto !important;
+  max-width: none !important;
   min-width: 0 !important;
+  justify-self: stretch;
   margin-inline-end: var(--ob-left-gap) !important;
   margin-inline-start: 0 !important;
   box-sizing: border-box;
@@ -121,9 +123,10 @@ html[data-ob-swap="true"] .Root__nav-bar {
 }
 
 .Root__right-sidebar {
-  width: var(--ob-right-w) !important;
-  max-width: var(--ob-right-w) !important;
+  width: auto !important;
+  max-width: none !important;
   min-width: 0 !important;
+  justify-self: stretch;
   margin-inline-start: var(--ob-right-gap) !important;
   margin-inline-end: 0 !important;
   box-sizing: border-box;
@@ -155,8 +158,8 @@ html[data-ob-right-collapsed="true"] .Root__right-sidebar {
 
 .Root__main-view {
   position: relative;
-  width: 100% !important;
-  max-width: 100% !important;
+  width: auto !important;
+  max-width: none !important;
   min-width: 0 !important;
   background-color: var(--ob-surface-1);
   border: 1px solid var(--ob-border);
@@ -317,8 +320,9 @@ html[data-ob-perf="reduced"] * {
   background-color: var(--ob-bg);
   min-height: 52px;
   padding-inline-start: var(--ob-s3);
-  /* Safe clearance for native Windows window controls */
-  padding-inline-end: 148px;
+  /* Safe clearance for native Windows caption buttons; width measured at runtime by TitlebarGuard
+     (Window Controls Overlay geometry when exposed, Windows default 138px otherwise). */
+  padding-inline-end: calc(var(--ob-caption-w, 138px) + var(--ob-s2));
   -webkit-app-region: drag;
   box-sizing: border-box;
 }
@@ -338,6 +342,13 @@ html.ob-fullscreen .main-globalNav-globalNav {
 .main-globalNav-searchSection,
 .main-globalNav-rightSection,
 .main-topBar-topbarContentRight,
+.Root__globalNav [data-testid],
+.Root__globalNav [tabindex]:not([tabindex="-1"]),
+.Root__globalNav [role="link"],
+.Root__globalNav [role="tab"],
+.Root__globalNav label,
+.Root__globalNav select,
+.ob-nodrag,
 .ob-chrome-actions {
   -webkit-app-region: no-drag;
   pointer-events: auto;

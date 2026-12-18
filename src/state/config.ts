@@ -1,6 +1,6 @@
 import { normalizeHex } from "../core/color.ts";
 
-export const VERSION = "5.1.1";
+export const VERSION = "5.2.0";
 export const RELEASE_NAME = "Layout Engine Recovery";
 export const SCHEMA_VERSION = 7;
 export const STORAGE_KEY = "obsidian:config:v7";

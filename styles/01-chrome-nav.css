@@ -11,8 +11,9 @@
   background-color: var(--ob-bg);
   min-height: 52px;
   padding-inline-start: var(--ob-s3);
-  /* Safe clearance for native Windows window controls */
-  padding-inline-end: 148px;
+  /* Safe clearance for native Windows caption buttons; width measured at runtime by TitlebarGuard
+     (Window Controls Overlay geometry when exposed, Windows default 138px otherwise). */
+  padding-inline-end: calc(var(--ob-caption-w, 138px) + var(--ob-s2));
   -webkit-app-region: drag;
   box-sizing: border-box;
 }
@@ -32,6 +33,13 @@ html.ob-fullscreen .main-globalNav-globalNav {
 .main-globalNav-searchSection,
 .main-globalNav-rightSection,
 .main-topBar-topbarContentRight,
+.Root__globalNav [data-testid],
+.Root__globalNav [tabindex]:not([tabindex="-1"]),
+.Root__globalNav [role="link"],
+.Root__globalNav [role="tab"],
+.Root__globalNav label,
+.Root__globalNav select,
+.ob-nodrag,
 .ob-chrome-actions {
   -webkit-app-region: no-drag;
   pointer-events: auto;

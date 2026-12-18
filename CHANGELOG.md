@@ -1,3 +1,12 @@
+## 5.2.0 (in progress)
+
+Implemented and unit-tested (NOT yet runtime-verified in Spotify 1.3.14.3042; no debug port is available):
+- Next-track bug: new pure queue model (`src/queue/parse.ts`) removes the current occurrence from the upcoming list by uid (head-URI fallback when uids are missing, never under repeat-one) and keeps legitimately repeated tracks. Queue refreshes also on player `update` events (shuffle/repeat/context), coalesced.
+- Title bar: `TitlebarGuard` hit-tests every nav control, marks controls swallowed by the drag region `no-drag`, re-audits on remounts/resizes, measures caption-button width, records nav pointer events. `window.__OBSIDIAN__.hitTest()` and `diagnostics()` expose it. Settings button now toggles.
+- Layout: grid track is the single width authority (removed duplicate width declarations); `layout.measure()` reports measured vs expected rects and overlaps in diagnostics.
+
+Not done yet (see task list in the session report): Playback Center redesign, settings workspace redesign, dock rebalance, playlist/artist/album/home pages, Cinematic refinements, lyrics scroll controls, panel docking preview polish, perf profiling.
+
 # Changelog
 
 ## 5.1.1 — Layout Engine Recovery (2026-12-18)

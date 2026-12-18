@@ -18,6 +18,7 @@ import { HistoryDB } from "./history/db.ts";
 import { SleepTimer } from "./playback/sleepTimer.ts";
 import { FocusMode } from "./playback/focusMode.ts";
 import { ChromeController, type WorkspaceId } from "./navigation/chrome.ts";
+import { TitlebarGuard } from "./navigation/titlebar.ts";
 import { PlaybackDock } from "./playback/dock.ts";
 import { PlaybackCenter, type CenterTab } from "./queue/center.ts";
 import { CinematicView } from "./cinematic/cinematic.ts";
@@ -38,6 +39,7 @@ export class ObsidianApp {
   readonly timer: SleepTimer;
   readonly focus: FocusMode;
   readonly chrome: ChromeController;
+  readonly titlebar = new TitlebarGuard();
   readonly dock: PlaybackDock;
   readonly center: PlaybackCenter;
   readonly cinematic: CinematicView;
@@ -127,6 +129,7 @@ export class ObsidianApp {
     this.bootModule("platform", () => this.platform.connect());
     this.bootModule("history", () => this.history.init());
     this.bootModule("chrome", () => this.chrome.init());
+    this.bootModule("titlebar", () => this.titlebar.init());
     this.bootModule("dock", () => this.dock.init());
     this.bootModule("center", () => this.center.init());
 
@@ -225,7 +228,17 @@ export class ObsidianApp {
   }
 
   async diagnostics(): Promise<Record<string, unknown>> {
-    return buildSanitizedReport({ cfg: this.store.get(), platform: this.platform, history: this.history, theme: this.theme, profiler: this.profiler });
+    const report = await buildSanitizedReport({ cfg: this.store.get(), platform: this.platform, history: this.history, theme: this.theme, profiler: this.profiler });
+    const g = this.layout.geometry;
+    return {
+      ...report,
+      titlebar: this.titlebar.report(),
+      layout: { ...this.layout.measure(), expected: { left: g.leftWidth, main: g.mainWidth, right: g.rightWidth } },
+      queue: (() => {
+        const m = this.platform.queue().model;
+        return { current: m.current ? { uri: m.current.uri, uid: m.current.uid ?? null } : null, next: m.next ? { uri: m.next.uri, uid: m.next.uid ?? null, section: m.nextSection } : null, counts: { queued: m.queued.length, context: m.context.length, autoplay: m.autoplay.length }, droppedCurrent: m.droppedCurrent };
+      })(),
+    };
   }
 
   dispose(): void {
@@ -234,6 +247,7 @@ export class ObsidianApp {
     this.cinematic.dispose();
     this.center.dispose();
     this.dock.dispose();
+    this.titlebar.dispose();
     this.chrome.dispose();
     this.layout.dispose();
     this.focus.dispose();
@@ -266,6 +280,7 @@ function bootstrap(): void {
       swapSidebars: () => app.layout.swapSidebars(),
       resetLayout: () => app.layout.resetLayout(),
       diagnostics: () => app.diagnostics(),
+      hitTest: () => app.titlebar.audit(false),
       dispose: () => app.dispose(),
     };
   };

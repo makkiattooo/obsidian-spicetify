@@ -113,7 +113,7 @@ export class ChromeController {
           mk("rightClose", t("layout_right_collapse"), () => this.layout.toggleRight()),
           mk("palette", t("nav_palette"), () => this.actions.openPalette()),
           mk("cinematic", t("nav_cinematic"), () => this.actions.openCinematic()),
-          mk("settings", t("nav_settings"), () => this.actions.openWorkspace("settings"), "ob-settings-trigger"),
+          mk("settings", t("nav_settings"), () => (this.actions.activeWorkspace() === "settings" ? this.actions.closeWorkspace() : this.actions.openWorkspace("settings")), "ob-settings-trigger"),
         );
         target.prepend(this.barEl);
       }

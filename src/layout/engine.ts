@@ -136,6 +136,32 @@ export class LayoutEngine {
     return g;
   }
 
+  /** Measured (DOM) vs expected (model) panel rectangles, plus overlap detection. For diagnostics. */
+  measure(): Record<string, unknown> {
+    if (typeof document === "undefined") return { available: false };
+    const rect = (sel: string) => {
+      const el = document.querySelector<HTMLElement>(sel);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height) };
+    };
+    const left = rect(".Root__nav-bar");
+    const main = rect(".Root__main-view");
+    const right = rect(".Root__right-sidebar");
+    const cols = [left, main, right].filter((r): r is { x: number; w: number; h: number } => !!r && r.w > 0).sort((a, b) => a.x - b.x);
+    const overlaps: string[] = [];
+    for (let i = 1; i < cols.length; i++) {
+      const prevEnd = cols[i - 1].x + cols[i - 1].w;
+      if (cols[i].x < prevEnd - 1) overlaps.push(`columns ${i - 1}/${i} overlap by ${prevEnd - cols[i].x}px`);
+    }
+    const g = this.geometry;
+    const drift: string[] = [];
+    if (left && g.leftWidth > 0 && Math.abs(left.w - g.leftWidth) > 2) drift.push(`left measured ${left.w} expected ${g.leftWidth}`);
+    if (right && g.rightWidth > 0 && Math.abs(right.w - g.rightWidth) > 2) drift.push(`right measured ${right.w} expected ${g.rightWidth}`);
+    if (main && Math.abs(main.w - g.mainWidth) > 2) drift.push(`main measured ${main.w} expected ${g.mainWidth}`);
+    return { viewportWidth: this.viewportWidth, state: { left: g.leftState, right: g.rightState, swap: g.swap }, measured: { left, main, right }, overlaps, drift, consistent: overlaps.length === 0 && drift.length === 0 };
+  }
+
   get geometry(): LayoutGeometry {
     return this.lastGeom ?? this.effective();
   }

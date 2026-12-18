@@ -268,7 +268,7 @@ export class PlaybackCenter {
       h("div", { style: "font-size:12.5px;color:var(--ob-subtext)" }, t("loading")),
     );
 
-    const nextTrack = queue.next[0];
+    const nextTrack = queue.model.next;
     const upNextCard = nextTrack
       ? h("div", { class: "ob-card" },
           h("div", { class: "ob-card-title" }, t("center_up_next")),
@@ -397,8 +397,8 @@ export class PlaybackCenter {
 
     const caps = this.platform.capabilities();
     const analysis = analyzeQueue(qSnap.next, signals, Date.now(), this.store.get().shuffleWeights.recentExclusionHours);
-    const userQueued = qSnap.next.filter((x) => x.provider === "queue");
-    const contextNext = qSnap.next.filter((x) => x.provider !== "queue");
+    const userQueued = qSnap.model.queued;
+    const contextNext = [...qSnap.model.context, ...qSnap.model.autoplay];
 
     const summary = h("div", { class: "ob-queue-summary" },
       h("div", { style: "display:flex;flex-wrap:wrap;gap:6px;align-items:center" },
