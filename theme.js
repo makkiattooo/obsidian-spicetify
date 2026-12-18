@@ -1,4 +1,4 @@
-/* Obsidian 5.2.0 for Spicetify — compiled from src/ (do not edit; run npm run build). MIT. Icons: Material Symbols (Apache-2.0). */
+/* Obsidian 5.3.0 for Spicetify — compiled from src/ (do not edit; run npm run build). MIT. Icons: Material Symbols (Apache-2.0). */
 "use strict";
 (() => {
   // src/core/lifecycle.ts
@@ -2129,8 +2129,8 @@
   }
 
   // src/state/config.ts
-  var VERSION = "5.2.0";
-  var RELEASE_NAME = "Layout Engine Recovery";
+  var VERSION = "5.3.0";
+  var RELEASE_NAME = "Desktop Experience";
   var SCHEMA_VERSION = 7;
   var STORAGE_KEY = "obsidian:config:v7";
   var BACKUP_KEY = "obsidian:config:backup";

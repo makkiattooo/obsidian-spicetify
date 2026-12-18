@@ -1,7 +1,7 @@
 import { normalizeHex } from "../core/color.ts";
 
-export const VERSION = "5.2.0";
-export const RELEASE_NAME = "Layout Engine Recovery";
+export const VERSION = "5.3.0";
+export const RELEASE_NAME = "Desktop Experience";
 export const SCHEMA_VERSION = 7;
 export const STORAGE_KEY = "obsidian:config:v7";
 export const BACKUP_KEY = "obsidian:config:backup";

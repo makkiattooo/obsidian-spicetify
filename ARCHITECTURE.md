@@ -1,4 +1,4 @@
-# Obsidian 5.1.0 Architecture
+# Obsidian 5.3.0 Architecture
 
 ## Directory Layout
 

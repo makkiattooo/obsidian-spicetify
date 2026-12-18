@@ -1,4 +1,21 @@
-## 5.2.0 (in progress)
+## 5.3.0 — Desktop Experience
+
+Verified at runtime on Spotify 1.3.14.3042 / Spicetify 2.46.7 (CDP) unless marked otherwise.
+
+**Fixed**
+- Top bar: nav row collapse (kept Spotify's `top-banner` grid row), click-through search layer, drag-region override of back/forward/Marketplace, stale drag regions under the dock and overlays (cinematic buttons "half dead").
+- Startup crash from throwing Spicetify getters; route changes now close workspaces (late History/PlayerAPI hooks).
+- Next track no longer shows the current track (uid-based queue model); repeated tracks are kept.
+- Library: one collapse cycle (icons → hidden → show), grid follows Spotify's collapse, no double scrollbar, tabs survive re-renders; layout changes cross-fade (View Transitions) instead of jumping.
+- Toasts skinned as a single card; lyric click no longer scrolls the page.
+- Long-playlist scrolling: removed `:has()` page selectors (median frame ~60–147 ms → ~7 ms in a synthetic 684-track test).
+
+**New**
+- Custom Connect device picker; mini player (Picture-in-Picture); Focus Mode v2 (Pomodoro/custom timer); full-height columns and vertical drag with snapping; cinematic island styles and clock settings; Basic/Advanced settings with grouped navigation; library tabs; artist avatars (GraphQL, cached); custom font option; Playback Center section options; three-region floating dock; DJ/no-duration progress state.
+
+**Not verified / known gaps**: device transfer, mini-player drag and tall layout, light presets screen by screen, artist page on all artists, Pomodoro phase transitions end to end. See `CHECKLIST-5.2.0.md`.
+
+### 5.2.0 (in progress, folded into 5.3.0)
 
 Implemented and unit-tested (NOT yet runtime-verified in Spotify 1.3.14.3042; no debug port is available):
 - Next-track bug: new pure queue model (`src/queue/parse.ts`) removes the current occurrence from the upcoming list by uid (head-URI fallback when uids are missing, never under repeat-one) and keeps legitimately repeated tracks. Queue refreshes also on player `update` events (shuffle/repeat/context), coalesced.

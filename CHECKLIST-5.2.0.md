@@ -1,4 +1,4 @@
-# Obsidian 5.2.0 — implementation checklist & continuation notes
+# Obsidian 5.3.0 — implementation checklist & continuation notes (started as 5.2.0)
 
 Status key: **RV** runtime verified (Spotify 1.3.14.3042 via CDP, `--remote-debugging-port=9222`) · **T** unit tested · **I** implemented, not verified · **TODO**
 
