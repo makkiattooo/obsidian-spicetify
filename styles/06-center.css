@@ -315,3 +315,5 @@ html[data-ob-center-active="true"] .Root__right-sidebar > :not(.ob-center):not(.
 .ob-queue-summary .ob-badge { background: transparent; padding: 0; border: 0; font-size: 12px; color: var(--ob-subtext); }
 .ob-queue-summary .ob-badge.is-warn { color: var(--ob-muted); }
 .ob-center-body .ob-card-title { margin-top: var(--ob-s3); padding-inline: var(--ob-s2); }
+
+.ob-np-art { max-width: var(--ob-center-art-max, 480px); margin-inline: auto; }

@@ -535,6 +535,20 @@
     layout_release_retract: "Release to give space back",
     layout_drag_up: "Drag up to shorten",
     layout_drag_down: "Drag down to extend",
+    s_focusTimer: "Focus timer",
+    s_focusTimer_desc: "Optional timer for focus sessions",
+    opt_focus_free: "Free (stopwatch)",
+    opt_focus_custom: "Custom length",
+    s_focusLength: "Focus length",
+    s_focusBreak: "Break length",
+    focus_phase_focus: "Focus",
+    focus_phase_break: "Break",
+    focus_pause: "Pause",
+    focus_resume: "Resume",
+    focus_skip: "Skip phase",
+    focus_break_notify: "Time for a break",
+    focus_back_notify: "Back to focus",
+    focus_done_notify: "Focus session finished",
     settings_search: "Search settings…",
     settings_no_results: "No settings match your search.",
     settings_reset_cat: "Reset section",
@@ -1104,6 +1118,20 @@
     layout_release_retract: "Puść, aby oddać miejsce",
     layout_drag_up: "Przeciągnij w górę, aby skrócić",
     layout_drag_down: "Przeciągnij w dół, aby rozciągnąć",
+    s_focusTimer: "Minutnik skupienia",
+    s_focusTimer_desc: "Opcjonalny minutnik sesji skupienia",
+    opt_focus_free: "Swobodny (stoper)",
+    opt_focus_custom: "Własna długość",
+    s_focusLength: "Długość skupienia",
+    s_focusBreak: "Długość przerwy",
+    focus_phase_focus: "Skupienie",
+    focus_phase_break: "Przerwa",
+    focus_pause: "Wstrzymaj",
+    focus_resume: "Wznów",
+    focus_skip: "Pomiń fazę",
+    focus_break_notify: "Czas na przerwę",
+    focus_back_notify: "Wracamy do skupienia",
+    focus_done_notify: "Sesja skupienia zakończona",
     settings_search: "Szukaj w ustawieniach…",
     settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
     settings_reset_cat: "Resetuj sekcję",
@@ -2123,6 +2151,7 @@
     appearanceMode: ["manual", "daynight", "system"],
     typography: ["system", "inter", "geometric", "mono", "custom"],
     focusHide: ["dim", "sidebars", "all"],
+    focusTimer: ["free", "pomodoro", "custom"],
     density: ["compact", "comfortable", "spacious"],
     libraryMode: ["expanded", "compact", "artwork"],
     headerStyle: ["cinematic", "compact", "dynamic", "monochrome", "amoled"],
@@ -2182,6 +2211,9 @@
     customFont: "",
     fontGlobal: false,
     focusHide: "dim",
+    focusTimer: "free",
+    focusLength: 25,
+    focusBreak: 5,
     focusDim: 0.14,
     centerShowArtist: true,
     centerShowAlbum: true,
@@ -2431,6 +2463,9 @@
       customFont: typeof s.customFont === "string" ? s.customFont.replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 60) : d.customFont,
       fontGlobal: bool(s.fontGlobal, d.fontGlobal),
       focusHide: pick(s.focusHide, ENUMS.focusHide, d.focusHide),
+      focusTimer: pick(s.focusTimer, ENUMS.focusTimer, d.focusTimer),
+      focusLength: Math.round(clamp(s.focusLength, 5, 180, d.focusLength)),
+      focusBreak: Math.round(clamp(s.focusBreak, 1, 30, d.focusBreak)),
       focusDim: clamp(s.focusDim, 0.02, 0.6, d.focusDim),
       centerShowArtist: bool(s.centerShowArtist, d.centerShowArtist),
       centerShowAlbum: bool(s.centerShowAlbum, d.centerShowAlbum),
@@ -2925,6 +2960,8 @@
     rightMax = false;
     lastGeom = null;
     nativeIconOnly = false;
+    vtResolve = null;
+    vtActive = false;
     vLeft = null;
     vRight = null;
     constructor(store) {
@@ -2935,10 +2972,20 @@
       this.apply();
       this.mountHandles();
       this.scope.add(this.store.events.on("change", ({ keys }) => {
-        if (keys.some((k) => k === "sidebarSwap" || k === "leftCollapsed" || k === "rightCollapsed" || k === "leftWidth" || k === "rightWidth")) {
+        const discrete = keys.some((k) => k === "sidebarSwap" || k === "leftCollapsed" || k === "rightCollapsed" || k === "sidebarFullHeight");
+        if (discrete) this.transition(() => {
           this.apply();
-        }
+        });
+        else if (keys.some((k) => k === "leftWidth" || k === "rightWidth")) this.apply();
       }));
+      this.scope.on(document, "click", (e) => {
+        const b = e.target?.closest?.(".main-yourLibraryX-header button");
+        if (!b || b.matches('[aria-label="Utwórz"], [aria-label="Create"]')) return;
+        this.transition(() => new Promise((res) => {
+          this.vtResolve = res;
+          this.scope.timeout(res, 700);
+        }));
+      }, true);
       if (typeof window !== "undefined") {
         let raf = 0;
         const onResize = () => {
@@ -2975,6 +3022,26 @@
           tries++;
           if (this.leftHandle && this.rightHandle && this.vLeft && this.vRight || tries >= 20) stop();
         }, 400);
+      }
+    }
+    /** Runs a discrete layout change inside a View Transition (single cross-fade) when supported and motion is allowed. */
+    transition(run) {
+      const doc = document;
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || /reduced|maximum/.test(document.documentElement.getAttribute("data-ob-perf") ?? "");
+      if (!doc.startViewTransition || reduced || this.vtActive) {
+        void run();
+        return;
+      }
+      this.vtActive = true;
+      try {
+        const vt = doc.startViewTransition(run);
+        Promise.resolve(vt.finished).catch(() => {
+        }).finally(() => {
+          this.vtActive = false;
+        });
+      } catch {
+        this.vtActive = false;
+        void run();
       }
     }
     /** Follow Spotify's own "collapse library" rail so the grid track shrinks with it (no dead 400px column). */
@@ -3051,12 +3118,18 @@
         setVar("--left-sidebar-width", `${g.leftWidth}px`);
         setVar("--right-sidebar-width", `${g.rightWidth}px`);
         setAttr(root, "data-ob-swap", g.swap ? "true" : "false");
+        setAttr(root, "data-ob-fullh", c.sidebarFullHeight);
         setAttr(root, "data-ob-left-collapsed", g.leftState === "collapsed" ? "true" : "false");
         setAttr(root, "data-ob-right-collapsed", g.rightState === "collapsed" ? "true" : "false");
         setAttr(root, "data-ob-left-max", g.leftState === "maximized" ? "true" : "false");
         setAttr(root, "data-ob-right-max", g.rightState === "maximized" ? "true" : "false");
       }
       this.events.emit("change", g);
+      if (this.vtResolve) {
+        const r = this.vtResolve;
+        this.vtResolve = null;
+        requestAnimationFrame(() => r());
+      }
       return g;
     }
     /** Measured (DOM) vs expected (model) panel rectangles, plus overlap detection. For diagnostics. */
@@ -3973,16 +4046,74 @@
     p.setAttribute("d", d);
   }
 
+  // src/core/format.ts
+  function formatClock(ms) {
+    const total = Math.max(0, Math.floor((Number(ms) || 0) / 1e3));
+    const hh = Math.floor(total / 3600);
+    const m = Math.floor(total % 3600 / 60);
+    const s = total % 60;
+    return hh > 0 ? `${hh}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+  }
+  function formatDuration(ms, locale2) {
+    const totalMin = Math.round(Math.max(0, ms) / 6e4);
+    const hh = Math.floor(totalMin / 60);
+    const mm = totalMin % 60;
+    const unit = (v, u) => new Intl.NumberFormat(locale2, { style: "unit", unit: u, unitDisplay: "short" }).format(v);
+    if (hh === 0) return unit(mm, "minute");
+    if (mm === 0) return unit(hh, "hour");
+    return `${unit(hh, "hour")} ${unit(mm, "minute")}`;
+  }
+  function formatPercent(ratio, locale2) {
+    if (!Number.isFinite(ratio)) return "—";
+    return new Intl.NumberFormat(locale2, { style: "percent", maximumFractionDigits: 0 }).format(ratio);
+  }
+  function formatDate(ts, locale2, opts = { dateStyle: "medium" }) {
+    return new Intl.DateTimeFormat(locale2, opts).format(new Date(ts));
+  }
+  function formatRelative(ts, now, locale2) {
+    const rtf = new Intl.RelativeTimeFormat(locale2, { numeric: "auto" });
+    const diff = ts - now;
+    const abs = Math.abs(diff);
+    const table = [
+      [6e4, "second"],
+      [36e5, "minute"],
+      [864e5, "hour"],
+      [6048e5, "day"],
+      [26298e5, "week"],
+      [315576e5, "month"],
+      [Infinity, "year"]
+    ];
+    const div = { second: 1e3, minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 26298e5, year: 315576e5 };
+    for (const [limit, unit] of table) {
+      if (abs < limit) return rtf.format(Math.round(diff / div[unit]), unit);
+    }
+    return rtf.format(Math.round(diff / div.year), "year");
+  }
+
   // src/playback/focusMode.ts
   var FocusMode = class {
     active = false;
-    pill = null;
-    since = 0;
+    phase = "focus";
+    paused = false;
+    phaseStart = 0;
+    pausedAt = 0;
+    pausedTotal = 0;
+    cycles = 0;
+    bar = null;
+    ring = null;
+    timeEl = null;
+    phaseEl = null;
+    pauseBtn = null;
     tick = null;
-    label = null;
+    store;
+    platform;
     onKey = (e) => {
       if (e.key === "Escape") this.set(false);
     };
+    constructor(store = null, platform = null) {
+      this.store = store;
+      this.platform = platform;
+    }
     get isActive() {
       return this.active;
     }
@@ -3992,32 +4123,107 @@
     set(on) {
       if (this.active === on) return on;
       this.active = on;
-      if (typeof document !== "undefined") {
-        document.documentElement.classList.toggle("ob-focus-mode", on);
-        if (on) this.mountPill();
-        else this.unmountPill();
-      }
+      if (typeof document === "undefined") return on;
+      const root = document.documentElement;
+      root.classList.toggle("ob-focus-mode", on);
+      root.classList.remove("ob-focus-break");
+      if (on) this.start();
+      else this.stop();
       return on;
     }
-    mountPill() {
-      this.unmountPill();
-      const btn = h("button", { type: "button", class: "ob-btn is-ghost", style: "min-height:26px;padding:0 10px", onClick: () => this.set(false) }, t("focus_exit"));
-      this.since = Date.now();
-      this.label = h("span", { class: "ob-focus-time" }, "0 min");
-      this.pill = h("div", { class: "ob-focus-pill", role: "status" }, icon("focus", { size: 16 }), h("span", null, t("focus_banner")), this.label, btn);
-      document.body.append(this.pill);
-      this.tick = setInterval(() => {
-        if (this.label) this.label.textContent = `${Math.floor((Date.now() - this.since) / 6e4)} min`;
-      }, 15e3);
-      document.addEventListener("keydown", this.onKey);
+    cfg() {
+      const c = this.store?.get();
+      return {
+        timer: c?.focusTimer ?? "free",
+        focusMs: (c?.focusLength ?? 25) * 6e4,
+        breakMs: (c?.focusBreak ?? 5) * 6e4
+      };
     }
-    unmountPill() {
+    elapsed(now = Date.now()) {
+      const end = this.paused ? this.pausedAt : now;
+      return Math.max(0, end - this.phaseStart - this.pausedTotal);
+    }
+    start() {
+      this.phase = "focus";
+      this.paused = false;
+      this.pausedTotal = 0;
+      this.cycles = 0;
+      this.phaseStart = Date.now();
+      this.mountBar();
+      document.addEventListener("keydown", this.onKey);
+      this.tick = setInterval(() => this.update(), 1e3);
+      this.update();
+    }
+    stop() {
       if (this.tick) clearInterval(this.tick);
       this.tick = null;
       document.removeEventListener("keydown", this.onKey);
-      this.label = null;
-      this.pill?.remove();
-      this.pill = null;
+      this.bar?.remove();
+      this.bar = this.ring = this.timeEl = this.phaseEl = null;
+      this.pauseBtn = null;
+    }
+    nextPhase() {
+      this.phase = this.phase === "focus" ? "break" : "focus";
+      if (this.phase === "break") this.cycles++;
+      this.phaseStart = Date.now();
+      this.pausedTotal = 0;
+      this.paused = false;
+      document.documentElement.classList.toggle("ob-focus-break", this.phase === "break");
+      this.platform?.notify(this.phase === "break" ? t("focus_break_notify") : t("focus_back_notify"));
+      this.update();
+    }
+    update() {
+      if (!this.bar) return;
+      const { timer, focusMs, breakMs } = this.cfg();
+      const el = this.elapsed();
+      const total = timer === "free" ? 0 : this.phase === "focus" ? focusMs : breakMs;
+      if (total > 0 && el >= total && !this.paused) {
+        if (timer === "custom" && this.phase === "focus") {
+          this.platform?.notify(t("focus_done_notify"));
+          this.set(false);
+          return;
+        }
+        this.nextPhase();
+        return;
+      }
+      const shown = total > 0 ? total - el : el;
+      if (this.timeEl) setText(this.timeEl, formatClock(shown));
+      if (this.phaseEl) setText(this.phaseEl, `${this.phase === "focus" ? t("focus_phase_focus") : t("focus_phase_break")}${this.cycles ? ` · ${this.cycles}` : ""}`);
+      this.ring?.style.setProperty("--p", `${total > 0 ? Math.min(100, el / total * 100) : 100}%`);
+      this.bar.classList.toggle("is-break", this.phase === "break");
+      this.bar.classList.toggle("is-paused", this.paused);
+    }
+    mountBar() {
+      this.bar?.remove();
+      this.ring = h("div", { class: "ob-focus-ring" });
+      this.timeEl = h("span", { class: "ob-focus-clock" }, "0:00");
+      this.phaseEl = h("span", { class: "ob-focus-phase" }, "");
+      const mk = (name, label, fn) => h("button", { type: "button", class: "ob-focus-btn", title: label, "aria-label": label, onClick: fn }, icon(name, { size: 20 }));
+      this.pauseBtn = mk("pause", t("focus_pause"), () => {
+        if (this.paused) {
+          this.pausedTotal += Date.now() - this.pausedAt;
+          this.paused = false;
+        } else {
+          this.paused = true;
+          this.pausedAt = Date.now();
+        }
+        if (this.pauseBtn) {
+          this.pauseBtn.title = this.paused ? t("focus_resume") : t("focus_pause");
+          this.pauseBtn.replaceChildren(icon(this.paused ? "play" : "pause", { size: 20 }));
+        }
+        this.update();
+      });
+      const timed = this.cfg().timer !== "free";
+      this.bar = h(
+        "div",
+        { class: "ob-focus-bar", role: "status", "aria-live": "off" },
+        this.ring,
+        h("div", { class: "ob-focus-text" }, this.timeEl, this.phaseEl),
+        this.pauseBtn,
+        timed ? mk("next", t("focus_skip"), () => this.nextPhase()) : null,
+        mk("close", t("focus_exit"), () => this.set(false))
+      );
+      document.body.append(this.bar);
     }
     dispose() {
       this.set(false);
@@ -4410,50 +4616,6 @@
       this.scope.dispose();
     }
   };
-
-  // src/core/format.ts
-  function formatClock(ms) {
-    const total = Math.max(0, Math.floor((Number(ms) || 0) / 1e3));
-    const hh = Math.floor(total / 3600);
-    const m = Math.floor(total % 3600 / 60);
-    const s = total % 60;
-    return hh > 0 ? `${hh}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
-  }
-  function formatDuration(ms, locale2) {
-    const totalMin = Math.round(Math.max(0, ms) / 6e4);
-    const hh = Math.floor(totalMin / 60);
-    const mm = totalMin % 60;
-    const unit = (v, u) => new Intl.NumberFormat(locale2, { style: "unit", unit: u, unitDisplay: "short" }).format(v);
-    if (hh === 0) return unit(mm, "minute");
-    if (mm === 0) return unit(hh, "hour");
-    return `${unit(hh, "hour")} ${unit(mm, "minute")}`;
-  }
-  function formatPercent(ratio, locale2) {
-    if (!Number.isFinite(ratio)) return "—";
-    return new Intl.NumberFormat(locale2, { style: "percent", maximumFractionDigits: 0 }).format(ratio);
-  }
-  function formatDate(ts, locale2, opts = { dateStyle: "medium" }) {
-    return new Intl.DateTimeFormat(locale2, opts).format(new Date(ts));
-  }
-  function formatRelative(ts, now, locale2) {
-    const rtf = new Intl.RelativeTimeFormat(locale2, { numeric: "auto" });
-    const diff = ts - now;
-    const abs = Math.abs(diff);
-    const table = [
-      [6e4, "second"],
-      [36e5, "minute"],
-      [864e5, "hour"],
-      [6048e5, "day"],
-      [26298e5, "week"],
-      [315576e5, "month"],
-      [Infinity, "year"]
-    ];
-    const div = { second: 1e3, minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 26298e5, year: 315576e5 };
-    for (const [limit, unit] of table) {
-      if (abs < limit) return rtf.format(Math.round(diff / div[unit]), unit);
-    }
-    return rtf.format(Math.round(diff / div.year), "year");
-  }
 
   // src/miniplayer/mini.ts
   var SIZE_KEY = "obsidian:mini-size";
@@ -6481,6 +6643,11 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         { cat: "center", label: t("s_centerArtMax"), desc: t("s_centerArtMax_desc"), render: () => Slider(c.centerArtMax, 200, 480, 10, "px", t("s_centerArtMax"), (v) => u({ centerArtMax: v })) },
         // Focus mode
         { cat: "general", label: t("s_focusHide"), desc: t("s_focusHide_desc"), render: () => Segmented(c.focusHide, [["dim", t("opt_focus_dim")], ["sidebars", t("opt_focus_sidebars")], ["all", t("opt_focus_all")]], (v) => u({ focusHide: v })) },
+        { cat: "general", label: t("s_focusTimer"), desc: t("s_focusTimer_desc"), render: () => Segmented(c.focusTimer, [["free", t("opt_focus_free")], ["pomodoro", "Pomodoro"], ["custom", t("opt_focus_custom")]], (v) => u({ focusTimer: v })) },
+        ...c.focusTimer === "free" ? [] : [
+          { cat: "general", label: t("s_focusLength"), render: () => Slider(c.focusLength, 5, 180, 5, " min", t("s_focusLength"), (v) => u({ focusLength: v })) },
+          ...c.focusTimer === "pomodoro" ? [{ cat: "general", label: t("s_focusBreak"), render: () => Slider(c.focusBreak, 1, 30, 1, " min", t("s_focusBreak"), (v) => u({ focusBreak: v })) }] : []
+        ],
         { cat: "general", label: t("s_focusDim"), render: () => Slider(c.focusDim, 0.02, 0.6, 0.02, "", t("s_focusDim"), (v) => u({ focusDim: v })) },
         // Layout & Sidebars
         { cat: "layout", label: t("layout_swap"), desc: t("layout_swap_desc"), render: () => Switch(c.sidebarSwap, t("layout_swap"), (v) => u({ sidebarSwap: v })) },
@@ -7344,7 +7511,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       this.profiler = new Profiler();
       this.history = new HistoryService(this.platform, this.store, opts.db);
       this.timer = new SleepTimer(this.platform);
-      this.focus = new FocusMode();
+      this.focus = new FocusMode(this.store, this.platform);
       this.cinematic = new CinematicView(this.platform, this.store);
       this.chrome = new ChromeController(this.platform, this.layout, {
         openWorkspace: (id, o) => this.openWorkspace(id, o?.category),
@@ -7409,6 +7576,9 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       this.bootModule("theme", () => this.theme.applyNow(cfg));
       this.bootModule("layout", () => this.layout.init());
       this.bootModule("platform", () => this.platform.connect());
+      const setRoute = (p) => document.documentElement.setAttribute("data-ob-route", p.split("/").filter(Boolean).find((x) => !/^intl-/.test(x)) ?? "home");
+      setRoute(this.platform.route());
+      this.scope.add(this.platform.events.on("route", setRoute));
       this.bootModule("history", () => this.history.init());
       this.bootModule("chrome", () => this.chrome.init());
       this.bootModule("titlebar", () => this.titlebar.init());
@@ -7567,6 +7737,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         openHistory: () => app.openWorkspace("history"),
         openCinematic: () => app.cinematic.open(),
         toggleMini: () => app.mini.toggle(),
+        toggleFocus: () => app.focus.toggle(),
         openPalette: () => app.palette.open(),
         swapSidebars: () => app.layout.swapSidebars(),
         resetLayout: () => app.layout.resetLayout(),

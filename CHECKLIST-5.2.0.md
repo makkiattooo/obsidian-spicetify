@@ -22,3 +22,9 @@ Launch `Spotify.exe --remote-debugging-port=9222 --remote-allow-origins=*`, copy
 - Panel docking preview polish; lyrics manual-scroll/resume; queue drag-reorder UI; sleep-timer surface redesign.
 - Perf profiling numbers (none measured); more regression tests (DOM-level); README/ARCHITECTURE refresh.
 - Mini player: window dragging by body and tall layout not verified on a real PiP window.
+
+## Update (later session)
+- RV Layout changes (own and Spotify's collapse/expand) cross-fade once via View Transitions instead of jumping; library collapse is one cycle (icons -> hidden -> show).
+- RV Connect picker (ConnectDevicesAPI); transfer itself not exercised. RV vertical column drag (down: full height, up: give back).
+- RV Focus Mode v2 (free / Pomodoro / custom timer, bar with ring, break restores UI, Esc exits) - timer phases not run to completion.
+- MEASURED long-playlist scroll (684 tracks, 60 x 400px steps, synthetic): median frame 59.8-146.6 ms with `:has()` page rules -> ~7 ms median / p95 ~111-128 ms after replacing `:has()` with a root route attribute. Single machine, noisy; not a benchmark suite.

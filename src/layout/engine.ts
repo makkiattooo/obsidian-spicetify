@@ -28,6 +28,8 @@ export class LayoutEngine {
   private rightMax = false;
   private lastGeom: LayoutGeometry | null = null;
   private nativeIconOnly = false;
+  private vtResolve: (() => void) | null = null;
+  private vtActive = false;
   private vLeft: HTMLElement | null = null;
   private vRight: HTMLElement | null = null;
 
@@ -41,10 +43,21 @@ export class LayoutEngine {
     this.mountHandles();
 
     this.scope.add(this.store.events.on("change", ({ keys }) => {
-      if (keys.some((k) => k === "sidebarSwap" || k === "leftCollapsed" || k === "rightCollapsed" || k === "leftWidth" || k === "rightWidth")) {
-        this.apply();
-      }
+      const discrete = keys.some((k) => k === "sidebarSwap" || k === "leftCollapsed" || k === "rightCollapsed" || k === "sidebarFullHeight");
+      if (discrete) this.transition(() => { this.apply(); });
+      else if (keys.some((k) => k === "leftWidth" || k === "rightWidth")) this.apply();
     }));
+
+    // Spotify's own collapse / expand buttons change the layout from React, in several steps, ~400ms after the click.
+    // Freeze on the old frame, let it settle, then cross-fade once (no visible intermediate states = no "jumping").
+    this.scope.on(document, "click", (e) => {
+      const b = (e.target as Element | null)?.closest?.(".main-yourLibraryX-header button");
+      if (!b || b.matches('[aria-label="Utwórz"], [aria-label="Create"]')) return;
+      this.transition(() => new Promise<void>((res) => {
+        this.vtResolve = res;
+        this.scope.timeout(res, 700);
+      }));
+    }, true);
 
     if (typeof window !== "undefined") {
       let raf = 0;
@@ -84,6 +97,24 @@ export class LayoutEngine {
         tries++;
         if ((this.leftHandle && this.rightHandle && this.vLeft && this.vRight) || tries >= 20) stop();
       }, 400);
+    }
+  }
+
+  /** Runs a discrete layout change inside a View Transition (single cross-fade) when supported and motion is allowed. */
+  private transition(run: () => void | Promise<void>): void {
+    const doc = document as Document & { startViewTransition?: (cb: () => void | Promise<void>) => unknown };
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || /reduced|maximum/.test(document.documentElement.getAttribute("data-ob-perf") ?? "");
+    if (!doc.startViewTransition || reduced || this.vtActive) {
+      void run();
+      return;
+    }
+    this.vtActive = true;
+    try {
+      const vt = doc.startViewTransition(run) as { finished?: Promise<unknown> };
+      Promise.resolve(vt.finished).catch(() => {}).finally(() => { this.vtActive = false; });
+    } catch {
+      this.vtActive = false;
+      void run();
     }
   }
 
@@ -168,6 +199,7 @@ export class LayoutEngine {
       setVar("--right-sidebar-width", `${g.rightWidth}px`);
 
       setAttr(root, "data-ob-swap", g.swap ? "true" : "false");
+      setAttr(root, "data-ob-fullh", c.sidebarFullHeight);
       setAttr(root, "data-ob-left-collapsed", g.leftState === "collapsed" ? "true" : "false");
       setAttr(root, "data-ob-right-collapsed", g.rightState === "collapsed" ? "true" : "false");
       setAttr(root, "data-ob-left-max", g.leftState === "maximized" ? "true" : "false");
@@ -175,6 +207,11 @@ export class LayoutEngine {
     }
 
     this.events.emit("change", g);
+    if (this.vtResolve) {
+      const r = this.vtResolve;
+      this.vtResolve = null;
+      requestAnimationFrame(() => r());
+    }
     return g;
   }
 

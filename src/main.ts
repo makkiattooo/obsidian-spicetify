@@ -62,7 +62,7 @@ export class ObsidianApp {
     this.profiler = new Profiler();
     this.history = new HistoryService(this.platform, this.store, opts.db);
     this.timer = new SleepTimer(this.platform);
-    this.focus = new FocusMode();
+    this.focus = new FocusMode(this.store, this.platform);
     this.cinematic = new CinematicView(this.platform, this.store);
 
     this.chrome = new ChromeController(this.platform, this.layout, {
@@ -133,6 +133,10 @@ export class ObsidianApp {
     this.bootModule("theme", () => this.theme.applyNow(cfg));
     this.bootModule("layout", () => this.layout.init());
     this.bootModule("platform", () => this.platform.connect());
+    // Route kind as a root attribute lets CSS scope page styles without expensive :has() selectors on a live list.
+    const setRoute = (p: string) => document.documentElement.setAttribute("data-ob-route", p.split("/").filter(Boolean).find((x) => !/^intl-/.test(x)) ?? "home");
+    setRoute(this.platform.route());
+    this.scope.add(this.platform.events.on("route", setRoute));
     this.bootModule("history", () => this.history.init());
     this.bootModule("chrome", () => this.chrome.init());
     this.bootModule("titlebar", () => this.titlebar.init());
@@ -286,6 +290,7 @@ function bootstrap(): void {
       openHistory: () => app.openWorkspace("history"),
       openCinematic: () => app.cinematic.open(),
       toggleMini: () => app.mini.toggle(),
+      toggleFocus: () => app.focus.toggle(),
       openPalette: () => app.palette.open(),
       swapSidebars: () => app.layout.swapSidebars(),
       resetLayout: () => app.layout.resetLayout(),

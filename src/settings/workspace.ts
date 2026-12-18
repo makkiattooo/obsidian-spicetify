@@ -169,6 +169,11 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "center", label: t("s_centerArtMax"), desc: t("s_centerArtMax_desc"), render: () => Slider(c.centerArtMax, 200, 480, 10, "px", t("s_centerArtMax"), (v) => u({ centerArtMax: v })) },
       // Focus mode
       { cat: "general", label: t("s_focusHide"), desc: t("s_focusHide_desc"), render: () => Segmented(c.focusHide, [["dim", t("opt_focus_dim")], ["sidebars", t("opt_focus_sidebars")], ["all", t("opt_focus_all")]], (v) => u({ focusHide: v })) },
+      { cat: "general", label: t("s_focusTimer"), desc: t("s_focusTimer_desc"), render: () => Segmented(c.focusTimer, [["free", t("opt_focus_free")], ["pomodoro", "Pomodoro"], ["custom", t("opt_focus_custom")]], (v) => u({ focusTimer: v })) },
+      ...(c.focusTimer === "free" ? [] : [
+        { cat: "general", label: t("s_focusLength"), render: () => Slider(c.focusLength, 5, 180, 5, " min", t("s_focusLength"), (v) => u({ focusLength: v })) },
+        ...(c.focusTimer === "pomodoro" ? [{ cat: "general", label: t("s_focusBreak"), render: () => Slider(c.focusBreak, 1, 30, 1, " min", t("s_focusBreak"), (v) => u({ focusBreak: v })) }] : []),
+      ]),
       { cat: "general", label: t("s_focusDim"), render: () => Slider(c.focusDim, 0.02, 0.6, 0.02, "", t("s_focusDim"), (v) => u({ focusDim: v })) },
       // Layout & Sidebars
       { cat: "layout", label: t("layout_swap"), desc: t("layout_swap_desc"), render: () => Switch(c.sidebarSwap, t("layout_swap"), (v) => u({ sidebarSwap: v })) },

@@ -37,6 +37,7 @@ export const ENUMS = {
   appearanceMode: ["manual", "daynight", "system"],
   typography: ["system", "inter", "geometric", "mono", "custom"],
   focusHide: ["dim", "sidebars", "all"],
+  focusTimer: ["free", "pomodoro", "custom"],
   density: ["compact", "comfortable", "spacious"],
   libraryMode: ["expanded", "compact", "artwork"],
   headerStyle: ["cinematic", "compact", "dynamic", "monochrome", "amoled"],
@@ -108,6 +109,9 @@ export interface Config {
   customFont: string;
   fontGlobal: boolean;
   focusHide: E<"focusHide">;
+  focusTimer: E<"focusTimer">;
+  focusLength: number;
+  focusBreak: number;
   focusDim: number;
   centerShowArtist: boolean;
   centerShowAlbum: boolean;
@@ -220,6 +224,9 @@ export const DEFAULT_CONFIG: Config = {
   customFont: "",
   fontGlobal: false,
   focusHide: "dim",
+  focusTimer: "free",
+  focusLength: 25,
+  focusBreak: 5,
   focusDim: 0.14,
   centerShowArtist: true,
   centerShowAlbum: true,
@@ -474,6 +481,9 @@ export function validateConfig(raw: unknown): Config {
     customFont: typeof s.customFont === "string" ? s.customFont.replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 60) : d.customFont,
     fontGlobal: bool(s.fontGlobal, d.fontGlobal),
     focusHide: pick(s.focusHide, ENUMS.focusHide, d.focusHide),
+    focusTimer: pick(s.focusTimer, ENUMS.focusTimer, d.focusTimer),
+    focusLength: Math.round(clamp(s.focusLength, 5, 180, d.focusLength)),
+    focusBreak: Math.round(clamp(s.focusBreak, 1, 30, d.focusBreak)),
     focusDim: clamp(s.focusDim, 0.02, 0.6, d.focusDim),
     centerShowArtist: bool(s.centerShowArtist, d.centerShowArtist),
     centerShowAlbum: bool(s.centerShowAlbum, d.centerShowAlbum),

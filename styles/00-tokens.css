@@ -369,3 +369,7 @@ html[data-ob-left-collapsed="true"] .ob-resize-handle-v.is-left, html[data-ob-ri
 
 /* Spotify's expanded ("wide") library overlays the main view: side/height handles make no sense there */
 html[data-ob-left-wide] .ob-resize-handle.is-left, html[data-ob-left-wide] .ob-resize-handle-v.is-left { display: none; }
+
+/* Layout changes cross-fade once instead of jumping (View Transitions); keep it quick */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; animation-timing-function: var(--ob-ease, ease); }
+.ob-resize-tip, .ob-focus-pill { view-transition-name: none; }

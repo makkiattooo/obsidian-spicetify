@@ -194,3 +194,26 @@ html.ob-focus-mode[data-ob-focus="all"] .Root__globalNav:hover .ob-chrome-action
 /* Right cluster (notifications, activity, avatar) sits against the caption buttons */
 .main-globalNav-contentRight, .main-globalNav-rightSection { margin-inline-start: auto; }
 .Root__globalNav { padding-inline-end: calc(var(--ob-caption-w, 138px) + 4px) !important; }
+
+/* ---- Focus bar (Focus Mode v2) ---- */
+.ob-focus-bar {
+  position: fixed; z-index: calc(var(--ob-z-popover, 90) + 2); left: 50%; bottom: calc(var(--ob-dock-height, 88px) + 24px);
+  transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--ob-s2);
+  padding: 8px 10px 8px 12px; border-radius: 999px; background: rgba(24, 24, 27, .78);
+  backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid var(--ob-border); box-shadow: 0 10px 34px rgba(0, 0, 0, .45); color: var(--ob-text);
+  -webkit-app-region: no-drag; animation: ob-fade-up var(--ob-dur-slow) var(--ob-ease) both;
+}
+.ob-focus-ring { --p: 100%; width: 34px; height: 34px; border-radius: 50%; flex: none;
+  background: conic-gradient(var(--ob-accent) var(--p), var(--ob-surface-3) 0);
+  -webkit-mask: radial-gradient(circle 12px at center, transparent 98%, #000 100%); mask: radial-gradient(circle 12px at center, transparent 98%, #000 100%); }
+.ob-focus-bar.is-break .ob-focus-ring { background: conic-gradient(#4ade80 var(--p), var(--ob-surface-3) 0); }
+.ob-focus-bar.is-paused { opacity: .7; }
+.ob-focus-text { display: flex; flex-direction: column; min-width: 74px; line-height: 1.15; }
+.ob-focus-clock { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ob-focus-phase { font-size: 11.5px; color: var(--ob-subtext); text-transform: uppercase; letter-spacing: .06em; }
+.ob-focus-btn { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--ob-text); cursor: pointer; transition: background-color var(--ob-dur-fast) var(--ob-ease); }
+.ob-focus-btn:hover { background: var(--ob-surface-3); }
+/* A break brings the interface back so you can pick music; focus hides it again */
+html.ob-focus-mode.ob-focus-break .Root__nav-bar, html.ob-focus-mode.ob-focus-break .Root__right-sidebar { opacity: 1 !important; pointer-events: auto !important; }
+html.ob-focus-mode.ob-focus-break[data-ob-focus="all"] .Root__globalNav * { opacity: 1 !important; }
