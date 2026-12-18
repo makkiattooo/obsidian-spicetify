@@ -62,7 +62,7 @@ ok(!/\beval\s*\(|new Function\s*\(/.test(js), "theme.js uses no eval/new Functio
 let tracked = [];
 try { tracked = execSync("git ls-files", { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean); } catch { /* not a git checkout */ }
 const SKIP = /^(package-lock\.json|fonts\/|theme\.js|user\.css|scripts\/verify\.mjs)/;
-const PRIVATE = [/mikol/i, /makkiatto/i, /C:\\Users\\/i, /C:\/Users\//i, /AppData[\\/]Roaming/i];
+const PRIVATE = [/mikol/i, /makkiatto006|@gmail\.com/i, /C:\\Users\\/i, /C:\/Users\//i, /AppData[\\/]Roaming/i];
 let leaks = 0;
 for (const f of tracked) {
   if (SKIP.test(f) || /\.(png|jpg|woff2|zip)$/i.test(f)) continue;
