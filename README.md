@@ -2,7 +2,7 @@
 <p align="center"><strong>Spotify, reimagined.</strong></p>
 <p align="center">A customizable Spotify Desktop experience for <a href="https://spicetify.app">Spicetify</a>.<br>Public beta · <code>6.0.0-beta.1</code></p>
 
-<p align="center"><img src="docs/screenshots/preview.png" alt="Obsidian cinematic Now Playing mode" width="720"></p>
+<p align="center"><img src="docs/screenshots/desktop.png" alt="Obsidian: album page, collapsed library rail, Playback Center and playback dock" width="900"></p>
 
 > **Public beta.** Obsidian works day to day on the setup it was developed on (see [Compatibility](#compatibility)), but it has had a limited test audience and Spotify changes its desktop app without notice. Expect rough edges and please [report them](#reporting-bugs).
 
@@ -23,9 +23,9 @@ Default shortcuts: `Ctrl+K` command palette · `Alt+O` settings · `Alt+L` cinem
 
 ## Screenshots
 
-| Cinematic clock | Playback Center | Settings |
-|---|---|---|
-| <img src="docs/screenshots/cinematic-clock.png" width="260"> | <img src="docs/screenshots/playback-center.png" width="130"> | <img src="docs/screenshots/settings.png" width="260"> |
+| Cinematic Now Playing | Cinematic clock | Playback Center | Settings |
+|---|---|---|---|
+| <img src="docs/screenshots/preview.png" width="220"> | <img src="docs/screenshots/cinematic-clock.png" width="220"> | <img src="docs/screenshots/playback-center.png" width="110"> | <img src="docs/screenshots/settings.png" width="220"> |
 
 Screenshots were taken from the running application (English interface, Cascadia Code, default dark appearance). More are welcome via issues.
 

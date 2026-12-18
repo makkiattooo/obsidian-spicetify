@@ -1,7 +1,7 @@
 {
   "name": "Obsidian",
   "description": "Spotify, reimagined. A customizable Spotify Desktop experience: adaptive layouts, refined playback controls, immersive cinematic modes, intelligent shuffle, local listening history and extensive appearance customization. Public beta.",
-  "preview": "docs/screenshots/preview.png",
+  "preview": "docs/screenshots/desktop.png",
   "readme": "README.md",
   "usercss": "user.css",
   "schemes": "color.ini",

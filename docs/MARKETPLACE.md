@@ -9,7 +9,7 @@ Checked against the official wiki page "Publishing to Marketplace" (https://gith
 | Public GitHub repository | **Pending** (repository not published yet) |
 | Repository topic `spicetify-themes` | **Pending**: add it when the repository is created |
 | `manifest.json` in the root with theme keys `name`, `description`, `preview`, `usercss`, `schemes`, `readme` (all required); optional `include`, `branch`, `authors`, `tags` | **Done**. `manifest.json` uses only these keys (`scripts/verify.mjs` enforces it) |
-| `preview`: image path relative to the repository root | **Done**: `docs/screenshots/preview.png` (a screenshot of the running theme) |
+| `preview`: image path relative to the repository root | **Done**: `docs/screenshots/desktop.png` (a screenshot of the running theme) |
 | `usercss` / `schemes` | **Done**: `user.css`, `color.ini` (scheme `[Obsidian]`, all standard keys) |
 | `include`: array of extension URLs ("GitHub RAW links will **not** work, use GitHub Pages URL") | **Pending, see below** |
 | `authors` (optional; repository owner is used when absent) | Omitted on purpose |
