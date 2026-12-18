@@ -1,6 +1,6 @@
 # Obsidian 6.0.0 — Public Beta
 
-**Tag:** `v6.0.0-beta.1` · **Release type:** pre-release
+**Tag:** `v6.0.0-beta.2` · **Release type:** pre-release
 
 Obsidian introduces a redesigned and highly customizable Spotify Desktop experience, combining adaptive layouts, immersive playback modes, intelligent queue management and a distinctive visual identity.
 
@@ -20,7 +20,7 @@ No telemetry or analytics. Listening history and settings stay on your computer 
 
 ## Installation
 
-Requires Spicetify already working with Spotify Desktop (Windows 11 tested). Download `obsidian-6.0.0-beta.1.zip`, extract it and run in PowerShell:
+Requires Spicetify already working with Spotify Desktop (Windows 11 tested). Download `obsidian-6.0.0-beta.2.zip`, extract it and run in PowerShell:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass

@@ -74,6 +74,9 @@ export class LayoutEngine {
       };
       this.scope.on(window, "resize", onResize);
       this.scope.add(() => { if (raf) cancelAnimationFrame(raf); });
+      // Spotify can still be resizing its window when a late-injected script (e.g. installed through Marketplace) starts:
+      // re-sync the viewport a few times shortly after init so the first measurement is never stale.
+      for (const ms of [500, 1500, 4000]) this.scope.timeout(onResize, ms);
     }
 
     // Observe .Root__top-container for native ResizeObserver changes (DPI/window snap)

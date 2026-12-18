@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.0.0-beta.2 — Public Beta
+
+Installation fix release; no features changed.
+
+- **Marketplace install works end to end.** Marketplace only applies themes when Spicetify's `current_theme` is `marketplace` (see README, "Installing through Marketplace"). This is a Spicetify prerequisite, not a defect in the theme; documented with the exact commands and a troubleshooting section.
+- The layout engine re-syncs its viewport width shortly after start. A script that is injected late (Marketplace `include`) could read the window size before Spotify finished sizing it and report a 16 px drift until the first resize.
+
 ## 6.0.0-beta.1 — Public Beta
 
 First public beta. Build on 5.3.0; no features were removed.

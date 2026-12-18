@@ -1,6 +1,6 @@
 <h1 align="center">Obsidian</h1>
 <p align="center"><strong>Spotify, reimagined.</strong></p>
-<p align="center">A customizable Spotify Desktop experience for <a href="https://spicetify.app">Spicetify</a>.<br>Public beta · <code>6.0.0-beta.1</code></p>
+<p align="center">A customizable Spotify Desktop experience for <a href="https://spicetify.app">Spicetify</a>.<br>Public beta · <code>6.0.0-beta.2</code></p>
 
 <p align="center"><img src="docs/screenshots/desktop.png" alt="Obsidian: album page, collapsed library rail, Playback Center and playback dock" width="900"></p>
 
@@ -36,7 +36,7 @@ Screenshots were taken from the running application (English interface, Cascadia
 
 ## Installation (Windows, PowerShell)
 
-1. Download `obsidian-6.0.0-beta.1.zip` from the [Releases](https://github.com/makkiattooo/obsidian-spicetify/releases) page and extract it.
+1. Download `obsidian-6.0.0-beta.2.zip` from the [Releases](https://github.com/makkiattooo/obsidian-spicetify/releases) page and extract it.
 2. In PowerShell, from the extracted folder:
 
    ```powershell
@@ -53,7 +53,20 @@ spicetify config current_theme Obsidian color_scheme Obsidian inject_css 1 repla
 spicetify backup apply
 ```
 
-Obsidian does not require Node.js or npm. **Spicetify Marketplace:** once the repository topic is indexed, Obsidian appears under Marketplace → Themes. Marketplace installs `user.css`, `color.ini` and the hosted `theme.js` (see `docs/MARKETPLACE.md`).
+Obsidian does not require Node.js or npm.
+
+### Installing through Marketplace
+
+Obsidian is listed in Spicetify Marketplace (Marketplace → Themes → search "Obsidian", open the card and press Install). Marketplace only applies themes when Spicetify is configured for it; otherwise it reports *"Set current_theme in config-xpui.ini to marketplace to install themes using Marketplace"* and nothing is applied. Run once:
+
+```powershell
+spicetify config current_theme marketplace
+spicetify config color_scheme ""
+spicetify config inject_css 1 replace_colors 1 inject_theme_js 1
+spicetify apply
+```
+
+Then install Obsidian from Marketplace and reload (Ctrl+R). Marketplace delivers `user.css`, the color scheme and the hosted `theme.js` (https://makkiattooo.github.io/obsidian-spicetify/theme.js). Only one Marketplace theme is active at a time. Do not combine this with the manual installation: `current_theme` is either `marketplace` or `Obsidian`. To go back, uninstall Obsidian in Marketplace, or after a manual install run `spicetify config current_theme Obsidian` and `spicetify apply`. New repositories appear at the end of the list: search for "obsidian" and press "Load more" if needed. Details: `docs/MARKETPLACE.md`.
 
 ## Updating
 

@@ -1,6 +1,6 @@
 import { normalizeHex } from "../core/color.ts";
 
-export const VERSION = "6.0.0-beta.1";
+export const VERSION = "6.0.0-beta.2";
 export const RELEASE_NAME = "Public Beta";
 export const SCHEMA_VERSION = 7;
 export const STORAGE_KEY = "obsidian:config:v7";

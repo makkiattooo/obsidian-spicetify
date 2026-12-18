@@ -31,3 +31,11 @@ The font is embedded in `user.css` (data URI), so a Marketplace install that dow
 ## Not done on purpose
 
 The project has not been submitted to Marketplace and no pull request was made.
+
+## Verified end-to-end (6.0.0-beta.1 and beta.2)
+
+Tested in the real Spotify client, installing only through Marketplace: discovery by search, README and preview rendering, install, reload, hosted `theme.js` loaded from GitHub Pages, `user.css` and color scheme injected, Cascadia Code from the embedded font, uninstall (everything removed after reload), reinstall, and persistence across a Spotify restart.
+
+**Prerequisite (not a bug):** Marketplace requires `current_theme = marketplace` in `config-xpui.ini`. With any other value (for example `Obsidian` after a manual install) the install button toggles but nothing is applied. This affects every Marketplace theme; the README documents the commands.
+
+Marketplace lists repositories 100 per page sorted by stars, so a new repository with no stars appears after "Load more" or when searching for its name.

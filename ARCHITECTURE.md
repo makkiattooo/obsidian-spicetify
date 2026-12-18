@@ -1,4 +1,4 @@
-# Obsidian Architecture (6.0.0-beta.1)
+# Obsidian Architecture (6.0.0-beta.2)
 
 ## Directory Layout
 
