@@ -1484,6 +1484,29 @@ html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-
 .ob-dropdown-trigger .ob-dropdown-lbl { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .ob-menu-item .ob-menu-lbl { font-size: 15px; }
 
+/* Spotify's own confirm / generic modal (e.g. "delete folder?"): keep it dark with the theme tokens.
+   The destructive button keeps Spotify's red. */
+.GenericModal,
+.GenericModal .encore-dark-theme,
+.GenericModal [class*="modal"] {
+  background-color: var(--ob-surface-1) !important;
+  color: var(--ob-text) !important;
+}
+.GenericModal {
+  border: 1px solid var(--ob-border-strong);
+  border-radius: var(--ob-radius-lg);
+  box-shadow: var(--ob-shadow-lg);
+}
+.GenericModal h1, .GenericModal h2, .GenericModal h3,
+.GenericModal p, .GenericModal span, .GenericModal label {
+  color: var(--ob-text) !important;
+}
+.GenericModal button:not([class*="red"]):not([data-testid*="confirm"]):not([class*="primary"]) {
+  background-color: var(--ob-surface-3) !important;
+  color: var(--ob-text) !important;
+  border-color: var(--ob-border-strong) !important;
+}
+
 /* ---- 05-dock.css ---- */
 /*
  * Obsidian 5.1.1 Playback Dock — Balanced Single-Row Architecture.
