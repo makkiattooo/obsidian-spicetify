@@ -304,3 +304,16 @@ html[data-ob-progress="pill"] .ob-seek {
   background-color: var(--ob-surface-1);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
 }
+
+/* The native bar stays laid out at its normal size (invisible, click-through) so its Connect / device
+   popover has a real anchor near the dock; a 1px or off-screen anchor made the popover never open. */
+html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-nowPlayingBar {
+  position: fixed !important;
+  inset: auto 0 8px 0;
+  width: 100% !important;
+  height: 72px !important;
+  overflow: visible !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  z-index: -1;
+}

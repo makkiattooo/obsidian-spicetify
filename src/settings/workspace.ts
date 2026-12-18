@@ -169,6 +169,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "layout", label: t("layout_right_collapse"), render: () => Switch(c.rightCollapsed, t("layout_right_collapse"), (v) => u({ rightCollapsed: v })) },
       { cat: "layout", label: t("layout_left_width"), render: () => Slider(c.leftWidth, 220, 460, 10, "px", t("layout_left_width"), (v) => u({ leftWidth: v })) },
       { cat: "layout", label: t("layout_right_width"), render: () => Slider(c.rightWidth, 280, 480, 10, "px", t("layout_right_width"), (v) => u({ rightWidth: v })) },
+      { cat: "layout", label: t("layout_fullh"), desc: t("layout_fullh_desc"), render: () => Select(c.sidebarFullHeight, [["none", t("opt_fullh_none")], ["left", t("opt_fullh_left")], ["right", t("opt_fullh_right")], ["both", t("opt_fullh_both")]], t("layout_fullh"), (v) => u({ sidebarFullHeight: v })) },
       // General
       { cat: "general", label: t("s_artworkClick"), desc: t("s_artworkClick_desc"), render: () => Select(c.artworkClickAction, [["navigate", t("opt_navigate")], ["cinematic", t("opt_cinematic")], ["center", t("opt_center")]], t("s_artworkClick"), (v) => u({ artworkClickAction: v })) },
       // Appearance

@@ -313,6 +313,45 @@ html[data-ob-perf="reduced"] * {
   pointer-events: none;
 }
 
+/* ---- Full-height columns: the Library and/or Playback Center run down to the window edge, the dock
+   occupies only the columns that remain. Areas keep Spotify's named rows (top-banner, global-nav). ---- */
+html[data-ob-fullh="left"] .Root__top-container {
+  grid-template-rows: auto auto minmax(0, 1fr) auto !important;
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "left-sidebar main-view right-sidebar" "left-sidebar now-playing-bar now-playing-bar" !important;
+}
+html[data-ob-fullh="right"] .Root__top-container {
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "left-sidebar main-view right-sidebar" "now-playing-bar now-playing-bar right-sidebar" !important;
+}
+html[data-ob-fullh="both"] .Root__top-container {
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "left-sidebar main-view right-sidebar" "left-sidebar now-playing-bar right-sidebar" !important;
+}
+html[data-ob-swap="true"][data-ob-fullh="left"] .Root__top-container {
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "right-sidebar main-view left-sidebar" "now-playing-bar now-playing-bar left-sidebar" !important;
+}
+html[data-ob-swap="true"][data-ob-fullh="right"] .Root__top-container {
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "right-sidebar main-view left-sidebar" "right-sidebar now-playing-bar now-playing-bar" !important;
+}
+html[data-ob-swap="true"][data-ob-fullh="both"] .Root__top-container {
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "right-sidebar main-view left-sidebar" "right-sidebar now-playing-bar left-sidebar" !important;
+}
+/* a collapsed (0px) column must not leave a hole in the dock row */
+html[data-ob-left-collapsed="true"][data-ob-fullh] .Root__top-container .Root__now-playing-bar { grid-column: 1 / -1; }
+
+/* Resize tooltip + handle affordances */
+.ob-resize-tip {
+  position: fixed; z-index: calc(var(--ob-z-popover, 90) + 5); pointer-events: none;
+  padding: 3px 8px; border-radius: 6px; background: var(--ob-surface-3); color: var(--ob-text);
+  font-size: 12px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.4);
+}
+.ob-resize-handle.is-collapsing::after { background-color: var(--ob-danger, #ef4444) !important; }
+html[data-ob-left-icons] .ob-resize-handle.is-left { pointer-events: none; }
+
+/* Library header: "+ Utwórz" becomes a plain plus */
+.main-yourLibraryX-header [data-encore-id="buttonSecondary"] > span,
+.main-yourLibraryX-header button[aria-label*="Utwórz"] > span:not(:first-child),
+.main-yourLibraryX-header button[aria-label*="Create"] > span:not(:first-child) { font-size: 0 !important; }
+.main-yourLibraryX-header [data-encore-id="buttonSecondary"] { min-width: 36px; padding-inline: 8px; }
+
 /* ---- 01-chrome-nav.css ---- */
 /*
  * Window Chrome & Global Navigation
@@ -1271,6 +1310,30 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
   font-size: 14px;
 }
 
+/* ---- Motion (5.2.0): small, fast, purposeful. Disabled for reduced motion / reduced performance modes. ---- */
+@keyframes ob-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ob-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ob-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+.ob-workspace { animation: ob-fade-in var(--ob-dur-slow) var(--ob-ease) both; }
+.ob-ws-container > *, .ob-center-body > * { animation: ob-fade-up var(--ob-dur-slow) var(--ob-ease) both; }
+.ob-menu, .ob-popover, .ob-dropdown-list, .ob-modal { animation: ob-pop var(--ob-dur-norm) var(--ob-ease) both; transform-origin: top center; }
+.ob-palette-backdrop { animation: ob-fade-in var(--ob-dur-norm) var(--ob-ease) both; }
+.ob-queue-row, .ob-np-link, .ob-np-chip, .ob-ws-nav-btn, .ob-lib-tab, .ob-chrome-btn, .ob-icon-btn { transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease), transform var(--ob-dur-fast) var(--ob-ease), opacity var(--ob-dur-fast) var(--ob-ease); }
+.ob-icon-btn:active, .ob-chrome-btn:active, .ob-dock-play:active, .ob-np-chip:active { transform: scale(.94); }
+.ob-switch, .ob-switch-thumb { transition: background-color var(--ob-dur-norm) var(--ob-ease), transform var(--ob-dur-norm) var(--ob-ease); }
+.ob-lib-tab::after { transition: opacity var(--ob-dur-norm) var(--ob-ease), transform var(--ob-dur-norm) var(--ob-ease); }
+.ob-lib-tab:not(.is-active)::after { opacity: 0; transform: scaleX(.4); }
+.Root__nav-bar, .Root__right-sidebar, .Root__main-view { transition: opacity var(--ob-dur-norm) var(--ob-ease); }
+.ob-np-art img, .ob-queue-row img { animation: ob-fade-in var(--ob-dur-slow) var(--ob-ease) both; }
+html:not(.ob-is-resizing) .Root__top-container { transition: grid-template-columns var(--ob-dur-slow) var(--ob-ease); }
+@media (prefers-reduced-motion: reduce) {
+  .ob-workspace, .ob-ws-container > *, .ob-center-body > *, .ob-menu, .ob-popover, .ob-dropdown-list, .ob-modal,
+  .ob-palette-backdrop, .ob-np-art img, .ob-queue-row img { animation: none !important; }
+  .Root__top-container { transition: none !important; }
+}
+html[data-ob-perf="reduced"] .ob-workspace, html[data-ob-perf="reduced"] .ob-ws-container > *, html[data-ob-perf="reduced"] .ob-center-body > *,
+html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-container > *, html[data-ob-perf="maximum"] .ob-center-body > * { animation: none !important; }
+
 /* ---- 05-dock.css ---- */
 /*
  * Obsidian 5.1.1 Playback Dock — Balanced Single-Row Architecture.
@@ -1577,6 +1640,19 @@ html[data-ob-progress="pill"] .ob-seek {
   border-radius: var(--ob-radius);
   background-color: var(--ob-surface-1);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+}
+
+/* The native bar stays laid out at its normal size (invisible, click-through) so its Connect / device
+   popover has a real anchor near the dock; a 1px or off-screen anchor made the popover never open. */
+html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-nowPlayingBar {
+  position: fixed !important;
+  inset: auto 0 8px 0;
+  width: 100% !important;
+  height: 72px !important;
+  overflow: visible !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  z-index: -1;
 }
 
 /* ---- 06-center.css ---- */

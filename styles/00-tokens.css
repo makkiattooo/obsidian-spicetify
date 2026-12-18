@@ -310,3 +310,42 @@ html[data-ob-perf="reduced"] * {
   vertical-align: middle;
   pointer-events: none;
 }
+
+/* ---- Full-height columns: the Library and/or Playback Center run down to the window edge, the dock
+   occupies only the columns that remain. Areas keep Spotify's named rows (top-banner, global-nav). ---- */
+html[data-ob-fullh="left"] .Root__top-container {
+  grid-template-rows: auto auto minmax(0, 1fr) auto !important;
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "left-sidebar main-view right-sidebar" "left-sidebar now-playing-bar now-playing-bar" !important;
+}
+html[data-ob-fullh="right"] .Root__top-container {
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "left-sidebar main-view right-sidebar" "now-playing-bar now-playing-bar right-sidebar" !important;
+}
+html[data-ob-fullh="both"] .Root__top-container {
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "left-sidebar main-view right-sidebar" "left-sidebar now-playing-bar right-sidebar" !important;
+}
+html[data-ob-swap="true"][data-ob-fullh="left"] .Root__top-container {
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "right-sidebar main-view left-sidebar" "now-playing-bar now-playing-bar left-sidebar" !important;
+}
+html[data-ob-swap="true"][data-ob-fullh="right"] .Root__top-container {
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "right-sidebar main-view left-sidebar" "right-sidebar now-playing-bar now-playing-bar" !important;
+}
+html[data-ob-swap="true"][data-ob-fullh="both"] .Root__top-container {
+  grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "right-sidebar main-view left-sidebar" "right-sidebar now-playing-bar left-sidebar" !important;
+}
+/* a collapsed (0px) column must not leave a hole in the dock row */
+html[data-ob-left-collapsed="true"][data-ob-fullh] .Root__top-container .Root__now-playing-bar { grid-column: 1 / -1; }
+
+/* Resize tooltip + handle affordances */
+.ob-resize-tip {
+  position: fixed; z-index: calc(var(--ob-z-popover, 90) + 5); pointer-events: none;
+  padding: 3px 8px; border-radius: 6px; background: var(--ob-surface-3); color: var(--ob-text);
+  font-size: 12px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.4);
+}
+.ob-resize-handle.is-collapsing::after { background-color: var(--ob-danger, #ef4444) !important; }
+html[data-ob-left-icons] .ob-resize-handle.is-left { pointer-events: none; }
+
+/* Library header: "+ Utwórz" becomes a plain plus */
+.main-yourLibraryX-header [data-encore-id="buttonSecondary"] > span,
+.main-yourLibraryX-header button[aria-label*="Utwórz"] > span:not(:first-child),
+.main-yourLibraryX-header button[aria-label*="Create"] > span:not(:first-child) { font-size: 0 !important; }
+.main-yourLibraryX-header [data-encore-id="buttonSecondary"] { min-width: 36px; padding-inline: 8px; }

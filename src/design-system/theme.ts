@@ -195,6 +195,7 @@ export class ThemeEngine {
     setAttr(root, "data-ob-col-album", cfg.showAlbumColumn ? "true" : "false");
     setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
     setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
+    setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
     setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
     setAttr(root, "data-ob-progress", cfg.progressStyle);
     setAttr(root, "data-ob-center", cfg.centerEnabled ? "true" : "false");

@@ -27,6 +27,7 @@ export class LayoutEngine {
   private leftMax = false;
   private rightMax = false;
   private lastGeom: LayoutGeometry | null = null;
+  private nativeIconOnly = false;
 
   constructor(store: ConfigStore) {
     this.store = store;
@@ -72,6 +73,8 @@ export class LayoutEngine {
       });
     }
 
+    this.watchNativeCollapse();
+
     if (!this.leftHandle || !this.rightHandle) {
       let tries = 0;
       const stop = this.scope.interval(() => {
@@ -80,6 +83,33 @@ export class LayoutEngine {
         if ((this.leftHandle && this.rightHandle) || tries >= 20) stop();
       }, 400);
     }
+  }
+
+  /** Follow Spotify's own "collapse library" rail so the grid track shrinks with it (no dead 400px column). */
+  private watchNativeCollapse(): void {
+    if (typeof document === "undefined") return;
+    let tries = 0;
+    const hook = (): boolean => {
+      const lib = document.querySelector<HTMLElement>(".main-yourLibraryX-libraryContainer");
+      if (!lib) return false;
+      const read = () => {
+        // Collapsed rail adds one generated class next to "main-yourLibraryX-libraryContainer YourLibraryX".
+        const collapsed = lib.classList.length > 2;
+        if (collapsed !== this.nativeIconOnly) {
+          this.nativeIconOnly = collapsed;
+          document.documentElement.toggleAttribute("data-ob-left-icons", collapsed);
+          this.apply();
+        }
+      };
+      read();
+      this.scope.observe(lib, { attributes: true, attributeFilter: ["class"] }, read);
+      return true;
+    };
+    if (hook()) return;
+    const stop = this.scope.interval(() => {
+      tries++;
+      if (hook() || tries > 40) stop();
+    }, 400);
   }
 
   effective(): LayoutGeometry {
@@ -93,6 +123,7 @@ export class LayoutEngine {
       rightState,
       leftWidth: c.leftWidth,
       rightWidth: c.rightWidth,
+      leftIconOnly: this.nativeIconOnly,
     });
   }
 
@@ -107,6 +138,7 @@ export class LayoutEngine {
       rightState,
       leftWidth: override?.leftWidth ?? c.leftWidth,
       rightWidth: override?.rightWidth ?? c.rightWidth,
+      leftIconOnly: this.nativeIconOnly,
     });
     this.lastGeom = g;
 
@@ -330,11 +362,23 @@ export class LayoutEngine {
       let latestW = startW;
       let raf = 0;
 
+      const min = side === "left" ? LAYOUT_BOUNDS.LEFT_MIN : LAYOUT_BOUNDS.RIGHT_MIN;
+      const max = side === "left" ? LAYOUT_BOUNDS.LEFT_MAX : LAYOUT_BOUNDS.RIGHT_MAX;
+      const def = side === "left" ? LAYOUT_BOUNDS.LEFT_DEFAULT : LAYOUT_BOUNDS.RIGHT_DEFAULT;
+      let rawW = startW;
+      const tip = h("div", { class: "ob-resize-tip", "aria-hidden": "true" });
+      document.body.append(tip);
+
       const onMove = (ev: PointerEvent) => {
-        const dx = (ev.clientX - startX) * dir;
-        latestW = side === "left"
-          ? clamp(startW + dx, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX, LAYOUT_BOUNDS.LEFT_DEFAULT)
-          : clamp(startW + dx, LAYOUT_BOUNDS.RIGHT_MIN, LAYOUT_BOUNDS.RIGHT_MAX, LAYOUT_BOUNDS.RIGHT_DEFAULT);
+        rawW = startW + (ev.clientX - startX) * dir;
+        // VS Code-style: magnetic snap to the default width, and a pull-to-collapse zone below the minimum.
+        const snapped = Math.abs(rawW - def) <= 10 ? def : rawW;
+        latestW = Math.min(max, Math.max(min, snapped));
+        const willCollapse = rawW < min - 60;
+        el.classList.toggle("is-collapsing", willCollapse);
+        tip.textContent = willCollapse ? t("layout_release_collapse") : `${Math.round(latestW)}px${latestW === def ? " · " + t("layout_default") : ""}`;
+        tip.style.left = `${ev.clientX + 14}px`;
+        tip.style.top = `${ev.clientY + 14}px`;
         if (!raf) {
           raf = requestAnimationFrame(() => {
             raf = 0;
@@ -345,11 +389,17 @@ export class LayoutEngine {
 
       const finish = () => {
         if (raf) cancelAnimationFrame(raf);
-        el.classList.remove("is-dragging");
+        tip.remove();
+        el.classList.remove("is-dragging", "is-collapsing");
         document.documentElement.classList.remove("ob-is-resizing");
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", finish);
         window.removeEventListener("pointercancel", finish);
+        if (rawW < min - 60) {
+          if (side === "left") this.store.update({ leftCollapsed: true });
+          else this.store.update({ rightCollapsed: true });
+          return;
+        }
         if (side === "left") {
           this.leftMax = false;
           this.store.update({ leftWidth: Math.round(latestW), leftCollapsed: false });

@@ -48,6 +48,7 @@ export const ENUMS = {
   cinematicMode: ["tv", "lyrics", "artwork", "clock", "nowplaying", "ambient"],
   cinematicBg: ["amoled", "static", "gradient", "ambient", "blurred", "mono"],
   cinematicAlign: ["left", "center"],
+  sidebarFullHeight: ["none", "left", "right", "both"],
   cinematicIslandStyle: ["transparent", "glass", "solid"],
   cinematicClockFormat: ["24h", "12h"],
   shuffleMode: ["native", "random", "balanced", "discovery", "favorites", "rediscover", "flow", "diversity", "album", "antirepeat", "custom"],
@@ -147,6 +148,7 @@ export interface Config {
   cinematicBrightness: number;
   cinematicBlur: number;
   cinematicFullscreen: boolean;
+  sidebarFullHeight: E<"sidebarFullHeight">;
   cinematicIslandStyle: E<"cinematicIslandStyle">;
   cinematicIslandOpacity: number;
   cinematicClockFormat: E<"cinematicClockFormat">;
@@ -245,6 +247,7 @@ export const DEFAULT_CONFIG: Config = {
   cinematicBrightness: 0.5,
   cinematicBlur: 48,
   cinematicFullscreen: false,
+  sidebarFullHeight: "none",
   cinematicIslandStyle: "glass",
   cinematicIslandOpacity: 0.35,
   cinematicClockFormat: "24h",
@@ -490,6 +493,7 @@ export function validateConfig(raw: unknown): Config {
     cinematicBrightness: clamp(s.cinematicBrightness, 0.15, 1, d.cinematicBrightness),
     cinematicBlur: clamp(s.cinematicBlur, 0, 120, d.cinematicBlur),
     cinematicFullscreen: bool(s.cinematicFullscreen, d.cinematicFullscreen),
+    sidebarFullHeight: pick(s.sidebarFullHeight, ENUMS.sidebarFullHeight, d.sidebarFullHeight),
     cinematicIslandStyle: pick(s.cinematicIslandStyle, ENUMS.cinematicIslandStyle, d.cinematicIslandStyle),
     cinematicIslandOpacity: clamp(s.cinematicIslandOpacity, 0.05, 0.95, d.cinematicIslandOpacity),
     cinematicClockFormat: pick(s.cinematicClockFormat, ENUMS.cinematicClockFormat, d.cinematicClockFormat),
@@ -522,7 +526,7 @@ export function validateConfig(raw: unknown): Config {
 
 export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   general: ["artworkClickAction"],
-  layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth"],
+  layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth", "sidebarFullHeight"],
   appearance: ["preset", "appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour", "radius", "borders", "ambientArtwork"],
   colors: ["accentOverride", "dynamicAccent"],
   typography: ["typography", "fontScale"],

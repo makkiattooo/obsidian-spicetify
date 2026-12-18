@@ -15,6 +15,7 @@ export const LAYOUT_BOUNDS = {
   RIGHT_MAX: 480,
   RIGHT_MAXIMIZED: 560,
   MIN_MAIN: 440,
+  ICON_ONLY: 72,
   PANEL_GAP: 8,
   OUTER_PAD: 8,
 } as const;
@@ -28,6 +29,8 @@ export interface LayoutInput {
   rightState: PanelState;
   leftWidth: number;
   rightWidth: number;
+  /** Spotify's native "collapsed library" (icon-only rail): the track shrinks to ICON_ONLY. */
+  leftIconOnly?: boolean;
 }
 
 export interface LayoutGeometry {
@@ -64,6 +67,7 @@ export function computeLayoutGeometry(input: LayoutInput): LayoutGeometry {
 
   const desiredLeft = () =>
     leftState === "collapsed" ? 0 :
+    input.leftIconOnly && leftState === "expanded" ? LAYOUT_BOUNDS.ICON_ONLY :
     leftState === "maximized" ? Math.min(LAYOUT_BOUNDS.LEFT_MAXIMIZED, Math.floor(usable * 0.42)) :
     clampNum(input.leftWidth, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX);
 
@@ -85,7 +89,7 @@ export function computeLayoutGeometry(input: LayoutInput): LayoutGeometry {
     const shrinkR = rw > 0 ? Math.min(deficit, Math.max(0, rw - LAYOUT_BOUNDS.RIGHT_MIN)) : 0;
     rw -= shrinkR;
     const rem1 = deficit - shrinkR;
-    const shrinkL = lw > 0 ? Math.min(rem1, Math.max(0, lw - LAYOUT_BOUNDS.LEFT_MIN)) : 0;
+    const shrinkL = lw > 0 && !input.leftIconOnly ? Math.min(rem1, Math.max(0, lw - LAYOUT_BOUNDS.LEFT_MIN)) : 0;
     lw -= shrinkL;
     mainW = usable - lw - rw - totalGaps();
   }

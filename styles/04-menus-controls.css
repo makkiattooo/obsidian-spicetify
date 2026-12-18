@@ -422,3 +422,27 @@
   color: var(--ob-text);
   font-size: 14px;
 }
+
+/* ---- Motion (5.2.0): small, fast, purposeful. Disabled for reduced motion / reduced performance modes. ---- */
+@keyframes ob-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ob-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ob-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+.ob-workspace { animation: ob-fade-in var(--ob-dur-slow) var(--ob-ease) both; }
+.ob-ws-container > *, .ob-center-body > * { animation: ob-fade-up var(--ob-dur-slow) var(--ob-ease) both; }
+.ob-menu, .ob-popover, .ob-dropdown-list, .ob-modal { animation: ob-pop var(--ob-dur-norm) var(--ob-ease) both; transform-origin: top center; }
+.ob-palette-backdrop { animation: ob-fade-in var(--ob-dur-norm) var(--ob-ease) both; }
+.ob-queue-row, .ob-np-link, .ob-np-chip, .ob-ws-nav-btn, .ob-lib-tab, .ob-chrome-btn, .ob-icon-btn { transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease), transform var(--ob-dur-fast) var(--ob-ease), opacity var(--ob-dur-fast) var(--ob-ease); }
+.ob-icon-btn:active, .ob-chrome-btn:active, .ob-dock-play:active, .ob-np-chip:active { transform: scale(.94); }
+.ob-switch, .ob-switch-thumb { transition: background-color var(--ob-dur-norm) var(--ob-ease), transform var(--ob-dur-norm) var(--ob-ease); }
+.ob-lib-tab::after { transition: opacity var(--ob-dur-norm) var(--ob-ease), transform var(--ob-dur-norm) var(--ob-ease); }
+.ob-lib-tab:not(.is-active)::after { opacity: 0; transform: scaleX(.4); }
+.Root__nav-bar, .Root__right-sidebar, .Root__main-view { transition: opacity var(--ob-dur-norm) var(--ob-ease); }
+.ob-np-art img, .ob-queue-row img { animation: ob-fade-in var(--ob-dur-slow) var(--ob-ease) both; }
+html:not(.ob-is-resizing) .Root__top-container { transition: grid-template-columns var(--ob-dur-slow) var(--ob-ease); }
+@media (prefers-reduced-motion: reduce) {
+  .ob-workspace, .ob-ws-container > *, .ob-center-body > *, .ob-menu, .ob-popover, .ob-dropdown-list, .ob-modal,
+  .ob-palette-backdrop, .ob-np-art img, .ob-queue-row img { animation: none !important; }
+  .Root__top-container { transition: none !important; }
+}
+html[data-ob-perf="reduced"] .ob-workspace, html[data-ob-perf="reduced"] .ob-ws-container > *, html[data-ob-perf="reduced"] .ob-center-body > *,
+html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-container > *, html[data-ob-perf="maximum"] .ob-center-body > * { animation: none !important; }

@@ -503,6 +503,14 @@
     group_application: "Application",
     library_tabs: "Library filters",
     library_all: "All",
+    layout_release_collapse: "Release to collapse",
+    layout_default: "default",
+    layout_fullh: "Full-height columns",
+    layout_fullh_desc: "Let the Library and/or Playback Center extend down to the window edge; the dock then fits the space between them",
+    opt_fullh_none: "Off (dock spans full width)",
+    opt_fullh_left: "Library",
+    opt_fullh_right: "Playback Center",
+    opt_fullh_both: "Both",
     settings_search: "Search settings…",
     settings_no_results: "No settings match your search.",
     settings_reset_cat: "Reset section",
@@ -1040,6 +1048,14 @@
     group_application: "Aplikacja",
     library_tabs: "Filtry Biblioteki",
     library_all: "Wszystko",
+    layout_release_collapse: "Puść, aby zwinąć",
+    layout_default: "domyślna",
+    layout_fullh: "Kolumny na pełną wysokość",
+    layout_fullh_desc: "Biblioteka i/lub Centrum odtwarzania sięgają do dołu okna, a dolny pasek mieści się między nimi",
+    opt_fullh_none: "Wyłączone (pasek na całą szerokość)",
+    opt_fullh_left: "Biblioteka",
+    opt_fullh_right: "Centrum odtwarzania",
+    opt_fullh_both: "Obie",
     settings_search: "Szukaj w ustawieniach…",
     settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
     settings_reset_cat: "Resetuj sekcję",
@@ -2036,6 +2052,7 @@
     cinematicMode: ["tv", "lyrics", "artwork", "clock", "nowplaying", "ambient"],
     cinematicBg: ["amoled", "static", "gradient", "ambient", "blurred", "mono"],
     cinematicAlign: ["left", "center"],
+    sidebarFullHeight: ["none", "left", "right", "both"],
     cinematicIslandStyle: ["transparent", "glass", "solid"],
     cinematicClockFormat: ["24h", "12h"],
     shuffleMode: ["native", "random", "balanced", "discovery", "favorites", "rediscover", "flow", "diversity", "album", "antirepeat", "custom"],
@@ -2118,6 +2135,7 @@
     cinematicBrightness: 0.5,
     cinematicBlur: 48,
     cinematicFullscreen: false,
+    sidebarFullHeight: "none",
     cinematicIslandStyle: "glass",
     cinematicIslandOpacity: 0.35,
     cinematicClockFormat: "24h",
@@ -2358,6 +2376,7 @@
       cinematicBrightness: clamp(s.cinematicBrightness, 0.15, 1, d.cinematicBrightness),
       cinematicBlur: clamp(s.cinematicBlur, 0, 120, d.cinematicBlur),
       cinematicFullscreen: bool(s.cinematicFullscreen, d.cinematicFullscreen),
+      sidebarFullHeight: pick(s.sidebarFullHeight, ENUMS.sidebarFullHeight, d.sidebarFullHeight),
       cinematicIslandStyle: pick(s.cinematicIslandStyle, ENUMS.cinematicIslandStyle, d.cinematicIslandStyle),
       cinematicIslandOpacity: clamp(s.cinematicIslandOpacity, 0.05, 0.95, d.cinematicIslandOpacity),
       cinematicClockFormat: pick(s.cinematicClockFormat, ENUMS.cinematicClockFormat, d.cinematicClockFormat),
@@ -2389,7 +2408,7 @@
   }
   var CATEGORY_KEYS = {
     general: ["artworkClickAction"],
-    layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth"],
+    layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth", "sidebarFullHeight"],
     appearance: ["preset", "appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour", "radius", "borders", "ambientArtwork"],
     colors: ["accentOverride", "dynamicAccent"],
     typography: ["typography", "fontScale"],
@@ -2703,6 +2722,7 @@
       setAttr(root, "data-ob-col-album", cfg.showAlbumColumn ? "true" : "false");
       setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
       setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
+      setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
       setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
       setAttr(root, "data-ob-progress", cfg.progressStyle);
       setAttr(root, "data-ob-center", cfg.centerEnabled ? "true" : "false");
@@ -2723,6 +2743,7 @@
     RIGHT_MAX: 480,
     RIGHT_MAXIMIZED: 560,
     MIN_MAIN: 440,
+    ICON_ONLY: 72,
     PANEL_GAP: 8,
     OUTER_PAD: 8
   };
@@ -2735,7 +2756,7 @@
     let rightState = input.rightState;
     let autoCollapsedRight = false;
     let autoCollapsedLeft = false;
-    const desiredLeft = () => leftState === "collapsed" ? 0 : leftState === "maximized" ? Math.min(LAYOUT_BOUNDS.LEFT_MAXIMIZED, Math.floor(usable * 0.42)) : clampNum(input.leftWidth, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX);
+    const desiredLeft = () => leftState === "collapsed" ? 0 : input.leftIconOnly && leftState === "expanded" ? LAYOUT_BOUNDS.ICON_ONLY : leftState === "maximized" ? Math.min(LAYOUT_BOUNDS.LEFT_MAXIMIZED, Math.floor(usable * 0.42)) : clampNum(input.leftWidth, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX);
     const desiredRight = () => rightState === "collapsed" ? 0 : rightState === "maximized" ? Math.min(LAYOUT_BOUNDS.RIGHT_MAXIMIZED, Math.floor(usable * 0.44)) : clampNum(input.rightWidth, LAYOUT_BOUNDS.RIGHT_MIN, LAYOUT_BOUNDS.RIGHT_MAX);
     let lw = desiredLeft();
     let rw = desiredRight();
@@ -2746,7 +2767,7 @@
       const shrinkR = rw > 0 ? Math.min(deficit, Math.max(0, rw - LAYOUT_BOUNDS.RIGHT_MIN)) : 0;
       rw -= shrinkR;
       const rem1 = deficit - shrinkR;
-      const shrinkL = lw > 0 ? Math.min(rem1, Math.max(0, lw - LAYOUT_BOUNDS.LEFT_MIN)) : 0;
+      const shrinkL = lw > 0 && !input.leftIconOnly ? Math.min(rem1, Math.max(0, lw - LAYOUT_BOUNDS.LEFT_MIN)) : 0;
       lw -= shrinkL;
       mainW = usable - lw - rw - totalGaps();
     }
@@ -2799,6 +2820,7 @@
     leftMax = false;
     rightMax = false;
     lastGeom = null;
+    nativeIconOnly = false;
     constructor(store) {
       this.store = store;
     }
@@ -2839,6 +2861,7 @@
           }
         });
       }
+      this.watchNativeCollapse();
       if (!this.leftHandle || !this.rightHandle) {
         let tries = 0;
         const stop = this.scope.interval(() => {
@@ -2847,6 +2870,31 @@
           if (this.leftHandle && this.rightHandle || tries >= 20) stop();
         }, 400);
       }
+    }
+    /** Follow Spotify's own "collapse library" rail so the grid track shrinks with it (no dead 400px column). */
+    watchNativeCollapse() {
+      if (typeof document === "undefined") return;
+      let tries = 0;
+      const hook = () => {
+        const lib = document.querySelector(".main-yourLibraryX-libraryContainer");
+        if (!lib) return false;
+        const read = () => {
+          const collapsed = lib.classList.length > 2;
+          if (collapsed !== this.nativeIconOnly) {
+            this.nativeIconOnly = collapsed;
+            document.documentElement.toggleAttribute("data-ob-left-icons", collapsed);
+            this.apply();
+          }
+        };
+        read();
+        this.scope.observe(lib, { attributes: true, attributeFilter: ["class"] }, read);
+        return true;
+      };
+      if (hook()) return;
+      const stop = this.scope.interval(() => {
+        tries++;
+        if (hook() || tries > 40) stop();
+      }, 400);
     }
     effective() {
       const c = this.store.get();
@@ -2858,7 +2906,8 @@
         leftState,
         rightState,
         leftWidth: c.leftWidth,
-        rightWidth: c.rightWidth
+        rightWidth: c.rightWidth,
+        leftIconOnly: this.nativeIconOnly
       });
     }
     apply(override) {
@@ -2871,7 +2920,8 @@
         leftState,
         rightState,
         leftWidth: override?.leftWidth ?? c.leftWidth,
-        rightWidth: override?.rightWidth ?? c.rightWidth
+        rightWidth: override?.rightWidth ?? c.rightWidth,
+        leftIconOnly: this.nativeIconOnly
       });
       this.lastGeom = g;
       if (typeof document !== "undefined") {
@@ -3067,9 +3117,21 @@
         const dir = side === "left" !== swap ? 1 : -1;
         let latestW = startW;
         let raf = 0;
+        const min = side === "left" ? LAYOUT_BOUNDS.LEFT_MIN : LAYOUT_BOUNDS.RIGHT_MIN;
+        const max = side === "left" ? LAYOUT_BOUNDS.LEFT_MAX : LAYOUT_BOUNDS.RIGHT_MAX;
+        const def = side === "left" ? LAYOUT_BOUNDS.LEFT_DEFAULT : LAYOUT_BOUNDS.RIGHT_DEFAULT;
+        let rawW = startW;
+        const tip = h("div", { class: "ob-resize-tip", "aria-hidden": "true" });
+        document.body.append(tip);
         const onMove = (ev) => {
-          const dx = (ev.clientX - startX) * dir;
-          latestW = side === "left" ? clamp(startW + dx, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX, LAYOUT_BOUNDS.LEFT_DEFAULT) : clamp(startW + dx, LAYOUT_BOUNDS.RIGHT_MIN, LAYOUT_BOUNDS.RIGHT_MAX, LAYOUT_BOUNDS.RIGHT_DEFAULT);
+          rawW = startW + (ev.clientX - startX) * dir;
+          const snapped = Math.abs(rawW - def) <= 10 ? def : rawW;
+          latestW = Math.min(max, Math.max(min, snapped));
+          const willCollapse = rawW < min - 60;
+          el.classList.toggle("is-collapsing", willCollapse);
+          tip.textContent = willCollapse ? t("layout_release_collapse") : `${Math.round(latestW)}px${latestW === def ? " · " + t("layout_default") : ""}`;
+          tip.style.left = `${ev.clientX + 14}px`;
+          tip.style.top = `${ev.clientY + 14}px`;
           if (!raf) {
             raf = requestAnimationFrame(() => {
               raf = 0;
@@ -3079,11 +3141,17 @@
         };
         const finish = () => {
           if (raf) cancelAnimationFrame(raf);
-          el.classList.remove("is-dragging");
+          tip.remove();
+          el.classList.remove("is-dragging", "is-collapsing");
           document.documentElement.classList.remove("ob-is-resizing");
           window.removeEventListener("pointermove", onMove);
           window.removeEventListener("pointerup", finish);
           window.removeEventListener("pointercancel", finish);
+          if (rawW < min - 60) {
+            if (side === "left") this.store.update({ leftCollapsed: true });
+            else this.store.update({ rightCollapsed: true });
+            return;
+          }
           if (side === "left") {
             this.leftMax = false;
             this.store.update({ leftWidth: Math.round(latestW), leftCollapsed: false });
@@ -6132,6 +6200,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         { cat: "layout", label: t("layout_right_collapse"), render: () => Switch(c.rightCollapsed, t("layout_right_collapse"), (v) => u({ rightCollapsed: v })) },
         { cat: "layout", label: t("layout_left_width"), render: () => Slider(c.leftWidth, 220, 460, 10, "px", t("layout_left_width"), (v) => u({ leftWidth: v })) },
         { cat: "layout", label: t("layout_right_width"), render: () => Slider(c.rightWidth, 280, 480, 10, "px", t("layout_right_width"), (v) => u({ rightWidth: v })) },
+        { cat: "layout", label: t("layout_fullh"), desc: t("layout_fullh_desc"), render: () => Select(c.sidebarFullHeight, [["none", t("opt_fullh_none")], ["left", t("opt_fullh_left")], ["right", t("opt_fullh_right")], ["both", t("opt_fullh_both")]], t("layout_fullh"), (v) => u({ sidebarFullHeight: v })) },
         // General
         { cat: "general", label: t("s_artworkClick"), desc: t("s_artworkClick_desc"), render: () => Select(c.artworkClickAction, [["navigate", t("opt_navigate")], ["cinematic", t("opt_cinematic")], ["center", t("opt_center")]], t("s_artworkClick"), (v) => u({ artworkClickAction: v })) },
         // Appearance
