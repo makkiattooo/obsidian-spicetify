@@ -294,3 +294,13 @@ html[data-ob-progress="pill"] .ob-seek {
 .ob-dock { padding-block: 10px; }
 .ob-dock-center { padding-bottom: 2px; }
 .ob-dock-center .ob-dock-timeline { margin-top: 2px; }
+
+/* ---- 5.2.0 floating dock: a rounded block that floats above the window edge, like the panels above it ---- */
+.ob-dock {
+  margin: 0 var(--ob-s2) var(--ob-s2);
+  width: calc(100% - var(--ob-s2) * 2);
+  border: 1px solid var(--ob-border-subtle);
+  border-radius: var(--ob-radius);
+  background-color: var(--ob-surface-1);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+}
