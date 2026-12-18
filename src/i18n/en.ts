@@ -319,6 +319,8 @@ export const en: Record<string, string> = {
   settings_mode: "Settings mode",
   settings_mode_basic: "Basic",
   settings_mode_advanced: "Advanced",
+  dock_mini: "Mini player",
+  mini_unsupported: "Mini player needs a Chromium build with Picture-in-Picture windows.",
   settings_search: "Search settings…",
   settings_no_results: "No settings match your search.",
   settings_reset_cat: "Reset section",

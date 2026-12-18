@@ -14,6 +14,7 @@ export const ICON_MAP = {
   palette: "keyboard_command_key",
   play: "play_arrow",
   pause: "pause",
+  mini: "picture_in_picture_alt",
   prev: "skip_previous",
   next: "skip_next",
   shuffle: "shuffle",

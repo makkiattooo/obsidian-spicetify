@@ -333,6 +333,8 @@ export const pl: Record<string, string> = {
   settings_mode: "Tryb ustawień",
   settings_mode_basic: "Podstawowe",
   settings_mode_advanced: "Zaawansowane",
+  dock_mini: "Mini odtwarzacz",
+  mini_unsupported: "Mini odtwarzacz wymaga okna Picture-in-Picture w tej wersji Chromium.",
   settings_search: "Szukaj w ustawieniach…",
   settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
   settings_reset_cat: "Resetuj sekcję",

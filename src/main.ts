@@ -19,6 +19,7 @@ import { SleepTimer } from "./playback/sleepTimer.ts";
 import { FocusMode } from "./playback/focusMode.ts";
 import { ChromeController, type WorkspaceId } from "./navigation/chrome.ts";
 import { TitlebarGuard } from "./navigation/titlebar.ts";
+import { MiniPlayer } from "./miniplayer/mini.ts";
 import { PlaybackDock } from "./playback/dock.ts";
 import { PlaybackCenter, type CenterTab } from "./queue/center.ts";
 import { CinematicView } from "./cinematic/cinematic.ts";
@@ -40,6 +41,7 @@ export class ObsidianApp {
   readonly focus: FocusMode;
   readonly chrome: ChromeController;
   readonly titlebar = new TitlebarGuard();
+  mini!: MiniPlayer;
   readonly dock: PlaybackDock;
   readonly center: PlaybackCenter;
   readonly cinematic: CinematicView;
@@ -75,7 +77,9 @@ export class ObsidianApp {
       openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
     });
 
+    this.mini = new MiniPlayer(this.platform);
     this.dock = new PlaybackDock(this.platform, this.store, this.timer, {
+      toggleMini: () => { void this.mini.toggle(); },
       openCinematic: () => this.cinematic.open(),
       toggleCenter: (tab) => this.center.openTab(tab),
       openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
@@ -246,6 +250,7 @@ export class ObsidianApp {
     this.palette.dispose();
     this.cinematic.dispose();
     this.center.dispose();
+    this.mini.dispose();
     this.dock.dispose();
     this.titlebar.dispose();
     this.chrome.dispose();
@@ -276,6 +281,7 @@ function bootstrap(): void {
       openSettings: (cat?: string) => app.openWorkspace("settings", cat),
       openHistory: () => app.openWorkspace("history"),
       openCinematic: () => app.cinematic.open(),
+      toggleMini: () => app.mini.toggle(),
       openPalette: () => app.palette.open(),
       swapSidebars: () => app.layout.swapSidebars(),
       resetLayout: () => app.layout.resetLayout(),
