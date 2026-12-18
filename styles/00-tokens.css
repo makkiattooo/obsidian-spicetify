@@ -89,19 +89,26 @@ html, body {
   padding: 0 var(--ob-s2) 0;
   box-sizing: border-box;
   grid-template-columns: calc(var(--ob-left-w) + var(--ob-left-gap)) minmax(0, 1fr) calc(var(--ob-right-w) + var(--ob-right-gap)) !important;
+  /* Spotify addresses its children by these named areas/lines (top-banner, global-nav, ...).
+     Dropping any of them collapses the nav row to 0px and the nav overlaps the content, so the
+     full native row set MUST be preserved; only the column tracks are ours. */
+  grid-template-rows: auto auto minmax(0, 1fr) auto !important;
   grid-template-areas:
+    "top-banner top-banner top-banner"
     "global-nav global-nav global-nav"
     "left-sidebar main-view right-sidebar"
-    "now-playing-bar now-playing-bar now-playing-bar";
+    "now-playing-bar now-playing-bar now-playing-bar" !important;
 }
 
 /* Swapped sidebars: Playback Center on left, Library on right */
 html[data-ob-swap="true"] .Root__top-container {
   grid-template-columns: calc(var(--ob-right-w) + var(--ob-right-gap)) minmax(0, 1fr) calc(var(--ob-left-w) + var(--ob-left-gap)) !important;
+  grid-template-rows: auto auto minmax(0, 1fr) auto !important;
   grid-template-areas:
+    "top-banner top-banner top-banner"
     "global-nav global-nav global-nav"
     "right-sidebar main-view left-sidebar"
-    "now-playing-bar now-playing-bar now-playing-bar";
+    "now-playing-bar now-playing-bar now-playing-bar" !important;
 }
 
 /* The grid track (width + gap) is the ONLY width authority: panels stretch to their track minus the

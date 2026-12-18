@@ -1412,6 +1412,13 @@
 
   // src/platform/spotify.ts
   var S = () => globalThis.Spicetify;
+  var safe = (fn, fallback) => {
+    try {
+      return fn();
+    } catch {
+      return fallback;
+    }
+  };
   var SpotifyPlatform = class {
     events = new Emitter();
     unsubs = [];
@@ -1504,17 +1511,17 @@
     snapshot() {
       const s = S();
       const P = s?.Player;
-      const data = P?.data ?? {};
-      const apiState = s?.Platform?.PlayerAPI?._state ?? {};
-      const rawTrack = data.item ?? data.track ?? s?.Queue?.track ?? apiState.item;
+      const data = safe(() => P?.data, void 0) ?? {};
+      const apiState = safe(() => s?.Platform?.PlayerAPI?._state, void 0) ?? {};
+      const rawTrack = data.item ?? data.track ?? safe(() => s?.Queue?.track, void 0) ?? apiState.item;
       return {
         track: normalizeTrack(rawTrack),
-        isPaused: data.isPaused ?? (P?.isPlaying ? !P.isPlaying() : true),
-        shuffle: !!P?.getShuffle?.(),
-        repeat: Number(P?.getRepeat?.()) || 0,
-        volume: Number(P?.getVolume?.() ?? 1),
-        muted: !!P?.getMute?.(),
-        heart: typeof P?.getHeart === "function" ? !!P.getHeart() : null,
+        isPaused: data.isPaused ?? safe(() => P?.isPlaying ? !P.isPlaying() : true, true),
+        shuffle: safe(() => !!P?.getShuffle?.(), false),
+        repeat: safe(() => Number(P?.getRepeat?.()) || 0, 0),
+        volume: safe(() => Number(P?.getVolume?.() ?? 1), 1),
+        muted: safe(() => !!P?.getMute?.(), false),
+        heart: safe(() => typeof P?.getHeart === "function" ? !!P.getHeart() : null, null),
         contextUri: String(data.context?.uri ?? data.context_uri ?? apiState.context?.uri ?? "")
       };
     }
@@ -1582,10 +1589,10 @@
     /* ---------------- queue ---------------- */
     queue() {
       const s = S();
-      const Q = s?.Queue;
+      const Q = safe(() => s?.Queue, void 0);
       const map = (arr) => (Array.isArray(arr) ? arr : []).filter((x) => !x?.removed?.length && !x?.blocked?.length).map(normalizeTrack).filter((t2) => !!t2 && !t2.uri.startsWith("spotify:delimiter"));
       if (Q) {
-        return this.finishQueue(normalizeTrack(Q.track) ?? this.snapshot().track, map(Q.nextTracks), map(Q.prevTracks));
+        return this.finishQueue(normalizeTrack(safe(() => Q.track, void 0)) ?? this.snapshot().track, map(safe(() => Q.nextTracks, [])), map(safe(() => Q.prevTracks, [])));
       }
       return this.finishQueue(this.snapshot().track, [], []);
     }
@@ -5719,9 +5726,9 @@
                 { style: "display:flex;gap:2px" },
                 IconButton("copy", t("duplicate"), () => {
                   const rawName = window.prompt?.(t("preset_name_prompt"), `${name} Copy`) ?? `${name} Copy`;
-                  const safe = sanitizePresetName(rawName);
-                  if (!safe || BUILTIN_PRESETS[safe]) return;
-                  u({ customPresets: { ...deps.store.get().customPresets, [safe]: { ...preset } }, preset: safe });
+                  const safe2 = sanitizePresetName(rawName);
+                  if (!safe2 || BUILTIN_PRESETS[safe2]) return;
+                  u({ customPresets: { ...deps.store.get().customPresets, [safe2]: { ...preset } }, preset: safe2 });
                   deps.platform.notify(t("preset_saved"));
                   renderBody();
                 }, { size: 16 }),

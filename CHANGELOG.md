@@ -44,3 +44,8 @@ Not done yet (see task list in the session report): Playback Center redesign, se
 
 ## 4.0.0 — Desktop Reimagined
 - Initial monolithic release.
+
+### 5.2.0 runtime finding (verified via CDP on Spotify 1.3.14.3042)
+- Root cause of "top bar cuts content": our `grid-template-areas` override dropped Spotify's `top-banner` row, so the `global-nav` row collapsed to 0px and the 64px nav overlapped panels (measured: nav y=8..72, panels y=16). Fixed by keeping the full native row set. After fix: nav y=0..64, panels start y=64.
+- Startup crash (`Spicetify` getters throw while booting) left `window.__OBSIDIAN__` undefined; getters now guarded.
+- Open: now-playing bar bottom = 1210 > viewport 1202 (8px overflow) still to investigate.

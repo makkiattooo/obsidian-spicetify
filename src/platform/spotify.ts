@@ -9,6 +9,14 @@ import { q, type SelectorKey } from "./selectors.ts";
 import { buildQueueModel, type QueueModel } from "../queue/parse.ts";
 
 const S = (): any => (globalThis as any).Spicetify;
+/** Spicetify getters (Player.data, Queue.track, getVolume...) throw while Spotify is still booting. */
+const safe = <T>(fn: () => T, fallback: T): T => {
+  try {
+    return fn();
+  } catch {
+    return fallback;
+  }
+};
 
 export type RepeatMode = 0 | 1 | 2;
 
@@ -165,17 +173,17 @@ export class SpotifyPlatform {
   snapshot(): PlayerSnapshot {
     const s = S();
     const P = s?.Player;
-    const data = P?.data ?? {};
-    const apiState = s?.Platform?.PlayerAPI?._state ?? {};
-    const rawTrack = data.item ?? data.track ?? s?.Queue?.track ?? apiState.item;
+    const data = safe(() => P?.data, undefined) ?? {};
+    const apiState = safe(() => s?.Platform?.PlayerAPI?._state, undefined) ?? {};
+    const rawTrack = data.item ?? data.track ?? safe(() => s?.Queue?.track, undefined) ?? apiState.item;
     return {
       track: normalizeTrack(rawTrack),
-      isPaused: data.isPaused ?? (P?.isPlaying ? !P.isPlaying() : true),
-      shuffle: !!P?.getShuffle?.(),
-      repeat: (Number(P?.getRepeat?.()) || 0) as RepeatMode,
-      volume: Number(P?.getVolume?.() ?? 1),
-      muted: !!P?.getMute?.(),
-      heart: typeof P?.getHeart === "function" ? !!P.getHeart() : null,
+      isPaused: data.isPaused ?? safe(() => (P?.isPlaying ? !P.isPlaying() : true), true),
+      shuffle: safe(() => !!P?.getShuffle?.(), false),
+      repeat: safe(() => (Number(P?.getRepeat?.()) || 0) as RepeatMode, 0 as RepeatMode),
+      volume: safe(() => Number(P?.getVolume?.() ?? 1), 1),
+      muted: safe(() => !!P?.getMute?.(), false),
+      heart: safe(() => (typeof P?.getHeart === "function" ? !!P.getHeart() : null), null),
       contextUri: String(data.context?.uri ?? data.context_uri ?? apiState.context?.uri ?? ""),
     };
   }
@@ -246,10 +254,10 @@ export class SpotifyPlatform {
   /* ---------------- queue ---------------- */
   queue(): QueueSnapshot {
     const s = S();
-    const Q = s?.Queue;
+    const Q = safe(() => s?.Queue, undefined);
     const map = (arr: any[]) => (Array.isArray(arr) ? arr : []).filter((x) => !x?.removed?.length && !x?.blocked?.length).map(normalizeTrack).filter((t): t is Track => !!t && !t.uri.startsWith("spotify:delimiter"));
     if (Q) {
-      return this.finishQueue(normalizeTrack(Q.track) ?? this.snapshot().track, map(Q.nextTracks), map(Q.prevTracks));
+      return this.finishQueue(normalizeTrack(safe(() => Q.track, undefined)) ?? this.snapshot().track, map(safe(() => Q.nextTracks, [])), map(safe(() => Q.prevTracks, [])));
     }
     return this.finishQueue(this.snapshot().track, [], []);
   }
