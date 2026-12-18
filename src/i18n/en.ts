@@ -338,7 +338,7 @@ export const en: Record<string, string> = {
   s_customFont: "Custom font family",
   s_customFont_desc: "Name of an installed font (e.g. Inter, Outfit). Falls back to the system font if missing.",
   s_fontGlobal: "Apply font to all of Spotify",
-  s_fontGlobal_desc: "Also changes text in Spotify's own pages, not only Obsidian panels",
+  s_fontGlobal_desc: "Applies the chosen font (Inter, Geometric, Mono, Custom) to Spotify pages, not only Obsidian panels. Has no effect with the System font.",
   opt_custom_font: "Custom",
   s_centerShowArtist: "Show artist section",
   s_centerShowAlbum: "Show album section",

@@ -514,7 +514,7 @@
     s_customFont: "Custom font family",
     s_customFont_desc: "Name of an installed font (e.g. Inter, Outfit). Falls back to the system font if missing.",
     s_fontGlobal: "Apply font to all of Spotify",
-    s_fontGlobal_desc: "Also changes text in Spotify's own pages, not only Obsidian panels",
+    s_fontGlobal_desc: "Applies the chosen font (Inter, Geometric, Mono, Custom) to Spotify pages, not only Obsidian panels. Has no effect with the System font.",
     opt_custom_font: "Custom",
     s_centerShowArtist: "Show artist section",
     s_centerShowAlbum: "Show album section",
@@ -2210,7 +2210,7 @@
     ambientArtwork: false,
     typography: "system",
     customFont: "",
-    fontGlobal: false,
+    fontGlobal: true,
     focusHide: "dim",
     focusTimer: "free",
     focusLength: 25,
@@ -2861,7 +2861,7 @@
       setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
       setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
       setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
-      setAttr(root, "data-ob-font-global", cfg.fontGlobal ? "true" : "false");
+      setAttr(root, "data-ob-font-global", cfg.fontGlobal && cfg.typography !== "system" ? "true" : "false");
       setAttr(root, "data-ob-focus", cfg.focusHide);
       setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
       setAttr(root, "data-ob-progress", cfg.progressStyle);

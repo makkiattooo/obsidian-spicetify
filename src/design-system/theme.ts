@@ -199,7 +199,7 @@ export class ThemeEngine {
     setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
     setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
     setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
-    setAttr(root, "data-ob-font-global", cfg.fontGlobal ? "true" : "false");
+    setAttr(root, "data-ob-font-global", cfg.fontGlobal && cfg.typography !== "system" ? "true" : "false");
     setAttr(root, "data-ob-focus", cfg.focusHide);
     setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
     setAttr(root, "data-ob-progress", cfg.progressStyle);

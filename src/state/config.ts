@@ -222,7 +222,7 @@ export const DEFAULT_CONFIG: Config = {
   ambientArtwork: false,
   typography: "system",
   customFont: "",
-  fontGlobal: false,
+  fontGlobal: true,
   focusHide: "dim",
   focusTimer: "free",
   focusLength: 25,

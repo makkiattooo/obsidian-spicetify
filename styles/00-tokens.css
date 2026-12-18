@@ -373,3 +373,16 @@ html[data-ob-left-wide] .ob-resize-handle.is-left, html[data-ob-left-wide] .ob-r
 /* Layout changes cross-fade once instead of jumping (View Transitions); keep it quick */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; animation-timing-function: var(--ob-ease, ease); }
 .ob-resize-tip, .ob-focus-pill { view-transition-name: none; }
+
+/* ---- Font in the whole app (setting "Apply font to all of Spotify"): Spotify's own text uses Encore font stacks
+   and per-component font-family, so both the variables and the element rule are needed ---- */
+html[data-ob-font-global="true"] {
+  --encore-body-font-stack: var(--ob-font);
+  --encore-title-font-stack: var(--ob-font);
+  --encore-display-font-stack: var(--ob-font);
+  --font-family: var(--ob-font);
+}
+html[data-ob-font-global="true"] body,
+html[data-ob-font-global="true"] body *:not(svg):not(svg *):not(code):not(pre):not(kbd) {
+  font-family: var(--ob-font) !important;
+}
