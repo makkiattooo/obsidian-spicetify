@@ -67,7 +67,7 @@ const CATEGORIES: [string, IconName][] = [
 ];
 
 /** Categories shown in Basic mode; Advanced reveals everything. Search always covers all categories. */
-const BASIC_CATS = new Set(["layout", "appearance", "presets", "colors", "dock", "center", "cinematic", "shuffle", "sleep", "history", "language", "about"]);
+const BASIC_CATS = new Set(["home", "layout", "appearance", "presets", "colors", "dock", "center", "cinematic", "shuffle", "sleep", "history", "language", "about"]);
 const MODE_KEY = "obsidian:settings-mode";
 const loadMode = (): "basic" | "advanced" => {
   try {
@@ -230,7 +230,45 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "library", label: t("s_libraryArtwork"), render: () => Slider(c.libraryArtwork, 32, 64, 4, "px", t("s_libraryArtwork"), (v) => u({ libraryArtwork: v })) },
       { cat: "library", label: t("s_hidePodcasts"), render: () => Switch(c.hidePodcasts, t("s_hidePodcasts"), (v) => u({ hidePodcasts: v })) },
       // Home
+      {
+        cat: "home",
+        label: t("home.mode"),
+        render: () =>
+          Select(
+            c.homeMode,
+            [
+              ["obsidian", t("home.mode.obsidian")],
+              ["hybrid", t("home.mode.hybrid")],
+              ["native", t("home.mode.native")],
+            ],
+            t("home.mode"),
+            (v) => u({ homeMode: v }),
+          ),
+      },
+      {
+        cat: "home",
+        label: t("home.layout"),
+        render: () =>
+          Select(
+            c.activeLayoutId,
+            [
+              ["preset-minimal", "Obsidian Default"],
+              ["preset-productivity", "Productivity"],
+              ["preset-discovery", "Discovery"],
+              ["preset-analytics", "Analytics"],
+              ["preset-classic", "Classic"],
+              ["preset-custom", "Custom"],
+            ],
+            t("home.layout"),
+            (v) => u({ activeLayoutId: v }),
+          ),
+      },
       { cat: "home", label: t("s_gridGap"), desc: t("s_gridGap_desc"), render: () => Slider(c.gridGap, 12, 24, 2, "px", t("s_gridGap"), (v) => u({ gridGap: v })) },
+      { cat: "home", label: t("s_density"), render: () => Segmented(c.dashboardDensity, [["compact", t("opt_compact")], ["comfortable", t("opt_comfortable")], ["spacious", t("opt_spacious")]], (v) => u({ dashboardDensity: v })) },
+      { cat: "home", label: t("s_borders"), render: () => Segmented(c.dashboardBorders, [["subtle", "Subtle"], ["none", "None"], ["prominent", "Prominent"]], (v) => u({ dashboardBorders: v })) },
+      { cat: "home", label: t("home.greeting.morning"), render: () => Switch(c.dashboardHeader.showGreeting, t("home.greeting.morning"), (v) => u({ dashboardHeader: { ...c.dashboardHeader, showGreeting: v } })) },
+      { cat: "home", label: t("cine_mode_clock"), render: () => Switch(c.dashboardHeader.showClock, t("cine_mode_clock"), (v) => u({ dashboardHeader: { ...c.dashboardHeader, showClock: v } })) },
+      { cat: "home", label: t("s_cineClockDate"), render: () => Switch(c.dashboardHeader.showDate, t("s_cineClockDate"), (v) => u({ dashboardHeader: { ...c.dashboardHeader, showDate: v } })) },
       // Artists / Albums / Playlists
       { cat: "artists", label: t("s_artistHeader"), render: () => Select(c.artistHeader, hdrOpts, t("s_artistHeader"), (v) => u({ artistHeader: v })) },
       { cat: "albums", label: t("s_albumHeader"), render: () => Select(c.albumHeader, hdrOpts, t("s_albumHeader"), (v) => u({ albumHeader: v })) },

@@ -5,7 +5,7 @@
  * repeat-rate, discovery-stats, listening-sessions, most-active-hours,
  * listening-streak, genre-breakdown.
  */
-import { h } from "../../core/dom.ts";
+import { replace, h } from "../../core/dom.ts";
 import { Scope } from "../../core/lifecycle.ts";
 import { fmtDuration, fmtPct } from "../../core/format.ts";
 import type { FullAnalytics, RankedItem, TimeRangePreset } from "../../history/analytics.ts";
@@ -45,12 +45,12 @@ function bindAnalytics(
 ): () => void {
   const scope = new Scope(`mod:${ctx.instance.type}`);
   const root = h("div", { className: "ob-mod-fill" }, emptyState("Loading…"));
-  ctx.container.replaceChildren(root);
+  replace(ctx.container, root);
   let alive = true;
 
   const load = async () => {
     if (!ctx.deps.store.get().historyEnabled) {
-      root.replaceChildren(disabledState(ctx));
+      replace(root, disabledState(ctx));
       return;
     }
     const range = (ctx.instance.config.range as TimeRangePreset) || defaultRange;
@@ -116,7 +116,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     dataDependencies: ["history"],
     render(ctx) {
       return bindAnalytics(ctx, "today", (a, root) => {
-        root.replaceChildren(
+        replace(root, 
           h(
             "div",
             { className: "ob-mod-kpi-grid" },
@@ -144,7 +144,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     render(ctx) {
       return bindAnalytics(ctx, "30d", (a, root) => {
         const o = a.overview;
-        root.replaceChildren(
+        replace(root, 
           h(
             "div",
             { className: "ob-mod-kpi-grid ob-mod-kpi-wide" },
@@ -174,12 +174,12 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     render(ctx) {
       return bindAnalytics(ctx, "30d", (a, root) => {
         if (!a.dailySeries.length) {
-          root.replaceChildren(emptyState("No activity recorded in this period"));
+          replace(root, emptyState("No activity recorded in this period"));
           return;
         }
         const pts = a.dailySeries.slice(-30);
         const maxMs = pts.reduce((m, p) => Math.max(m, p.listenedMs), 1);
-        root.replaceChildren(
+        replace(root, 
           h(
             "div",
             { className: "ob-mod-bars" },
@@ -210,7 +210,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     dataDependencies: ["history"],
     render(ctx) {
       return bindAnalytics(ctx, "30d", (a, root) => {
-        root.replaceChildren(renderRankedList(ctx, a.topArtists, Number(ctx.instance.config.limit) || 6, "No artist history yet"));
+        replace(root, renderRankedList(ctx, a.topArtists, Number(ctx.instance.config.limit) || 6, "No artist history yet"));
       });
     },
   },
@@ -229,7 +229,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     dataDependencies: ["history"],
     render(ctx) {
       return bindAnalytics(ctx, "30d", (a, root) => {
-        root.replaceChildren(renderRankedList(ctx, a.topTracks, Number(ctx.instance.config.limit) || 6, "No track history yet"));
+        replace(root, renderRankedList(ctx, a.topTracks, Number(ctx.instance.config.limit) || 6, "No track history yet"));
       });
     },
   },
@@ -248,7 +248,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     dataDependencies: ["history"],
     render(ctx) {
       return bindAnalytics(ctx, "30d", (a, root) => {
-        root.replaceChildren(renderRankedList(ctx, a.topAlbums, Number(ctx.instance.config.limit) || 6, "No album history yet"));
+        replace(root, renderRankedList(ctx, a.topAlbums, Number(ctx.instance.config.limit) || 6, "No album history yet"));
       });
     },
   },
@@ -268,10 +268,10 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     render(ctx) {
       return bindAnalytics(ctx, "90d", (a, root) => {
         if (!a.calendarHeatmap.length) {
-          root.replaceChildren(emptyState("No listening activity for heatmap"));
+          replace(root, emptyState("No listening activity for heatmap"));
           return;
         }
-        root.replaceChildren(
+        replace(root, 
           h(
             "div",
             { className: "ob-mod-heatmap" },
@@ -299,7 +299,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     render(ctx) {
       return bindAnalytics(ctx, "30d", (a, root) => {
         const r = a.records;
-        root.replaceChildren(
+        replace(root, 
           h(
             "div",
             { className: "ob-mod-list" },
@@ -329,7 +329,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
         const d = a.trends.durationChange;
         const f = a.trends.frequencyChange;
         const fmtD = (pct: number | null) => (pct === null ? "No prior baseline" : `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`);
-        root.replaceChildren(
+        replace(root, 
           h(
             "div",
             { className: "ob-mod-kpi-grid" },
@@ -355,7 +355,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     dataDependencies: ["history"],
     render(ctx) {
       return bindAnalytics(ctx, "30d", (a, root) => {
-        root.replaceChildren(
+        replace(root, 
           h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, fmtPct(a.overview.skipRate)), h("div", { className: "ob-mod-muted" }, `${a.overview.skippedPlays} of ${a.overview.totalEvents} events`)),
         );
       });
@@ -376,7 +376,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     dataDependencies: ["history"],
     render(ctx) {
       return bindAnalytics(ctx, "30d", (a, root) => {
-        root.replaceChildren(
+        replace(root, 
           h("div", { className: "ob-mod-kpi" }, h("div", { className: "ob-mod-kpi-val" }, fmtPct(a.overview.repeatRate)), h("div", { className: "ob-mod-muted" }, `${a.overview.replayPlays} replays`)),
         );
       });
@@ -397,7 +397,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     dataDependencies: ["history"],
     render(ctx) {
       return bindAnalytics(ctx, "30d", (a, root) => {
-        root.replaceChildren(
+        replace(root, 
           h(
             "div",
             { className: "ob-mod-kpi-grid" },
@@ -425,10 +425,10 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     render(ctx) {
       return bindAnalytics(ctx, "7d", (a, root) => {
         if (!a.sessions.length) {
-          root.replaceChildren(emptyState("No listening sessions recorded"));
+          replace(root, emptyState("No listening sessions recorded"));
           return;
         }
-        root.replaceChildren(
+        replace(root, 
           h(
             "div",
             { className: "ob-mod-list" },
@@ -462,10 +462,10 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
       return bindAnalytics(ctx, "30d", (a, root) => {
         const maxH = Math.max(1, ...a.hourlyDistribution);
         if (a.overview.totalListenedMs === 0) {
-          root.replaceChildren(emptyState("No hourly activity yet"));
+          replace(root, emptyState("No hourly activity yet"));
           return;
         }
-        root.replaceChildren(
+        replace(root, 
           h(
             "div",
             { className: "ob-mod-bars" },
@@ -496,7 +496,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     dataDependencies: ["history"],
     render(ctx) {
       return bindAnalytics(ctx, "all", (a, root) => {
-        root.replaceChildren(
+        replace(root, 
           h(
             "div",
             { className: "ob-mod-kpi" },
@@ -521,7 +521,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     defaultConfig: {},
     dataDependencies: ["history"],
     render(ctx) {
-      ctx.container.replaceChildren(
+      replace(ctx.container, 
         emptyState("Genre metadata is not reliably exposed by the local Spotify desktop player API. Obsidian does not fabricate genre classifications."),
       );
     },

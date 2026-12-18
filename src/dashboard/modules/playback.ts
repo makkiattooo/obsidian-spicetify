@@ -3,7 +3,7 @@
  * now-playing, compact-now-playing, large-artwork, playback-controls, playback-progress,
  * queue, up-next, lyrics, connect-devices, sleep-timer, focus-session.
  */
-import { h, safeImageUrl } from "../../core/dom.ts";
+import { replace, h, safeImageUrl } from "../../core/dom.ts";
 import { Scope } from "../../core/lifecycle.ts";
 import { fmtClock, fmtDuration } from "../../core/format.ts";
 import { icon } from "../../icons/index.ts";
@@ -39,12 +39,12 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:now-playing");
       const root = h("div", { className: "ob-mod-now" });
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
 
       const draw = () => {
         const snap = ctx.deps.platform.snapshot();
         if (!snap.track) {
-          root.replaceChildren(emptyState("Nothing playing right now"));
+          replace(root, emptyState("Nothing playing right now"));
           return;
         }
         const artUrl = safeImageUrl(snap.track.image);
@@ -63,7 +63,7 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
         );
 
         const pp = playPauseBtn(ctx);
-        pp.replaceChildren(icon(snap.isPaused ? "play" : "pause", { size: 16, fill: true }));
+        replace(pp, icon(snap.isPaused ? "play" : "pause", { size: 16, fill: true }));
 
         const controls = h(
           "div",
@@ -74,7 +74,7 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
           h("button", { className: "ob-mod-btn", type: "button", "aria-label": "Cinematic", onClick: () => ctx.deps.openCinematic() }, icon("cinematic", { size: 16 })),
         );
 
-        root.replaceChildren(art, h("div", { className: "ob-mod-now-body" }, meta, controls));
+        replace(root, art, h("div", { className: "ob-mod-now-body" }, meta, controls));
       };
 
       draw();
@@ -99,18 +99,18 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:compact-now");
       const root = h("div", { className: "ob-mod-compact-now" });
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
 
       const draw = () => {
         const snap = ctx.deps.platform.snapshot();
         if (!snap.track) {
-          root.replaceChildren(emptyState("No active track"));
+          replace(root, emptyState("No active track"));
           return;
         }
         const artUrl = safeImageUrl(snap.track.image);
         const pp = playPauseBtn(ctx);
-        pp.replaceChildren(icon(snap.isPaused ? "play" : "pause", { size: 16, fill: true }));
-        root.replaceChildren(
+        replace(pp, icon(snap.isPaused ? "play" : "pause", { size: 16, fill: true }));
+        replace(root, 
           artUrl ? h("img", { className: "ob-mod-art-sm", src: artUrl, alt: "" }) : icon("album", { size: 20 }),
           h(
             "div",
@@ -145,20 +145,20 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:large-art");
       const root = h("div", { className: "ob-mod-large-art" });
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
 
       const draw = () => {
         const snap = ctx.deps.platform.snapshot();
         const url = safeImageUrl(snap.track?.image);
         if (!url) {
-          root.replaceChildren(emptyState("No artwork"));
+          replace(root, emptyState("No artwork"));
           return;
         }
         const nodes: (HTMLElement | string)[] = [h("img", { className: "ob-mod-large-art-img", src: url, alt: snap.track?.title ?? "" })];
         if (ctx.instance.config.showCaption !== false && snap.track) {
           nodes.push(h("div", { className: "ob-mod-large-art-cap ob-trunc" }, `${snap.track.title} — ${snap.track.artists.map((a) => a.name).join(", ")}`));
         }
-        root.replaceChildren(...nodes);
+        replace(root, ...nodes);
       };
 
       draw();
@@ -182,13 +182,13 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:controls");
       const root = h("div", { className: "ob-mod-controls ob-mod-controls-center" });
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
 
       const draw = () => {
         const snap = ctx.deps.platform.snapshot();
         const pp = playPauseBtn(ctx);
-        pp.replaceChildren(icon(snap.isPaused ? "play" : "pause", { size: 16, fill: true }));
-        root.replaceChildren(
+        replace(pp, icon(snap.isPaused ? "play" : "pause", { size: 16, fill: true }));
+        replace(root, 
           h("button", { className: `ob-mod-btn${snap.shuffle ? " is-active" : ""}`, type: "button", "aria-label": "Shuffle", onClick: () => ctx.deps.platform.toggleShuffle() }, icon("shuffle", { size: 16 })),
           h("button", { className: "ob-mod-btn", type: "button", "aria-label": "Previous", onClick: () => ctx.deps.platform.prev() }, icon("prev", { size: 16 })),
           pp,
@@ -237,7 +237,7 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
         fill,
       );
       const root = h("div", { className: "ob-mod-prog-wrap" }, elCur, bar, elDur);
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
 
       const update = (ms?: number) => {
         const pos = ms ?? ctx.deps.platform.progress();
@@ -269,17 +269,17 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:queue");
       const list = h("div", { className: "ob-mod-list" });
-      ctx.container.replaceChildren(list);
+      replace(ctx.container, list);
 
       const draw = () => {
         const q = ctx.deps.platform.queue();
         const limit = Number(ctx.instance.config.limit) || 8;
         const items = q.next.slice(0, limit);
         if (!items.length) {
-          list.replaceChildren(emptyState("Queue is empty"));
+          replace(list, emptyState("Queue is empty"));
           return;
         }
-        list.replaceChildren(
+        replace(list, 
           ...items.map((tr, i) =>
             h(
               "button",
@@ -323,16 +323,16 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:up-next");
       const root = h("div", { className: "ob-mod-upnext" });
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
 
       const draw = () => {
         const next = ctx.deps.platform.queue().model.next;
         if (!next) {
-          root.replaceChildren(emptyState("No upcoming track"));
+          replace(root, emptyState("No upcoming track"));
           return;
         }
         const artUrl = safeImageUrl(next.image);
-        root.replaceChildren(
+        replace(root, 
           artUrl ? h("img", { className: "ob-mod-art-sm", src: artUrl, alt: "" }) : icon("queue", { size: 20 }),
           h(
             "div",
@@ -366,24 +366,24 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:lyrics");
       const root = h("div", { className: "ob-mod-lyrics" });
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
       let reqId = 0;
 
       const load = async () => {
         const myId = ++reqId;
         const snap = ctx.deps.platform.snapshot();
         if (!snap.track) {
-          root.replaceChildren(emptyState("Play a track to view lyrics"));
+          replace(root, emptyState("Play a track to view lyrics"));
           return;
         }
-        root.replaceChildren(emptyState("Loading lyrics…"));
+        replace(root, emptyState("Loading lyrics…"));
         const res = await ctx.deps.platform.lyrics(snap.track.id);
         if (myId !== reqId) return;
         if (res.status !== "synced" && res.status !== "unsynced") {
-          root.replaceChildren(emptyState("Lyrics unavailable for this track"));
+          replace(root, emptyState("Lyrics unavailable for this track"));
           return;
         }
-        root.replaceChildren(...res.lines.slice(0, 60).map((l) => h("div", { className: "ob-mod-lyric-line" }, l.text || "♪")));
+        replace(root, ...res.lines.slice(0, 60).map((l) => h("div", { className: "ob-mod-lyric-line" }, l.text || "♪")));
       };
 
       void load();
@@ -410,15 +410,15 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:connect");
       const root = h("div", { className: "ob-mod-list" });
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
 
       const load = async () => {
         const devices = await ctx.deps.platform.connectDevices();
         if (!devices.length) {
-          root.replaceChildren(emptyState("No Connect devices available"));
+          replace(root, emptyState("No Connect devices available"));
           return;
         }
-        root.replaceChildren(
+        replace(root, 
           ...devices.map((d) =>
             h(
               "button",
@@ -460,12 +460,12 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:sleep");
       const root = h("div", { className: "ob-mod-sleep" });
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
 
       const draw = () => {
         const rem = ctx.deps.timer.remainingMs();
         const active = rem > 0;
-        root.replaceChildren(
+        replace(root, 
           h("div", { className: "ob-mod-kpi-val" }, active ? fmtDuration(rem) : "Off"),
           h(
             "div",
@@ -499,12 +499,12 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:focus");
       const root = h("div", { className: "ob-mod-focus" });
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
 
       const draw = () => {
         const active = ctx.deps.focus.isActive;
         const cfg = ctx.deps.store.get();
-        root.replaceChildren(
+        replace(root, 
           h("div", { className: "ob-mod-kpi-val" }, active ? "Active" : "Ready"),
           h("div", { className: "ob-mod-muted" }, `${cfg.focusLength}m focus / ${cfg.focusBreak}m break`),
           h(

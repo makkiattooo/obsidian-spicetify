@@ -2,7 +2,7 @@
  * Utility Dashboard Modules (6):
  * clock, date, session-timer, configurable-text, spacer, divider.
  */
-import { h } from "../../core/dom.ts";
+import { replace, h } from "../../core/dom.ts";
 import { Scope } from "../../core/lifecycle.ts";
 import { fmtDuration } from "../../core/format.ts";
 import type { ModuleDefinition } from "../types.ts";
@@ -28,7 +28,7 @@ export const UTILITY_MODULES: ModuleDefinition[] = [
       const scope = new Scope("mod:clock");
       const timeEl = h("div", { className: "ob-mod-clock-time" });
       const dateEl = h("div", { className: "ob-mod-muted" });
-      ctx.container.replaceChildren(h("div", { className: "ob-mod-clock" }, timeEl, dateEl));
+      replace(ctx.container, h("div", { className: "ob-mod-clock" }, timeEl, dateEl));
 
       const tick = () => {
         const now = new Date();
@@ -68,7 +68,7 @@ export const UTILITY_MODULES: ModuleDefinition[] = [
       const scope = new Scope("mod:date");
       const dayEl = h("div", { className: "ob-mod-kpi-val" });
       const subEl = h("div", { className: "ob-mod-muted" });
-      ctx.container.replaceChildren(h("div", { className: "ob-mod-clock" }, dayEl, subEl));
+      replace(ctx.container, h("div", { className: "ob-mod-clock" }, dayEl, subEl));
 
       const tick = () => {
         const now = new Date();
@@ -97,7 +97,7 @@ export const UTILITY_MODULES: ModuleDefinition[] = [
       const scope = new Scope("mod:session-timer");
       const start = Date.now();
       const val = h("div", { className: "ob-mod-kpi-val" }, "0m");
-      ctx.container.replaceChildren(h("div", { className: "ob-mod-clock" }, val, h("div", { className: "ob-mod-muted" }, "Active session")));
+      replace(ctx.container, h("div", { className: "ob-mod-clock" }, val, h("div", { className: "ob-mod-muted" }, "Active session")));
       scope.interval(() => {
         val.textContent = fmtDuration(Date.now() - start);
       }, 1000);
@@ -123,7 +123,7 @@ export const UTILITY_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const heading = String(ctx.instance.config.heading ?? "");
       const body = String(ctx.instance.config.body ?? "");
-      ctx.container.replaceChildren(
+      replace(ctx.container, 
         h(
           "div",
           { className: "ob-mod-text" },
@@ -147,7 +147,7 @@ export const UTILITY_MODULES: ModuleDefinition[] = [
     defaultConfig: {},
     dataDependencies: [],
     render(ctx) {
-      ctx.container.replaceChildren(h("div", { className: "ob-mod-spacer" }, ctx.isEditing ? "Spacer" : ""));
+      replace(ctx.container, h("div", { className: "ob-mod-spacer" }, ctx.isEditing ? "Spacer" : ""));
     },
   },
 
@@ -165,7 +165,7 @@ export const UTILITY_MODULES: ModuleDefinition[] = [
     dataDependencies: [],
     render(ctx) {
       const label = String(ctx.instance.config.label ?? "").trim();
-      ctx.container.replaceChildren(
+      replace(ctx.container, 
         h(
           "div",
           { className: "ob-mod-divider" },

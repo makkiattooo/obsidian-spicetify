@@ -3,7 +3,7 @@
  * quick-access, pinned-albums, pinned-artists, pinned-playlists, liked-songs,
  * recently-played, recently-added, favorite-collections, custom-shortcuts.
  */
-import { h, safeImageUrl } from "../../core/dom.ts";
+import { replace, h, safeImageUrl } from "../../core/dom.ts";
 import { Scope } from "../../core/lifecycle.ts";
 import { icon } from "../../icons/index.ts";
 import type { SpotifyEntity } from "../../platform/spotify.ts";
@@ -66,7 +66,7 @@ function makeLibraryModule(
     dataDependencies: ["library"],
     render(ctx) {
       const root = h("div", { className: "ob-mod-fill" }, emptyState("Loading…"));
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
       let alive = true;
       const limit = Number(ctx.instance.config.limit) || 6;
 
@@ -74,7 +74,7 @@ function makeLibraryModule(
         if (!alive) return;
         const filtered = pinnedOnly ? items.filter((i) => i.pinned) : items;
         const list = (filtered.length ? filtered : pinnedOnly ? [] : items).slice(0, limit);
-        root.replaceChildren(
+        replace(root, 
           renderEntityGrid(
             ctx,
             list,
@@ -111,17 +111,17 @@ export const LIBRARY_MODULES: ModuleDefinition[] = [
     dataDependencies: ["library"],
     render(ctx) {
       const root = h("div", { className: "ob-mod-list" }, emptyState("Loading Liked Songs…"));
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
       let alive = true;
       const limit = Number(ctx.instance.config.limit) || 6;
 
       ctx.deps.platform.likedTracks(limit).then((tracks) => {
         if (!alive) return;
         if (!tracks.length) {
-          root.replaceChildren(emptyState("No Liked Songs available from Spotify API"));
+          replace(root, emptyState("No Liked Songs available from Spotify API"));
           return;
         }
-        root.replaceChildren(
+        replace(root, 
           ...tracks.map((tr) => {
             const artUrl = safeImageUrl(tr.image);
             return h(
@@ -160,7 +160,7 @@ export const LIBRARY_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:recently-played");
       const root = h("div", { className: "ob-mod-list" }, emptyState("Loading…"));
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
       let alive = true;
 
       const load = async () => {
@@ -168,7 +168,7 @@ export const LIBRARY_MODULES: ModuleDefinition[] = [
         const spotifyRecent = await ctx.deps.platform.recentlyPlayed(limit);
         if (!alive) return;
         if (spotifyRecent.length) {
-          root.replaceChildren(
+          replace(root, 
             ...spotifyRecent.slice(0, limit).map((tr) =>
               h(
                 "button",
@@ -189,10 +189,10 @@ export const LIBRARY_MODULES: ModuleDefinition[] = [
         const local = ctx.deps.history.db.supported ? await ctx.deps.history.db.query({ limit }) : [];
         if (!alive) return;
         if (!local.length) {
-          root.replaceChildren(emptyState("No recently played tracks yet"));
+          replace(root, emptyState("No recently played tracks yet"));
           return;
         }
-        root.replaceChildren(
+        replace(root, 
           ...local.map((ev) =>
             h(
               "button",
@@ -232,17 +232,17 @@ export const LIBRARY_MODULES: ModuleDefinition[] = [
     dataDependencies: ["library"],
     render(ctx) {
       const root = h("div", { className: "ob-mod-list" }, emptyState("Loading…"));
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
       let alive = true;
       const limit = Number(ctx.instance.config.limit) || 6;
 
       ctx.deps.platform.likedTracks(limit).then((tracks) => {
         if (!alive) return;
         if (!tracks.length) {
-          root.replaceChildren(emptyState("Recently Added unavailable in this Spotify client"));
+          replace(root, emptyState("Recently Added unavailable in this Spotify client"));
           return;
         }
-        root.replaceChildren(
+        replace(root, 
           ...tracks.map((tr) =>
             h(
               "button",
@@ -284,10 +284,10 @@ export const LIBRARY_MODULES: ModuleDefinition[] = [
         .filter((s) => /^spotify:(track|album|artist|playlist|show|episode):[A-Za-z0-9]+$/.test(s));
 
       if (!validUris.length) {
-        ctx.container.replaceChildren(emptyState("Configure valid Spotify URIs in module settings"));
+        replace(ctx.container, emptyState("Configure valid Spotify URIs in module settings"));
         return;
       }
-      ctx.container.replaceChildren(
+      replace(ctx.container, 
         h(
           "div",
           { className: "ob-mod-list" },

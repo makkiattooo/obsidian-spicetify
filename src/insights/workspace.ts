@@ -1,7 +1,7 @@
 /**
  * Obsidian Insights — Dedicated full-page local listening analytics workspace.
  */
-import { h } from "../core/dom.ts";
+import { replace, h } from "../core/dom.ts";
 import { fmtDuration, fmtPct } from "../core/format.ts";
 import { icon } from "../icons/index.ts";
 import { t } from "../i18n/index.ts";
@@ -112,7 +112,7 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
 
   const renderTab = async () => {
     if (!opts.store.get().historyEnabled && activeTab !== "data") {
-      body.replaceChildren(
+      replace(body, 
         h(
           "div",
           { className: "ob-ins-card" },
@@ -129,7 +129,7 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
 
     if (activeTab === "overview") {
       const o = a.overview;
-      body.replaceChildren(
+      replace(body, 
         h(
           "div",
           { className: "ob-ins-kpi-grid" },
@@ -156,7 +156,7 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
       const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
       const maxWd = Math.max(1, ...a.weekdayDistribution);
 
-      body.replaceChildren(
+      replace(body, 
         h(
           "div",
           { className: "ob-ins-card" },
@@ -228,7 +228,7 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
         ),
       );
     } else if (activeTab === "rankings") {
-      body.replaceChildren(
+      replace(body, 
         h(
           "div",
           { className: "ob-ins-grid-2" },
@@ -242,7 +242,7 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
       );
     } else if (activeTab === "records") {
       const r = a.records;
-      body.replaceChildren(
+      replace(body, 
         h(
           "div",
           { className: "ob-ins-kpi-grid" },
@@ -345,7 +345,7 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
           )
         : null;
 
-      body.replaceChildren(
+      replace(body, 
         h(
           "div",
           { className: "ob-ins-grid-2" },
@@ -456,7 +456,7 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
     ),
   );
 
-  root.replaceChildren(header, tabBar, body);
+  replace(root, header, tabBar, body);
   host.append(root);
   void renderTab();
   return root;

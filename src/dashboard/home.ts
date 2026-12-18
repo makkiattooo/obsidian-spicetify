@@ -59,7 +59,7 @@ export class ObsidianHome {
       this.deps.store.events.on("change", ({ keys }) => {
         if (
           keys.some((k) =>
-            ["homeMode", "activeLayoutId", "dashboardLayouts", "dashboardHeader", "dashboardDensity", "dashboardBorders", "language"].includes(k),
+            ["homeMode", "activeLayoutId", "dashboardLayouts", "dashboardHeader", "dashboardDensity", "dashboardBorders", "gridGap", "language"].includes(k),
           )
         ) {
           this.syncRoute();
@@ -67,6 +67,15 @@ export class ObsidianHome {
       }),
     );
     this.syncRoute();
+    // Bounded startup retry for late-injected / slowly-mounted .Root__main-view
+    if (!this.rootEl && this.isHomeRoute() && (this.deps.store.get().homeMode ?? "obsidian") !== "native") {
+      let tries = 0;
+      const stop = this.scope.interval(() => {
+        this.syncRoute();
+        tries++;
+        if (this.rootEl || tries >= 25) stop();
+      }, 300);
+    }
   }
 
   private isHomeRoute(): boolean {
@@ -128,18 +137,21 @@ export class ObsidianHome {
 
   syncRoute(): void {
     const mode = this.deps.store.get().homeMode ?? "obsidian";
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-ob-home-mode", mode);
+    }
     if (!this.isHomeRoute() || mode === "native") {
       this.unmount();
       return;
     }
     const host = q("mainView");
     if (!host) {
-      // Graceful fallback to native Spotify Home if mount target is unavailable
       this.unmount();
       return;
     }
-    if (!this.rootEl || this.rootEl.parentElement !== host) {
-      this.mount(host, mode);
+    const target = mode === "hybrid" ? (host.querySelector<HTMLElement>(".main-view-container__scroll-node-child") ?? host) : host;
+    if (!this.rootEl || this.rootEl.parentElement !== target) {
+      this.mount(target, mode);
     } else {
       this.rootEl.classList.toggle("is-hybrid", mode === "hybrid");
       this.render();
@@ -314,13 +326,37 @@ export class ObsidianHome {
     );
 
     const headerEl = h("header", { className: "ob-home-header" }, h("div", { className: "ob-home-header-left" }, ...leftHdr), actions);
+    const hintDismissed = (() => {
+      try { return globalThis.localStorage?.getItem("obsidian:home:hint-dismissed") === "1"; } catch { return true; }
+    })();
+    const hintEl = !hintDismissed
+      ? h(
+          "div",
+          { className: "ob-home-hint" },
+          h("span", {}, "Obsidian Home is modular — click Edit Layout to drag, resize, or configure modules, or click Add Module to customize your dashboard."),
+          h(
+            "button",
+            {
+              className: "ob-card-tool",
+              type: "button",
+              "aria-label": "Dismiss hint",
+              onClick: () => {
+                try { globalThis.localStorage?.setItem("obsidian:home:hint-dismissed", "1"); } catch { /* ignore */ }
+                hintEl?.remove();
+              },
+            },
+            icon("close", { size: 16 }),
+          ),
+        )
+      : null;
+
     const gridEl = h("div", {
       className: `ob-home-grid${this.isEditing ? " is-editing" : ""}`,
       "data-density": cfg.dashboardDensity ?? "comfortable",
       "data-borders": cfg.dashboardBorders ?? "subtle",
     });
     this.gridEl = gridEl;
-    replace(this.rootEl, headerEl, gridEl);
+    replace(this.rootEl, headerEl, hintEl, gridEl);
     this.renderGrid();
   }
 
@@ -377,7 +413,7 @@ export class ObsidianHome {
         });
         if (typeof disp === "function") this.moduleDisposers.push(disp);
       } catch (err) {
-        body.replaceChildren(h("div", { className: "ob-mod-empty" }, `Module error: ${err instanceof Error ? err.message : "unknown"}`));
+        replace(body, h("div", { className: "ob-mod-empty" }, `Module error: ${err instanceof Error ? err.message : "unknown"}`));
       }
 
       cards.push(card);
@@ -572,7 +608,7 @@ export class ObsidianHome {
 
     const renderList = () => {
       const items = this.registry.search(query).filter((d) => activeCat === "all" || d.category === activeCat);
-      listEl.replaceChildren(
+      replace(listEl, 
         ...items.map((d) =>
           h(
             "button",

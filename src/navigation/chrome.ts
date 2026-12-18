@@ -129,8 +129,11 @@ export class ChromeController {
         this.libBarEl = h(
           "div",
           { class: "ob-lib-shortcuts", role: "navigation", "aria-label": t("app_name") },
+          chip("homePage", t("home.mode.obsidian"), () => { this.actions.closeWorkspace(); this.platform.navigate("/"); }),
+          chip("insights", t("insights.title"), () => this.actions.openWorkspace("insights")),
           chip("history", t("nav_history"), () => this.actions.openWorkspace("history")),
           chip("smartShuffle", t("dock_smart_shuffle"), () => this.actions.openShufflePreview()),
+          chip("settings", t("nav_settings"), () => this.actions.openWorkspace("settings")),
         );
         container.prepend(this.libBarEl);
       }

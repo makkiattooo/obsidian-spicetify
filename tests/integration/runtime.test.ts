@@ -356,13 +356,21 @@ describe("ObsidianApp integration", () => {
   });
 
   it("switches presets and language live without restarting", () => {
-    app.store.update({ preset: "AMOLED" });
-    app.theme.applyNow(app.store.get());
-    assert.equal(harness.doc.documentElement.getAttribute("data-ob-amoled"), "true");
-    assert.equal(harness.doc.documentElement.style.getPropertyValue("--ob-bg"), "#000000");
+    const errs: unknown[][] = [];
+    const origErr = console.error;
+    console.error = (...args: unknown[]) => errs.push(args);
+    try {
+      app.store.update({ preset: "AMOLED" });
+      app.theme.applyNow(app.store.get());
+      assert.equal(harness.doc.documentElement.getAttribute("data-ob-amoled"), "true");
+      assert.equal(harness.doc.documentElement.style.getPropertyValue("--ob-bg"), "#000000");
 
-    app.store.update({ language: "pl-PL" });
-    assert.equal(harness.doc.querySelector(".ob-settings-trigger")?.getAttribute("aria-label"), "Ustawienia Obsidian");
+      app.store.update({ language: "pl-PL" });
+      assert.equal(harness.doc.querySelector(".ob-settings-trigger")?.getAttribute("aria-label"), "Ustawienia Obsidian");
+      assert.equal(errs.length, 0, `Unexpected runtime errors: ${JSON.stringify(errs)}`);
+    } finally {
+      console.error = origErr;
+    }
   });
 
   it("cleans up all listeners, timers, and observers on repeated init/dispose cycles (zero leaks)", () => {

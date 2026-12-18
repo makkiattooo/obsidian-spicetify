@@ -3,7 +3,7 @@
  * discover, personalized-mixes, new-releases, native-recommendations,
  * recently-discovered-artists, recently-discovered-tracks, rediscover-favorites.
  */
-import { h } from "../../core/dom.ts";
+import { replace, h } from "../../core/dom.ts";
 import { Scope } from "../../core/lifecycle.ts";
 import { fmtDuration } from "../../core/format.ts";
 import { icon } from "../../icons/index.ts";
@@ -61,14 +61,14 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
     dataDependencies: ["discovery", "library"],
     render(ctx) {
       const root = h("div", { className: "ob-mod-fill" }, emptyState("Loading…"));
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
       let alive = true;
       const limit = Number(ctx.instance.config.limit) || 6;
 
       ctx.deps.platform.libraryItems("playlists", 50).then((items) => {
         if (!alive) return;
         const discover = items.filter((i) => /discover|radar|daily mix|daylist|blend|radio/i.test(i.name)).slice(0, limit);
-        root.replaceChildren(
+        replace(root, 
           renderEntities(ctx, discover, "No Spotify Discover or Radar playlists found in your library"),
         );
       });
@@ -92,14 +92,14 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
     dataDependencies: ["discovery", "library"],
     render(ctx) {
       const root = h("div", { className: "ob-mod-fill" }, emptyState("Loading…"));
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
       let alive = true;
       const limit = Number(ctx.instance.config.limit) || 6;
 
       ctx.deps.platform.libraryItems("playlists", 50).then((items) => {
         if (!alive) return;
         const mixes = items.filter((i) => /mix|daylist|on repeat|repeat rewind|time capsule/i.test(i.name)).slice(0, limit);
-        root.replaceChildren(renderEntities(ctx, mixes, "No personalized mixes found in your library"));
+        replace(root, renderEntities(ctx, mixes, "No personalized mixes found in your library"));
       });
       return () => {
         alive = false;
@@ -121,13 +121,13 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
     dataDependencies: ["discovery"],
     render(ctx) {
       const root = h("div", { className: "ob-mod-fill" }, emptyState("Loading new releases…"));
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
       let alive = true;
       const limit = Number(ctx.instance.config.limit) || 6;
 
       ctx.deps.platform.newReleases(limit).then((items) => {
         if (!alive) return;
-        root.replaceChildren(renderEntities(ctx, items, "New Releases unavailable from Spotify API"));
+        replace(root, renderEntities(ctx, items, "New Releases unavailable from Spotify API"));
       });
       return () => {
         alive = false;
@@ -148,7 +148,7 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
     defaultConfig: {},
     dataDependencies: ["discovery"],
     render(ctx) {
-      ctx.container.replaceChildren(
+      replace(ctx.container, 
         h(
           "div",
           { className: "ob-mod-native-recs" },
@@ -182,12 +182,12 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:disc-artists");
       const root = h("div", { className: "ob-mod-list" }, emptyState("Loading…"));
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
       let alive = true;
 
       const load = async () => {
         if (!ctx.deps.store.get().historyEnabled) {
-          root.replaceChildren(emptyState("Listening history is paused. Enable it in Settings to track discoveries."));
+          replace(root, emptyState("Listening history is paused. Enable it in Settings to track discoveries."));
           return;
         }
         const a = await ctx.deps.history.getAnalytics((ctx.instance.config.range as TimeRangePreset) || "30d");
@@ -195,10 +195,10 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
         const limit = Number(ctx.instance.config.limit) || 6;
         const list = a.recentlyDiscoveredArtists.slice(0, limit);
         if (!list.length) {
-          root.replaceChildren(emptyState("No newly discovered artists in this period"));
+          replace(root, emptyState("No newly discovered artists in this period"));
           return;
         }
-        root.replaceChildren(
+        replace(root, 
           ...list.map((ar, i) =>
             h(
               "button",
@@ -245,12 +245,12 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
     render(ctx) {
       const scope = new Scope("mod:disc-tracks");
       const root = h("div", { className: "ob-mod-list" }, emptyState("Loading…"));
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
       let alive = true;
 
       const load = async () => {
         if (!ctx.deps.store.get().historyEnabled) {
-          root.replaceChildren(emptyState("Listening history is paused. Enable it in Settings to track discoveries."));
+          replace(root, emptyState("Listening history is paused. Enable it in Settings to track discoveries."));
           return;
         }
         const a = await ctx.deps.history.getAnalytics((ctx.instance.config.range as TimeRangePreset) || "30d");
@@ -258,10 +258,10 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
         const limit = Number(ctx.instance.config.limit) || 6;
         const list = a.recentlyDiscoveredTracks.slice(0, limit);
         if (!list.length) {
-          root.replaceChildren(emptyState("No newly discovered tracks in this period"));
+          replace(root, emptyState("No newly discovered tracks in this period"));
           return;
         }
-        root.replaceChildren(
+        replace(root, 
           ...list.map((tr) =>
             h(
               "button",
@@ -296,12 +296,12 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
     dataDependencies: ["history"],
     render(ctx) {
       const root = h("div", { className: "ob-mod-list" }, emptyState("Loading…"));
-      ctx.container.replaceChildren(root);
+      replace(ctx.container, root);
       let alive = true;
 
       const load = async () => {
         if (!ctx.deps.store.get().historyEnabled) {
-          root.replaceChildren(emptyState("Listening history is paused."));
+          replace(root, emptyState("Listening history is paused."));
           return;
         }
         const a = await ctx.deps.history.getAnalytics("all", { includeComparison: false });
@@ -310,10 +310,10 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
         const limit = Number(ctx.instance.config.limit) || 6;
         const forgotten = a.topTracks.filter((t) => t.qualifiedPlays >= 2 && t.lastPlayed < cutoff).slice(0, limit);
         if (!forgotten.length) {
-          root.replaceChildren(emptyState("Keep listening — forgotten favorites appear after 30+ days of history"));
+          replace(root, emptyState("Keep listening — forgotten favorites appear after 30+ days of history"));
           return;
         }
-        root.replaceChildren(
+        replace(root, 
           ...forgotten.map((tr) =>
             h(
               "button",

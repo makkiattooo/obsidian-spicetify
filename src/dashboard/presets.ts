@@ -11,16 +11,21 @@ export function createPresetLayout(presetId: DashboardPresetId): DashboardLayout
       return {
         schemaVersion: DASHBOARD_LAYOUT_SCHEMA,
         id: "preset-minimal",
-        name: "Minimal",
+        name: "Obsidian Default",
         presetId: "minimal",
         autoCompact: true,
         columns: 12,
         updatedAt: now,
         modules: [
-          { id: "min-now", type: "now-playing", x: 0, y: 0, w: 6, h: 3, config: {} },
-          { id: "min-clock", type: "clock", x: 6, y: 0, w: 6, h: 3, config: { showSeconds: false, showDate: true } },
-          { id: "min-quick", type: "quick-access", x: 0, y: 3, w: 6, h: 3, config: { limit: 6 } },
-          { id: "min-recent", type: "recently-played", x: 6, y: 3, w: 6, h: 3, config: { limit: 6 } },
+          { id: "def-now", type: "now-playing", x: 0, y: 0, w: 5, h: 3, config: {} },
+          { id: "def-quick", type: "quick-access", x: 5, y: 0, w: 7, h: 3, config: { limit: 6 } },
+          { id: "def-recent", type: "recently-played", x: 0, y: 3, w: 6, h: 3, config: { limit: 6 } },
+          { id: "def-today", type: "listening-today", x: 6, y: 3, w: 6, h: 3, config: {} },
+          { id: "def-activity", type: "listening-activity", x: 0, y: 6, w: 8, h: 3, config: { range: "7d" } },
+          { id: "def-artists", type: "top-artists", x: 8, y: 6, w: 4, h: 3, config: { range: "30d", limit: 5 } },
+          { id: "def-tracks", type: "top-tracks", x: 0, y: 9, w: 4, h: 3, config: { range: "30d", limit: 5 } },
+          { id: "def-disc", type: "recently-discovered-artists", x: 4, y: 9, w: 4, h: 3, config: { range: "30d", limit: 5 } },
+          { id: "def-new", type: "new-releases", x: 8, y: 9, w: 4, h: 3, config: { limit: 4 } },
         ],
       };
 
