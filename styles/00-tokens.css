@@ -352,7 +352,7 @@ html[data-ob-left-icons] .ob-resize-handle.is-left { pointer-events: none; }
 
 /* Bottom-edge height handle (drag down: column runs to the window edge; drag up: give it back) */
 .ob-resize-handle-v {
-  position: absolute; z-index: 6; inset-inline: 12px; bottom: -4px; height: 12px; cursor: row-resize;
+  position: absolute; z-index: 6; inset-inline: 12px; bottom: 0; height: 12px; cursor: row-resize;
   -webkit-app-region: no-drag; touch-action: none;
 }
 .ob-resize-handle-v::after {
@@ -364,7 +364,7 @@ html[data-ob-left-icons] .ob-resize-handle.is-left { pointer-events: none; }
 .ob-resize-handle-v.is-armed::after { background-color: var(--ob-accent); inset-inline: 8%; }
 html.ob-is-resizing-v, html.ob-is-resizing-v * { cursor: row-resize !important; user-select: none !important; }
 html[data-ob-fullh="left"] .ob-resize-handle-v.is-left, html[data-ob-fullh="both"] .ob-resize-handle-v.is-left,
-html[data-ob-fullh="right"] .ob-resize-handle-v.is-right, html[data-ob-fullh="both"] .ob-resize-handle-v.is-right { bottom: 2px; }
+html[data-ob-fullh="right"] .ob-resize-handle-v.is-right, html[data-ob-fullh="both"] .ob-resize-handle-v.is-right { bottom: 0; }
 html[data-ob-left-collapsed="true"] .ob-resize-handle-v.is-left, html[data-ob-right-collapsed="true"] .ob-resize-handle-v.is-right, html[data-ob-left-icons] .ob-resize-handle-v.is-left { display: none; }
 
 /* Spotify's expanded ("wide") library overlays the main view: side/height handles make no sense there */

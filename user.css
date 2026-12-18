@@ -354,7 +354,7 @@ html[data-ob-left-icons] .ob-resize-handle.is-left { pointer-events: none; }
 
 /* Bottom-edge height handle (drag down: column runs to the window edge; drag up: give it back) */
 .ob-resize-handle-v {
-  position: absolute; z-index: 6; inset-inline: 12px; bottom: -4px; height: 12px; cursor: row-resize;
+  position: absolute; z-index: 6; inset-inline: 12px; bottom: 0; height: 12px; cursor: row-resize;
   -webkit-app-region: no-drag; touch-action: none;
 }
 .ob-resize-handle-v::after {
@@ -366,7 +366,7 @@ html[data-ob-left-icons] .ob-resize-handle.is-left { pointer-events: none; }
 .ob-resize-handle-v.is-armed::after { background-color: var(--ob-accent); inset-inline: 8%; }
 html.ob-is-resizing-v, html.ob-is-resizing-v * { cursor: row-resize !important; user-select: none !important; }
 html[data-ob-fullh="left"] .ob-resize-handle-v.is-left, html[data-ob-fullh="both"] .ob-resize-handle-v.is-left,
-html[data-ob-fullh="right"] .ob-resize-handle-v.is-right, html[data-ob-fullh="both"] .ob-resize-handle-v.is-right { bottom: 2px; }
+html[data-ob-fullh="right"] .ob-resize-handle-v.is-right, html[data-ob-fullh="both"] .ob-resize-handle-v.is-right { bottom: 0; }
 html[data-ob-left-collapsed="true"] .ob-resize-handle-v.is-left, html[data-ob-right-collapsed="true"] .ob-resize-handle-v.is-right, html[data-ob-left-icons] .ob-resize-handle-v.is-left { display: none; }
 
 /* Spotify's expanded ("wide") library overlays the main view: side/height handles make no sense there */
@@ -1424,19 +1424,17 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 html[data-ob-perf="reduced"] .ob-workspace, html[data-ob-perf="reduced"] .ob-ws-container > *, html[data-ob-perf="reduced"] .ob-center-body > *,
 html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-container > *, html[data-ob-perf="maximum"] .ob-center-body > * { animation: none !important; }
 
-/* ---- Toasts (Spotify notistack snackbars) skinned to the app ---- */
+/* ---- Toasts (Spotify notistack snackbars): ONE card, nothing nested; text always readable ---- */
 .notistack-SnackbarContainer { bottom: calc(var(--ob-dock-height, 88px) + 28px) !important; }
-.notistack-Snackbar div {
+.notistack-Snackbar, .notistack-Snackbar > div { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+.notistack-Snackbar [class*="legacy-box--elevated"] {
   background-color: var(--ob-surface-3) !important;
-  color: var(--ob-text) !important;
   border: 1px solid var(--ob-border) !important;
   border-radius: var(--ob-radius) !important;
   box-shadow: 0 10px 34px rgba(0, 0, 0, .45) !important;
-  font-family: var(--ob-font) !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
 }
-@keyframes ob-toast-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+.notistack-Snackbar [class*="legacy-box--elevated"] * { background-color: transparent !important; border: 0 !important; box-shadow: none !important; }
+.notistack-Snackbar, .notistack-Snackbar * { color: var(--ob-text) !important; font-family: var(--ob-font) !important; font-size: 13px !important; font-weight: 600 !important; }
 
 /* ---- 05-dock.css ---- */
 /*
