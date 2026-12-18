@@ -233,8 +233,34 @@ export class CinematicView {
     setIcon(this.playIcon, snap.isPaused ? "play" : "pause", true);
   }
 
+  private ctlSig = "";
+  /** Mirrors native shuffle/repeat/play state onto the island (Spotify emits no events for shuffle/repeat). */
+  private syncControls(): void {
+    if (!this.root) return;
+    const s = this.platform.snapshot();
+    const sig = `${s.isPaused}|${s.shuffle}|${s.repeat}`;
+    if (sig === this.ctlSig) return;
+    this.ctlSig = sig;
+    const btns = this.root.querySelectorAll<HTMLButtonElement>(".ob-cine-controls > button");
+    const [shuf, , play, , rep] = [btns[0], btns[1], btns[2], btns[3], btns[4]];
+    setIcon(this.playIcon, s.isPaused ? "play" : "pause", true);
+    if (play) play.setAttribute("aria-label", s.isPaused ? t("dock_play") : t("dock_pause"));
+    if (shuf) {
+      shuf.classList.toggle("is-active", s.shuffle);
+      shuf.setAttribute("aria-pressed", String(s.shuffle));
+    }
+    if (rep) {
+      const svg = rep.querySelector("svg") as SVGSVGElement | null;
+      if (svg) setIcon(svg, s.repeat === 2 ? "repeatOne" : "repeat", s.repeat > 0);
+      rep.classList.toggle("is-active", s.repeat > 0);
+      rep.setAttribute("aria-pressed", String(s.repeat > 0));
+      rep.setAttribute("aria-label", s.repeat === 2 ? t("dock_repeat_track") : s.repeat === 1 ? t("dock_repeat_context") : t("dock_repeat_off"));
+    }
+  }
+
   private tick(): void {
     if (!this.root) return;
+    this.syncControls();
     setText(this.clockEl, this.formatWallClock());
     const ms = this.clock.get();
     const pct = this.durationMs > 0 ? Math.min(100, (ms / this.durationMs) * 100) : 0;
