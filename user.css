@@ -776,9 +776,11 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
   background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, var(--ob-surface-1) 100%) !important;
 }
 .main-entityHeader-metaData { gap: 0; row-gap: 4px; flex-wrap: wrap; align-items: center; font-size: 13px; }
-/* One clean "·" per divider (Spotify renders two glyphs per separator) */
-.main-entityHeader-metaData .main-entityHeader-divider { font-size: 0 !important; margin: 0 !important; }
-.main-entityHeader-metaData .main-entityHeader-divider::after { content: "·"; font-size: 13px; margin-inline: 8px; opacity: .6; }
+/* Meta line: Spotify emits separator spans (sometimes two in a row); render one "·" before each item instead */
+.main-entityHeader-metaData > [data-separator],
+.main-entityHeader-metaData .main-entityHeader-divider { display: none !important; }
+.main-entityHeader-metaData > :not([data-separator]):not(:first-child)::before { content: "•"; font-size: 8px; margin-inline: 10px; opacity: .55; }
+.main-entityHeader-metaData > :not([data-separator]) { display: inline-flex; align-items: center; gap: 6px; }
 .main-entityHeader-metaData .main-avatar-image { width: 24px; height: 24px; border-radius: 50%; }
 .main-entityHeader-subtitle, .main-entityHeader-subtitleContainer { opacity: .85; }
 
@@ -788,6 +790,27 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-trackList-trackListRow[aria-selected="true"] { background-color: var(--ob-surface-3); }
 .main-trackList-trackListHeaderRow { border-bottom: 1px solid var(--ob-border-subtle); letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
 .main-trackList-playingIcon, .main-trackList-rowPlayPauseButton { color: var(--ob-accent); }
+
+/* ---- 5.2.0 playlist / album hero: editorial, one tint that fades through the action bar ---- */
+.main-entityHeader-backgroundColor {
+  background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)) !important;
+  background-image: none !important;
+}
+.main-actionBarBackground-background {
+  background-color: transparent !important;
+  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)) 0%, var(--ob-surface-1) 100%) !important;
+}
+.main-topBar-background { background-color: var(--ob-surface-1) !important; }
+.main-topBar-overlay { background: transparent !important; }
+.main-entityHeader-image, .main-entityHeader-imageContainer { width: 196px !important; height: 196px !important; }
+.main-entityHeader-imageContainer img, .main-entityHeader-image img { border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35); width: 100%; height: 100%; object-fit: cover; }
+.main-entityHeader-title, .main-entityHeader-container h1 { font-size: clamp(30px, 3.4vw, 48px) !important; }
+.main-entityHeader-subtitle, .main-entityHeader-subtitleContainer, .main-entityHeader-container [data-encore-id="text"]:not(h1) { text-wrap: pretty; }
+.main-entityHeader-container [class*="description"], .main-entityHeader-container .main-entityHeader-metaDataText + * { line-clamp: 2; }
+.main-actionBar-ActionBarRow { padding-block: var(--ob-s3); gap: var(--ob-s2); }
+.main-entityHeader-metaData > :not([data-separator]):not(:first-child) { margin-inline-start: 14px; }
+.main-entityHeader-metaData > :not([data-separator]):not(:first-child)::before { content: none; }
+.main-entityHeader-container { height: clamp(236px, 25vh, 268px) !important; }
 
 /* ---- 04-menus-controls.css ---- */
 /*
