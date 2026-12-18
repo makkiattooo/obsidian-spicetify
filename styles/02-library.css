@@ -1,11 +1,12 @@
 /* Obsidian Library Explorer (Left Sidebar) */
 .Root__nav-bar,
 #Desktop_LeftSidebar_Id {
+  position: relative;
+  min-width: 0;
   background-color: var(--ob-surface-1);
   border: 1px solid var(--ob-border);
   border-radius: var(--ob-radius);
   overflow-x: hidden;
-  width: var(--ob-sidebar-width, auto);
 }
 
 .main-yourLibraryX-libraryContainer {

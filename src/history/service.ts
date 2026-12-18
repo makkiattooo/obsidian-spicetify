@@ -8,7 +8,7 @@ import type { SpotifyPlatform, PlayerSnapshot } from "../platform/spotify.ts";
 import type { ConfigStore } from "../state/store.ts";
 import { HistoryDB } from "./db.ts";
 import { ListenTracker, type ListenEvent, type PendingSession, type TrackInfo } from "./tracker.ts";
-import { trackSignals } from "../analytics/aggregate.ts";
+import { trackSignals } from "./utils.ts";
 import type { TrackSignals } from "../shuffle/engine.ts";
 
 const PENDING_KEY = "obsidian:history:pending";

@@ -1,29 +1,37 @@
 # Changelog
 
-## 5.0.0 — Intelligence & Unified Experience (2026-12-18)
+## 5.1.1 — Layout Engine Recovery (2026-12-18)
 
-### Architecture & Tooling
-- Replaced the monolithic `theme.js` / `user.css` with a modular TypeScript (`src/`) and modular CSS (`styles/`) architecture compiled via `scripts/build.mjs` (`esbuild`).
-- Added centralized `Scope` lifecycle management (zero-leak disposal of listeners, timers, observers), `SpotifyPlatform` capability-checked adapter, `SELECTORS` fallback registry, and fault-isolated module startup.
-- Added configuration schema **v6** with automatic, backup-preserving migrations from schemas **v3, v4, and v5**.
+### Layout Engine & Docking Panels
+- **Synchronized Native Spotify Layout Variables**: `LayoutEngine` now writes both Obsidian variables (`--ob-left-w`, `--ob-right-w`, `--ob-left-gap`, `--ob-right-gap`) and Spotify's native `--left-sidebar-width` / `--right-sidebar-width` on `<html>` and `.Root__top-container`, locking each panel strictly to its grid track (`width: var(--ob-*-w) !important; min-width: 0`) so sidebars can never overflow into main content.
+- **Zero Unexplained Gaps**: Replaced fixed grid `column-gap` with conditional panel margins (`0px` when collapsed, `8px` when expanded) and pure continuous constraint solving (`src/layout/geometry.ts`).
+- **VS Code-Style Resizable & Dockable Panels**: Full-height 10px invisible resize separators with 2px centered hover/drag indicators, pointer capture, `rAF` throttling, double-click to reset default width, `collapsed` / `expanded` / `maximized` states (restoring previous width on expand), and drag-from-header Left/Right docking with visual drop-zone preview.
 
-### Critical Runtime Fixes
-- **Window Chrome & Single-Click Navigation**: Enforced `-webkit-app-region: no-drag` on all topbar interactive containers and reserved `148px` clearance for native Windows minimize/maximize/close controls.
-- **Settings / Search Overlap**: Workspaces mount inside `.Root__main-view` and automatically dismiss on Spotify route changes, topbar/library navigation clicks, or typing in the search bar.
-- **Playback Center**: Rebuilt right sidebar (`Now Playing`, `Lyrics`, `Queue`) driven directly by `SpotifyPlatform` state with loading/empty/error states and one-click native Spotify panel fallback.
-- **Context Menus**: Fixed horizontal scrollbars via `overflow-x: hidden`, content-adaptive width, and viewport-safe `max-width`/`max-height`.
-- **Card Grids**: Scoped `--grid-gap` strictly to shelf/card containers without breaking unrelated Spotify grids.
-- **Cinematic 3.0 Clearance**: Added top-bar clearance (`46px` non-fullscreen) so controls never collide with native Windows window buttons.
+### Playback Center & Playback Dock
+- **Playback Center Runtime Recovery**: Enforced `display: flex` on `.Root__right-sidebar`, switched `.ob-center` from absolute overlay to flex-fill with sibling native-panel hiding ONLY while active (`data-ob-center-active="true"`), added a narrow non-subtree `MutationObserver` on `.Root__right-sidebar` to recover from Spotify React remounts, expanded `SpotifyPlatform.snapshot()` track fallbacks (`Player.data.item` / `track` / `Queue.track` / `PlayerAPI._state.item`), and added automatic fallback to the native Spotify panel on any render error.
+- **Balanced Single-Row Playback Dock**: Enlarged transport icons (`24px` Prev/Next, `28px` Play/Pause in a `44px` button, `38px` hit targets), gave track metadata generous width (`280–380px`), capped timeline width (`max-width: 440px`) so the seek bar never stretches excessively, and widened the volume slider to `96px`.
 
-### New & Rebuilt Features
-- **Material Symbols Rounded**: Locally bundled 85 genuine Google Material Symbols Rounded glyphs (`FILL 0` & `FILL 1`) with zero external CDN requests.
-- **Playback Dock**: Complete 3-section rebuild with 5 genuinely distinct layouts (`floating`, `integrated`, `compact`, `expanded`, `minimal`), 44–56px primary play/pause control, and rAF-interpolated seek updates without full-dock rerenders.
-- **Cinematic Experience 3.0**: 6 display modes (`tv`, `lyrics`, `artwork`, `clock`, `nowplaying`, `ambient`), 6 background modes, TV-scale typography, real syllable highlighting when available, auto-hide idle controls, and fullscreen lifecycle support.
-- **Obsidian Intelligent Shuffle & Smart Queue**: 11 modes (including deterministic seeded testing, artist separation, graceful constraint relaxation, metadata-based Flow, and queue preview before applying).
-- **Local Listening History & Music Analytics**: IndexedDB (`obsidian-history`) event tracker excluding paused time and seeks, 10 time ranges, KPIs + period comparison, activity/hourly/weekday charts, 16-week calendar heatmap, drill-downs, Listening Goals, CSV/JSON export, and local Spotify Extended/Basic Streaming History JSON importer with overlap deduplication and cancellation.
-- **Playlist Intelligence**: Read-only duplicate detection (exact URI + normalized title/artist), artist/album distribution, diversity score, and local play insights.
-- **Sleep Timer, Focus Mode, Audio Profiles, Privacy Center, Diagnostics & Opt-in Profiler**.
-- **Complete `en-US` and `pl-PL` Localization** with `Intl` formatting and pluralization.
+### Regression Testing
+- Added continuous layout geometry, overlap, clipping, and width-conservation regression tests across `600px–2560px` viewports (`tests/unit/layout-regression.test.ts`).
+
+## 5.1.0 — Foundation, Reliability & Design Recovery (2026-12-18)
+
+### Removed
+- Removed the dedicated **Music Statistics / Analytics** feature (`src/analytics/`), its topbar button, library shortcut, Settings category, Listening Goals settings, and Command Palette entry. Existing local IndexedDB listening history (`obsidian-history`) is preserved intact for Listening History, Track Insights, Playlist Intelligence, and Intelligent Shuffle.
+- Removed `hideHomeRecommendations` and decorative multi-row dock/border bloat.
+
+### Layout, Navigation & Playback Recovery
+- **Authoritative Responsive Layout Engine (`src/layout/engine.ts`)**: CSS Grid-based resizable (`220–460px` / `280–480px`), collapsible, and swappable (`sidebarSwap`) Left & Right sidebars with accessible drag/keyboard resize handles, automatic narrow-window collapse (`< 1100px` / `< 820px`), persistence, and Reset Layout.
+- **Single-Row Playback Dock (`src/playback/dock.ts`, `styles/05-dock.css`)**: Replaced the multi-row dock with a clean ~72–76px single-row bar (`Artwork | Metadata | Save | Shuffle | Prev | Play/Pause | Next | Repeat | Elapsed | Seek | Duration | Compact Volume | Utilities + Overflow Menu`) and responsive narrow-window fallback.
+- **Repaired Playback Center (`src/queue/center.ts`)**: Always falls back to `PlayerAPI.getQueue()` when `Spicetify.Queue` is empty, performs bounded post-boot hydration, adds Swap/Collapse/Cinematic/Native-panel controls, and never renders an empty void.
+- **Bulletproof Workspace Dismissal (`src/navigation/chrome.ts`)**: Workspaces now close immediately on capture-phase `pointerdown` on Home (even if already on `/`), Back/Forward, Library items, Search `focusin`/`input`, `popstate`, and `History.listen`.
+- **Custom Accessible Dropdowns (`src/components/ui.ts`)**: Replaced native `<select>` popups in Settings and Cinematic with styled Obsidian popover menus supporting keyboard navigation, outside-click/Escape dismissal, and viewport clamping.
+- **Home & Page Restoration (`styles/03-pages.css`)**: Restored tonal card hierarchy on Home with consistent 12–16px spacing and cohesive Artist/Album/Playlist headers.
+- **Cinematic Refinement**: Aligned artwork & metadata on the same visual axis, replaced native dropdowns, compacted volume control, and kept pure AMOLED black free of gradients.
+- **Configuration Schema v7**: Automatic backup-preserving migration from `v3`/`v4`/`v5`/`v6` → `v7`.
+
+## 5.0.0 — Intelligence & Unified Experience
+- Modular TypeScript architecture, Material Symbols Rounded, Intelligent Shuffle, local IndexedDB Listening History, and `pl-PL`/`en-US` localization.
 
 ## 4.0.0 — Desktop Reimagined
-- Initial monolithic release with schema v5, basic settings workspace, and presets.
+- Initial monolithic release.

@@ -1,4 +1,9 @@
-/** Reusable Obsidian Design System UI components. */
+/**
+ * Unified Obsidian Design System UI Components.
+ * Zero unstyled native <select> popups: Select renders a custom accessible
+ * dropdown with keyboard navigation, outside-click dismissal, Escape and
+ * viewport clamping.
+ */
 import { h } from "../core/dom.ts";
 import { normalizeHex } from "../core/color.ts";
 import { icon } from "../icons/index.ts";
@@ -39,15 +44,134 @@ export function Slider(value: number, min: number, max: number, step: number, un
   return h("div", { class: "ob-slider-wrap" }, inp, valEl);
 }
 
-export function Select<T extends string>(value: T, options: readonly [T, string][], label: string, onChange: (v: T) => void): HTMLSelectElement {
-  const sel = h("select", { class: "ob-select", "aria-label": label });
-  for (const [v, text] of options) {
-    const o = h("option", { value: v }, text);
-    if (v === value) o.selected = true;
-    sel.append(o);
-  }
-  sel.addEventListener("change", () => onChange(sel.value as T));
-  return sel;
+/** Accessible popover menu anchored to a trigger element with viewport clamping. */
+export interface MenuItem {
+  label: string;
+  iconName?: IconName;
+  active?: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+}
+
+let activeMenuClose: (() => void) | null = null;
+
+export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "left" | "right" = "left", preferUp = false): () => void {
+  activeMenuClose?.();
+  const menu = h("div", { class: "ob-menu", role: "menu" });
+  const btns: HTMLButtonElement[] = [];
+
+  const close = () => {
+    document.removeEventListener("pointerdown", onOutside, true);
+    document.removeEventListener("keydown", onKey, true);
+    menu.remove();
+    anchor.setAttribute("aria-expanded", "false");
+    if (activeMenuClose === close) activeMenuClose = null;
+  };
+  activeMenuClose = close;
+
+  items.forEach((it) => {
+    const b = h("button", {
+      type: "button",
+      role: "menuitem",
+      class: `ob-menu-item${it.active ? " is-active" : ""}`,
+      disabled: it.disabled,
+      onClick: () => {
+        close();
+        it.onSelect();
+      },
+    },
+      it.iconName ? icon(it.iconName, { size: 16 }) : null,
+      h("span", { class: "ob-menu-lbl" }, it.label),
+      it.active ? icon("check", { size: 16 }) : null,
+    );
+    btns.push(b);
+    menu.append(b);
+  });
+
+  document.body.append(menu);
+  anchor.setAttribute("aria-expanded", "true");
+
+  // Position safely inside viewport
+  const rect = anchor.getBoundingClientRect?.() ?? { left: 12, right: 200, top: 40, bottom: 76, width: 180, height: 36 };
+  const vw = typeof window !== "undefined" ? window.innerWidth || 1280 : 1280;
+  const vh = typeof window !== "undefined" ? window.innerHeight || 800 : 800;
+  const mw = Math.min(280, Math.max(rect.width, 190));
+  const estH = Math.min(320, items.length * 38 + 12);
+  let left = align === "right" ? rect.right - mw : rect.left;
+  left = Math.max(8, Math.min(vw - mw - 8, left));
+  const openUp = preferUp || (rect.bottom + estH > vh - 12 && rect.top > estH);
+  const top = openUp ? Math.max(8, rect.top - estH - 6) : Math.min(vh - estH - 8, rect.bottom + 6);
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+  menu.style.minWidth = `${Math.round(mw)}px`;
+
+  let idx = Math.max(0, items.findIndex((i) => i.active));
+  btns[idx]?.focus?.();
+
+  const onOutside = (e: Event) => {
+    const target = e.target as Node | null;
+    if (target && !menu.contains(target) && !anchor.contains(target)) close();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+      anchor.focus?.();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      idx = (idx + 1) % btns.length;
+      btns[idx]?.focus?.();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      idx = (idx - 1 + btns.length) % btns.length;
+      btns[idx]?.focus?.();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      idx = 0;
+      btns[0]?.focus?.();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      idx = btns.length - 1;
+      btns[idx]?.focus?.();
+    }
+  };
+  document.addEventListener("pointerdown", onOutside, true);
+  document.addEventListener("keydown", onKey, true);
+  return close;
+}
+
+/** Custom accessible Obsidian Dropdown (replaces native browser <select>). */
+export function Select<T extends string>(value: T, options: readonly [T, string][], label: string, onChange: (v: T) => void): HTMLElement {
+  let current = value;
+  const lblEl = h("span", { class: "ob-dropdown-lbl" }, options.find(([v]) => v === current)?.[1] ?? current);
+  const btn = h("button", {
+    type: "button",
+    class: "ob-dropdown-trigger",
+    "aria-haspopup": "menu",
+    "aria-expanded": "false",
+    "aria-label": label,
+  }, lblEl, icon("expand", { size: 16 }));
+
+  btn.addEventListener("click", () => {
+    if (btn.getAttribute("aria-expanded") === "true") {
+      activeMenuClose?.();
+      return;
+    }
+    openPopoverMenu(
+      btn,
+      options.map(([v, text]) => ({
+        label: text,
+        active: v === current,
+        onSelect: () => {
+          current = v;
+          lblEl.textContent = text;
+          onChange(v);
+        },
+      })),
+    );
+  });
+  return btn;
 }
 
 export function Segmented<T extends string>(value: T, options: readonly [T, string][], onChange: (v: T) => void): HTMLElement {
@@ -154,28 +278,27 @@ export function confirmDialog(title: string, message: string, danger = false): P
   });
 }
 
-export function EmptyState(iconName: IconName, title: string, desc?: string): HTMLElement {
-  return h("div", { class: "ob-empty" }, icon(iconName, { size: 32 }), h("strong", null, title), desc ? h("span", null, desc) : null);
+export function EmptyState(iconName: IconName, title: string, desc?: string, action?: HTMLElement): HTMLElement {
+  return h("div", { class: "ob-empty" }, icon(iconName, { size: 32 }), h("strong", null, title), desc ? h("span", null, desc) : null, action ?? null);
 }
 
-/** Genuine miniature preview generated directly from a preset's actual palette tokens. */
 export function PresetThumb(p: Preset): HTMLElement {
-  const sidebar = h("div", { style: `background:${p.surface1};border:1px solid ${p.border};border-radius:4px;padding:4px;display:flex;flex-direction:column;gap:3px` },
+  const sidebar = h("div", { style: `background:${p.surface1};border-radius:4px;padding:4px;display:flex;flex-direction:column;gap:3px` },
     h("div", { style: `height:4px;width:80%;border-radius:2px;background:${p.accent}` }),
     h("div", { style: `height:3px;width:65%;border-radius:2px;background:${p.subtext};opacity:0.5` }),
     h("div", { style: `height:3px;width:72%;border-radius:2px;background:${p.muted};opacity:0.5` }),
   );
-  const main = h("div", { style: `background:${p.surface1};border:1px solid ${p.border};border-radius:4px;padding:5px;display:flex;flex-direction:column;gap:4px` },
+  const main = h("div", { style: `background:${p.surface1};border-radius:4px;padding:5px;display:flex;flex-direction:column;gap:4px` },
     h("div", { style: `height:6px;width:55%;border-radius:2px;background:${p.text}` }),
     h("div", { style: "display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:1" },
-      h("div", { style: `background:${p.surface2};border-radius:3px;border:1px solid ${p.border}` }),
-      h("div", { style: `background:${p.surface2};border-radius:3px;border:1px solid ${p.border}` }),
-      h("div", { style: `background:${p.surface3};border-radius:3px;border:1px solid ${p.border}` }),
+      h("div", { style: `background:${p.surface2};border-radius:3px` }),
+      h("div", { style: `background:${p.surface2};border-radius:3px` }),
+      h("div", { style: `background:${p.surface3};border-radius:3px` }),
     ),
   );
-  const dock = h("div", { style: `grid-column:1/-1;background:${p.surface2};border:1px solid ${p.border};border-radius:4px;display:flex;align-items:center;justify-content:center;gap:4px` },
+  const dock = h("div", { style: `grid-column:1/-1;background:${p.surface2};border-radius:4px;display:flex;align-items:center;justify-content:center;gap:4px` },
     h("div", { style: `width:8px;height:8px;border-radius:50%;background:${p.accent}` }),
     h("div", { style: `height:3px;width:44%;border-radius:2px;background:${p.surface3}` }),
   );
-  return h("div", { class: "ob-preset-thumb", style: `background:${p.bg};border:1px solid ${p.border}` }, sidebar, main, dock);
+  return h("div", { class: "ob-preset-thumb", style: `background:${p.bg}` }, sidebar, main, dock);
 }

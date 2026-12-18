@@ -1,4 +1,4 @@
-/* Obsidian 5.0.0 for Spicetify — compiled from src/ (do not edit; run npm run build). MIT. Icons: Material Symbols (Apache-2.0). */
+/* Obsidian 5.1.1 for Spicetify — compiled from src/ (do not edit; run npm run build). MIT. Icons: Material Symbols (Apache-2.0). */
 "use strict";
 (() => {
   // src/core/lifecycle.ts
@@ -191,7 +191,7 @@
   var en = {
     // Brand & common
     app_name: "Obsidian",
-    release_name: "Intelligence & Unified Experience",
+    release_name: "Foundation, Reliability & Design Recovery",
     close: "Close",
     cancel: "Cancel",
     confirm: "Confirm",
@@ -204,6 +204,8 @@
     rename: "Rename",
     export: "Export",
     import: "Import",
+    export_csv: "Export CSV",
+    export_json: "Export JSON",
     copy: "Copy",
     copied: "Copied to clipboard",
     search: "Search",
@@ -236,7 +238,6 @@
     spotify_data_badge: "Spotify",
     imported_data_badge: "Imported",
     observed_data_badge: "Observed",
-    platform_limited: "Depends on Spotify Desktop API availability",
     // Plurals
     tracks_one: "{n} track",
     tracks_other: "{n} tracks",
@@ -256,7 +257,6 @@
     nav_settings: "Obsidian Settings",
     nav_palette: "Command Palette",
     nav_cinematic: "Cinematic Mode",
-    nav_analytics: "Music Analytics",
     nav_history: "Listening History",
     nav_center: "Playback Center",
     nav_focus: "Focus Mode",
@@ -264,7 +264,20 @@
     nav_playlist_intel: "Playlist Intelligence",
     focus_banner: "Focus Mode active",
     focus_exit: "Exit Focus Mode",
-    // Playback Dock
+    // Responsive Layout Engine
+    cat_layout: "Layout & Sidebars",
+    layout_swap: "Swap left and right sidebars",
+    layout_swap_desc: "Moves the Playback Center to the left side and Library to the right side.",
+    layout_left_collapse: "Collapse Library sidebar",
+    layout_left_expand: "Expand Library sidebar",
+    layout_right_collapse: "Collapse Playback Center",
+    layout_right_expand: "Expand Playback Center",
+    layout_left_width: "Library sidebar width",
+    layout_right_width: "Playback Center width",
+    layout_reset: "Reset layout",
+    layout_reset_done: "Layout reset to default",
+    layout_resize: "Drag to resize panel",
+    // Playback Dock (single-row)
     dock_play: "Play",
     dock_pause: "Pause",
     dock_prev: "Previous track",
@@ -280,6 +293,7 @@
     dock_queue: "Queue",
     dock_center: "Toggle Playback Center",
     dock_connect: "Connect to a device",
+    dock_miniplayer: "Mini-player",
     dock_volume: "Volume",
     dock_mute: "Mute",
     dock_unmute: "Unmute",
@@ -287,11 +301,9 @@
     dock_fullscreen: "Fullscreen",
     dock_seek: "Playback position",
     dock_time_toggle: "Switch elapsed / remaining time",
-    dock_layout_floating: "Floating Dock",
-    dock_layout_integrated: "Integrated Dock",
-    dock_layout_compact: "Compact Player",
-    dock_layout_expanded: "Expanded Player",
-    dock_layout_minimal: "Minimal Player",
+    dock_overflow: "More playback actions",
+    dock_layout_standard: "Standard single-row",
+    dock_layout_compact: "Compact single-row",
     // Playback Center
     center_title: "Playback Center",
     center_tab_now: "Now Playing",
@@ -301,10 +313,11 @@
     center_open_artist: "View artist",
     center_open_album: "View album",
     center_open_cinematic: "Expand to Cinematic",
-    center_native_fallback: "Open native Spotify panel",
-    center_insights_title: "Your listening stats",
+    center_native_fallback: "Switch to native Spotify panel",
+    center_custom_return: "Return to Obsidian Playback Center",
+    center_insights_title: "Your listening history",
     center_insights_none: "No local plays recorded for this track yet.",
-    center_insights_plays: "Personal plays",
+    center_insights_plays: "Local plays",
     center_insights_time: "Time listened",
     center_insights_completion: "Completion",
     center_insights_skips: "Skips",
@@ -331,8 +344,8 @@
     center_queue_move_up: "Move up",
     center_queue_move_down: "Move down",
     center_queue_cleared: "Queue cleared",
-    center_queue_unsupported: "Queue control is not supported by this Spotify client build.",
-    // Cinematic Experience 3.0
+    center_queue_unsupported: "Queue data is unavailable from Spicetify in this client build. Use the native panel toggle above.",
+    // Cinematic Experience
     cine_mode_tv: "TV Mode",
     cine_mode_lyrics: "Lyrics Only",
     cine_mode_artwork: "Artwork Only",
@@ -346,22 +359,21 @@
     cine_bg_blurred: "Blurred Artwork",
     cine_bg_mono: "Minimal Monochrome",
     cine_exit: "Exit Cinematic Mode",
-    cine_offset: "Lyrics offset",
     // Command Palette
     palette_placeholder: "Search commands, presets, settings or local history…",
     palette_empty: "No matching commands or results.",
     palette_cat_recent: "Recent",
     palette_cat_nav: "Navigation",
     palette_cat_playback: "Playback",
-    palette_cat_appearance: "Appearance & Presets",
-    palette_cat_intelligence: "Intelligence & Tools",
-    palette_cat_settings: "Settings",
+    palette_cat_appearance: "Appearance & Layout",
+    palette_cat_intelligence: "Tools",
     palette_cat_history: "Local Listening History",
     palette_cmd_settings: "Open Obsidian Settings",
-    palette_cmd_analytics: "Open Music Analytics",
     palette_cmd_history: "Open Listening History",
     palette_cmd_cinematic: "Open Cinematic Mode",
     palette_cmd_center: "Toggle Playback Center",
+    palette_cmd_swap: "Swap Left & Right Sidebars",
+    palette_cmd_reset_layout: "Reset Sidebar Layout",
     palette_cmd_focus: "Toggle Focus Mode",
     palette_cmd_sleep: "Configure Sleep Timer",
     palette_cmd_playlist_intel: "Analyze Current Playlist",
@@ -376,7 +388,6 @@
     palette_cmd_prev: "Previous Track",
     palette_cmd_mute: "Toggle Mute",
     palette_cmd_preset: "Switch preset: {name}",
-    palette_cmd_dock: "Switch dock layout: {name}",
     palette_cmd_shuffle: "Set shuffle mode: {name}",
     palette_cmd_diagnostics: "Open Diagnostics",
     palette_cmd_privacy: "Open Privacy Center",
@@ -423,68 +434,11 @@
     pl_intel_dup_uri: "Exact duplicate",
     pl_intel_dup_name: "Same title & artist",
     pl_intel_top_artists: "Artist distribution",
-    pl_intel_top_albums: "Album distribution",
     pl_intel_most_played: "Most played (local)",
-    pl_intel_recent: "Recently played",
-    pl_intel_rare: "Rarely played",
-    pl_intel_skipped: "Frequently skipped",
     pl_intel_unavailable: "Open a playlist to inspect Playlist Intelligence.",
-    // Analytics
-    an_title: "Obsidian Music Analytics",
-    an_subtitle: "Personal listening insights from locally observed playback and imported Spotify exports.",
-    an_range_today: "Today",
-    an_range_yesterday: "Yesterday",
-    an_range_7d: "Last 7 days",
-    an_range_30d: "Last 30 days",
-    an_range_90d: "Last 90 days",
-    an_range_month: "This month",
-    an_range_prevMonth: "Previous month",
-    an_range_year: "This year",
-    an_range_all: "All history",
-    an_range_custom: "Custom",
-    an_coverage: "Coverage: {observed} observed, {imported} imported · Collecting since {since}",
-    an_empty_title: "No listening data in this period",
-    an_empty_desc: "Play music with History collection enabled or import your Spotify Extended Streaming History JSON.",
-    an_m_time: "Listening time",
-    an_m_starts: "Playback starts",
-    an_m_completed: "Completed",
-    an_m_partial: "Partial",
-    an_m_tracks: "Unique tracks",
-    an_m_artists: "Unique artists",
-    an_m_albums: "Unique albums",
-    an_m_sessions: "Sessions",
-    an_m_avg_session: "Avg. session",
-    an_m_longest_session: "Longest session",
-    an_m_completion: "Completion rate",
-    an_m_skip: "Skip rate",
-    an_m_repeat: "Repeat rate",
-    an_m_diversity: "Artist diversity",
-    an_m_new_artists: "Newly observed artists",
-    an_m_peak_hour: "Most active hour",
-    an_m_peak_day: "Most active day",
-    an_chart_activity: "Listening activity",
-    an_chart_hourly: "Hour of day",
-    an_chart_weekday: "Day of week",
-    an_chart_heatmap: "Activity calendar (last 16 weeks)",
-    an_top_artists: "Top Artists",
-    an_top_tracks: "Top Tracks",
-    an_top_albums: "Top Albums",
-    an_compare_prev: "vs previous period",
-    an_goals_title: "Listening Goals",
-    an_goal_daily: "Daily goal",
-    an_goal_weekly: "Weekly goal",
-    an_goal_discovery: "Weekly new artists",
-    an_export_csv: "Export CSV",
-    an_export_json: "Export JSON",
-    an_import_btn: "Import Spotify History",
-    an_drill_title: "Details: {name}",
-    an_drill_close: "Back to overview",
-    an_unit_day: "Daily",
-    an_unit_week: "Weekly",
-    an_unit_month: "Monthly",
     // History workspace
     hist_title: "Listening History",
-    hist_subtitle: "Stored locally in IndexedDB. Only playback observed while Obsidian is active (plus your local imports) is included.",
+    hist_subtitle: "Stored locally in IndexedDB. Includes playback observed while Obsidian is active.",
     hist_search_placeholder: "Filter by track, artist or album…",
     hist_source_all: "All sources",
     hist_source_observed: "Observed",
@@ -502,16 +456,6 @@
     hist_delete_all: "Delete all history",
     hist_delete_confirm: "Permanently delete all local listening history from IndexedDB? This cannot be undone.",
     hist_deleted: "Listening history deleted",
-    // Importer
-    imp_title: "Import Spotify Streaming History",
-    imp_desc: "Select one or more Spotify Extended Streaming History (Streaming_History_Audio_*.json) or Basic StreamingHistory*.json files. Everything is processed locally and never uploaded.",
-    imp_choose: "Choose JSON file(s)",
-    imp_parsing: "Processing {done} / {total} records…",
-    imp_preview: "Ready to import {valid} records ({invalid} invalid, {nonmusic} non-music, {dupes} duplicates, {overlaps} already observed).",
-    imp_done: "Imported {n} records.",
-    imp_cancelled: "Import cancelled.",
-    imp_invalid_file: "Unrecognized JSON format. Expected Spotify Streaming History array.",
-    imp_start: "Import records",
     // Sleep timer
     sleep_title: "Sleep Timer",
     sleep_off: "Off",
@@ -520,7 +464,6 @@
     sleep_end_queue: "End of manual queue",
     sleep_end_track_active: "Pausing after current track",
     sleep_end_queue_active: "Pausing after manual queue",
-    sleep_custom_min: "Minutes",
     sleep_started: "Sleep timer started",
     sleep_cancelled: "Sleep timer cancelled",
     sleep_triggered: "Sleep timer paused playback",
@@ -540,7 +483,6 @@
     preset_Graphite: "Graphite",
     preset_Aurora: "Aurora",
     preset_Dynamic: "Dynamic",
-    preset_create: "New custom preset",
     preset_name_prompt: "Preset name",
     preset_saved: "Preset saved",
     preset_deleted: "Preset deleted",
@@ -559,7 +501,6 @@
     cat_presets: "Presets",
     cat_colors: "Colors",
     cat_typography: "Typography",
-    cat_navigation: "Navigation",
     cat_library: "Library",
     cat_home: "Home",
     cat_artists: "Artists",
@@ -569,8 +510,6 @@
     cat_center: "Playback Center",
     cat_cinematic: "Cinematic",
     cat_shuffle: "Intelligent Shuffle",
-    cat_queue: "Smart Queue",
-    cat_analytics: "Analytics",
     cat_history: "Listening History",
     cat_audio: "Audio Profiles",
     cat_sleep: "Sleep Timer",
@@ -601,7 +540,7 @@
     s_radius: "Corner radius",
     s_radius_desc: "Global corner rounding for cards, panels and controls.",
     s_borders: "Subtle borders",
-    s_borders_desc: "Show hairline borders on panels and cards (useful on AMOLED).",
+    s_borders_desc: "Show hairline borders around primary surfaces (useful on pure black AMOLED).",
     s_ambientArtwork: "Ambient artwork tint",
     s_ambientArtwork_desc: "Subtly tint backgrounds with the current album's dominant color.",
     s_accentOverride: "Custom accent color",
@@ -622,12 +561,9 @@
     opt_expanded: "Expanded",
     opt_artwork: "Artwork-focused",
     s_libraryArtwork: "Library artwork size",
-    s_sidebarWidth: "Custom sidebar width (0 = native)",
     s_hidePodcasts: "Hide podcast shelves",
     s_gridGap: "Card grid spacing",
-    s_gridGap_desc: "Spacing between cards on Home, Search and Artist shelves.",
-    s_hideHomeRecs: "Hide recommendation shelves",
-    s_hideHomeRecs_desc: "Hides extra recommendation rows on Home for a quieter layout.",
+    s_gridGap_desc: "Consistent spacing between cards on Home, Search and Artist shelves.",
     s_artistHeader: "Artist header style",
     s_albumHeader: "Album header style",
     s_playlistHeader: "Playlist header style",
@@ -643,11 +579,9 @@
     s_showDateCol: "Show Date Added column",
     s_dockEnabled: "Enable Obsidian Playback Dock",
     s_dockEnabled_desc: "Disable to restore Spotify's native playback bar.",
-    s_dockLayout: "Dock layout",
+    s_dockLayout: "Dock density",
     s_dockHeight: "Dock height",
     s_dockArtwork: "Artwork size",
-    s_dockScale: "Control scale",
-    s_dockRadius: "Dock corner radius",
     s_progressStyle: "Progress bar style",
     opt_line: "Crisp line",
     opt_thick: "Bold track",
@@ -655,20 +589,8 @@
     s_timeDisplay: "Right time readout",
     opt_total: "Total duration",
     opt_remaining: "Remaining time",
-    s_dockBg: "Dock surface",
-    opt_solid: "Solid",
-    opt_elevated: "Elevated",
-    opt_ambient: "Ambient artwork",
-    opt_transparent: "Minimal",
-    s_dockShowAlbum: "Show album name",
-    s_dockShowLyrics: "Show Lyrics button",
-    s_dockShowQueue: "Show Queue button",
-    s_dockShowConnect: "Show Connect button",
-    s_dockShowCinematic: "Show Cinematic button",
-    s_dockShowFullscreen: "Show Fullscreen button",
     s_centerEnabled: "Enable Obsidian Playback Center",
-    s_centerEnabled_desc: "Rebuilds the right sidebar with synchronized Now Playing, Lyrics and Queue tabs.",
-    s_centerWidth: "Sidebar width",
+    s_centerEnabled_desc: "Rebuilds the playback sidebar with synchronized Now Playing, Lyrics and Queue tabs.",
     s_centerDefaultTab: "Default tab",
     s_centerLyricsSize: "Sidebar lyrics font size",
     s_cineMode: "Default display mode",
@@ -697,10 +619,6 @@
     s_historyEnabled: "Collect local listening history",
     s_historyEnabled_desc: "Records playback locally in IndexedDB. Never leaves your device.",
     s_historyRetention: "Retention period (days, 0 = unlimited)",
-    s_goalsEnabled: "Enable listening goals",
-    s_goalDaily: "Daily goal (minutes)",
-    s_goalWeekly: "Weekly goal (minutes)",
-    s_goalNewArtists: "Weekly new artists goal (0 = off)",
     s_textContrast: "Text contrast",
     opt_high: "High",
     opt_soft: "Soft",
@@ -720,7 +638,6 @@
     s_sc_palette: "Command Palette",
     s_sc_settings: "Obsidian Settings",
     s_sc_cinematic: "Cinematic Mode",
-    s_sc_analytics: "Music Analytics",
     s_sc_history: "Listening History",
     s_sc_center: "Playback Center",
     s_sc_focus: "Focus Mode",
@@ -732,17 +649,12 @@
     opt_lang_en: "English (en-US)",
     opt_lang_pl: "Polski (pl-PL)",
     // Privacy & Storage
-    priv_title: "Privacy Center",
     priv_summary: "Obsidian runs 100% locally. No telemetry, no analytics pixels, no external servers, no Spotify credential collection.",
-    priv_cat_config: "Configuration (localStorage)",
-    priv_cat_history: "Listening history (IndexedDB: obsidian-history)",
-    priv_cat_caches: "In-memory caches (lyrics & artwork colors)",
     priv_clear_caches: "Clear caches",
     priv_caches_cleared: "Caches cleared",
     priv_export_all: "Export all local data (JSON)",
     priv_delete_observed: "Delete observed history",
     priv_delete_imported: "Delete imported history",
-    storage_usage: "Estimated storage usage",
     storage_records: "History records",
     // Import / Export config
     io_export_cfg: "Export configuration (JSON)",
@@ -750,7 +662,6 @@
     io_imported: "Configuration imported and validated",
     io_invalid: "Invalid configuration JSON",
     // Diagnostics
-    diag_title: "Diagnostics & Profiling",
     diag_copy_report: "Copy sanitized report",
     diag_version: "Obsidian version",
     diag_schema: "Config schema",
@@ -760,8 +671,6 @@
     diag_perf: "Performance mode",
     diag_modules: "Module status",
     diag_caps: "Platform capabilities",
-    diag_selectors: "DOM selector matches",
-    diag_runtime: "Runtime counters",
     diag_listeners: "Event listeners",
     diag_timers: "Active timers",
     diag_observers: "Active observers",
@@ -773,7 +682,7 @@
     diag_no_errors: "No runtime errors recorded.",
     diag_profiling_off: "Enable Performance Profiling in Performance settings to record frame & long-task metrics.",
     // About
-    about_desc: "Production-grade Spotify Desktop experience for Spicetify with unified design system, Material Symbols Rounded, Intelligent Shuffle, local Music Analytics and Cinematic Experience 3.0.",
+    about_desc: "Cohesive, responsive Spotify Desktop experience for Spicetify with unified design system, Material Symbols Rounded, resizable & swappable sidebars, single-row Playback Dock, Playback Center, Intelligent Shuffle and Cinematic Mode.",
     about_licenses: "MIT License · Material Symbols Rounded by Google (Apache-2.0)"
   };
 
@@ -781,7 +690,7 @@
   var pl = {
     // Brand & common
     app_name: "Obsidian",
-    release_name: "Intelligence & Unified Experience",
+    release_name: "Foundation, Reliability & Design Recovery",
     close: "Zamknij",
     cancel: "Anuluj",
     confirm: "Potwierdź",
@@ -794,6 +703,8 @@
     rename: "Zmień nazwę",
     export: "Eksportuj",
     import: "Importuj",
+    export_csv: "Eksportuj CSV",
+    export_json: "Eksportuj JSON",
     copy: "Kopiuj",
     copied: "Skopiowano do schowka",
     search: "Szukaj",
@@ -826,8 +737,7 @@
     spotify_data_badge: "Spotify",
     imported_data_badge: "Zaimportowane",
     observed_data_badge: "Zaobserwowane",
-    platform_limited: "Zależy od dostępności API klienta Spotify Desktop",
-    // Plurals (Polish: one / few / many / other)
+    // Plurals
     tracks_one: "{n} utwór",
     tracks_few: "{n} utwory",
     tracks_many: "{n} utworów",
@@ -860,7 +770,6 @@
     nav_settings: "Ustawienia Obsidian",
     nav_palette: "Paleta poleceń",
     nav_cinematic: "Tryb kinowy",
-    nav_analytics: "Statystyki muzyczne",
     nav_history: "Historia odsłuchów",
     nav_center: "Centrum odtwarzania",
     nav_focus: "Tryb skupienia",
@@ -868,7 +777,20 @@
     nav_playlist_intel: "Analiza playlisty",
     focus_banner: "Tryb skupienia aktywny",
     focus_exit: "Wyłącz tryb skupienia",
-    // Playback Dock
+    // Responsive Layout Engine
+    cat_layout: "Układ i panele boczne",
+    layout_swap: "Zamień lewy i prawy panel boczny",
+    layout_swap_desc: "Przenosi Centrum odtwarzania na lewą stronę, a Bibliotekę na prawą.",
+    layout_left_collapse: "Zwiń panel Biblioteki",
+    layout_left_expand: "Rozwiń panel Biblioteki",
+    layout_right_collapse: "Zwiń Centrum odtwarzania",
+    layout_right_expand: "Rozwiń Centrum odtwarzania",
+    layout_left_width: "Szerokość panelu Biblioteki",
+    layout_right_width: "Szerokość Centrum odtwarzania",
+    layout_reset: "Resetuj układ",
+    layout_reset_done: "Przywrócono domyślny układ",
+    layout_resize: "Przeciągnij, aby zmienić szerokość panelu",
+    // Playback Dock (single-row)
     dock_play: "Odtwórz",
     dock_pause: "Wstrzymaj",
     dock_prev: "Poprzedni utwór",
@@ -884,6 +806,7 @@
     dock_queue: "Kolejka",
     dock_center: "Przełącz Centrum odtwarzania",
     dock_connect: "Połącz z urządzeniem",
+    dock_miniplayer: "Miniodtwarzacz",
     dock_volume: "Głośność",
     dock_mute: "Wycisz",
     dock_unmute: "Wyłącz wyciszenie",
@@ -891,11 +814,9 @@
     dock_fullscreen: "Pełny ekran",
     dock_seek: "Pozycja odtwarzania",
     dock_time_toggle: "Przełącz czas całkowity / pozostały",
-    dock_layout_floating: "Pływający dok",
-    dock_layout_integrated: "Zintegrowany dok",
-    dock_layout_compact: "Kompaktowy odtwarzacz",
-    dock_layout_expanded: "Rozszerzony odtwarzacz",
-    dock_layout_minimal: "Minimalistyczny odtwarzacz",
+    dock_overflow: "Więcej akcji odtwarzania",
+    dock_layout_standard: "Standardowy jednorzędowy",
+    dock_layout_compact: "Kompaktowy jednorzędowy",
     // Playback Center
     center_title: "Centrum odtwarzania",
     center_tab_now: "Teraz odtwarzane",
@@ -905,10 +826,11 @@
     center_open_artist: "Przejdź do wykonawcy",
     center_open_album: "Przejdź do albumu",
     center_open_cinematic: "Rozwiń w trybie kinowym",
-    center_native_fallback: "Otwórz natywny panel Spotify",
-    center_insights_title: "Twoje statystyki utworu",
+    center_native_fallback: "Przełącz na natywny panel Spotify",
+    center_custom_return: "Wróć do Centrum odtwarzania Obsidian",
+    center_insights_title: "Twoja historia utworu",
     center_insights_none: "Brak lokalnych odtworzeń tego utworu.",
-    center_insights_plays: "Twoje odtworzenia",
+    center_insights_plays: "Lokalne odtworzenia",
     center_insights_time: "Czas odsłuchu",
     center_insights_completion: "Ukończenia",
     center_insights_skips: "Pominięcia",
@@ -935,8 +857,8 @@
     center_queue_move_up: "Przesuń w górę",
     center_queue_move_down: "Przesuń w dół",
     center_queue_cleared: "Kolejka została wyczyszczona",
-    center_queue_unsupported: "Zarządzanie kolejką nie jest obsługiwane w tej wersji Spotify.",
-    // Cinematic Experience 3.0
+    center_queue_unsupported: "Dane kolejki są niedostępne przez Spicetify w tej wersji klienta. Użyj przełącznika natywnego panelu powyżej.",
+    // Cinematic Experience
     cine_mode_tv: "Tryb TV",
     cine_mode_lyrics: "Tylko tekst",
     cine_mode_artwork: "Tylko okładka",
@@ -950,22 +872,21 @@
     cine_bg_blurred: "Rozmyta okładka",
     cine_bg_mono: "Minimalny monochrom",
     cine_exit: "Zamknij tryb kinowy",
-    cine_offset: "Przesunięcie tekstu",
     // Command Palette
     palette_placeholder: "Szukaj poleceń, presetów, ustawień lub lokalnej historii…",
     palette_empty: "Brak pasujących poleceń lub wyników.",
     palette_cat_recent: "Ostatnie",
     palette_cat_nav: "Nawigacja",
     palette_cat_playback: "Odtwarzanie",
-    palette_cat_appearance: "Wygląd i presety",
-    palette_cat_intelligence: "Inteligencja i narzędzia",
-    palette_cat_settings: "Ustawienia",
+    palette_cat_appearance: "Wygląd i układ",
+    palette_cat_intelligence: "Narzędzia",
     palette_cat_history: "Lokalna historia odsłuchów",
     palette_cmd_settings: "Otwórz ustawienia Obsidian",
-    palette_cmd_analytics: "Otwórz statystyki muzyczne",
     palette_cmd_history: "Otwórz historię odsłuchów",
     palette_cmd_cinematic: "Otwórz tryb kinowy",
     palette_cmd_center: "Przełącz Centrum odtwarzania",
+    palette_cmd_swap: "Zamień lewy i prawy panel boczny",
+    palette_cmd_reset_layout: "Resetuj układ paneli bocznych",
     palette_cmd_focus: "Przełącz tryb skupienia",
     palette_cmd_sleep: "Ustaw wyłącznik czasowy",
     palette_cmd_playlist_intel: "Analizuj bieżącą playlistę",
@@ -980,7 +901,6 @@
     palette_cmd_prev: "Poprzedni utwór",
     palette_cmd_mute: "Wycisz / Odcisz",
     palette_cmd_preset: "Przełącz preset: {name}",
-    palette_cmd_dock: "Zmień układ doku: {name}",
     palette_cmd_shuffle: "Ustaw tryb shuffle: {name}",
     palette_cmd_diagnostics: "Otwórz diagnostykę",
     palette_cmd_privacy: "Otwórz Centrum prywatności",
@@ -1027,68 +947,11 @@
     pl_intel_dup_uri: "Dokładny duplikat",
     pl_intel_dup_name: "Ten sam tytuł i wykonawca",
     pl_intel_top_artists: "Rozkład wykonawców",
-    pl_intel_top_albums: "Rozkład albumów",
     pl_intel_most_played: "Najczęściej słuchane (lokalnie)",
-    pl_intel_recent: "Ostatnio słuchane",
-    pl_intel_rare: "Rzadko słuchane",
-    pl_intel_skipped: "Często pomijane",
     pl_intel_unavailable: "Otwórz playlistę, aby uruchomić jej analizę.",
-    // Analytics
-    an_title: "Statystyki muzyczne Obsidian",
-    an_subtitle: "Osobiste statystyki na podstawie lokalnie zarejestrowanych odsłuchów oraz zaimportowanych eksportów Spotify.",
-    an_range_today: "Dzisiaj",
-    an_range_yesterday: "Wczoraj",
-    an_range_7d: "Ostatnie 7 dni",
-    an_range_30d: "Ostatnie 30 dni",
-    an_range_90d: "Ostatnie 90 dni",
-    an_range_month: "Ten miesiąc",
-    an_range_prevMonth: "Poprzedni miesiąc",
-    an_range_year: "Ten rok",
-    an_range_all: "Cała historia",
-    an_range_custom: "Własny zakres",
-    an_coverage: "Zakres danych: {observed} zaobserwowanych, {imported} zaimportowanych · Zbierane od {since}",
-    an_empty_title: "Brak danych w wybranym okresie",
-    an_empty_desc: "Słuchaj muzyki z włączonym zapisem historii lub zaimportuj pliki JSON z rozszerzonej historii Spotify.",
-    an_m_time: "Czas słuchania",
-    an_m_starts: "Rozpoczęcia",
-    an_m_completed: "Ukończone",
-    an_m_partial: "Częściowe",
-    an_m_tracks: "Unikalne utwory",
-    an_m_artists: "Unikalni wykonawcy",
-    an_m_albums: "Unikalne albumy",
-    an_m_sessions: "Sesje",
-    an_m_avg_session: "Śr. sesja",
-    an_m_longest_session: "Najdłuższa sesja",
-    an_m_completion: "Ukończenia",
-    an_m_skip: "Pominięcia",
-    an_m_repeat: "Powtórzenia",
-    an_m_diversity: "Różnorodność wykonawców",
-    an_m_new_artists: "Nowo zaobserwowani wykonawcy",
-    an_m_peak_hour: "Najaktywniejsza godzina",
-    an_m_peak_day: "Najaktywniejszy dzień",
-    an_chart_activity: "Aktywność słuchania",
-    an_chart_hourly: "Rozkład godzinowy",
-    an_chart_weekday: "Rozkład tygodniowy",
-    an_chart_heatmap: "Kalendarz aktywności (16 tygodni)",
-    an_top_artists: "Najczęstsi wykonawcy",
-    an_top_tracks: "Najczęstsze utwory",
-    an_top_albums: "Najczęstsze albumy",
-    an_compare_prev: "vs poprzedni okres",
-    an_goals_title: "Cele odsłuchowe",
-    an_goal_daily: "Cel dzienny",
-    an_goal_weekly: "Cel tygodniowy",
-    an_goal_discovery: "Nowi wykonawcy w tygodniu",
-    an_export_csv: "Eksportuj CSV",
-    an_export_json: "Eksportuj JSON",
-    an_import_btn: "Importuj historię Spotify",
-    an_drill_title: "Szczegóły: {name}",
-    an_drill_close: "Wróć do podsumowania",
-    an_unit_day: "Dziennie",
-    an_unit_week: "Tygodniowo",
-    an_unit_month: "Miesięcznie",
     // History workspace
     hist_title: "Historia odsłuchów",
-    hist_subtitle: "Przechowywana lokalnie w IndexedDB. Zawiera wyłącznie odsłuchy zarejestrowane podczas działania Obsidian oraz Twoje lokalne importy.",
+    hist_subtitle: "Przechowywana lokalnie w IndexedDB. Zawiera odsłuchy zarejestrowane podczas działania Obsidian.",
     hist_search_placeholder: "Filtruj po utworze, wykonawcy lub albumie…",
     hist_source_all: "Wszystkie źródła",
     hist_source_observed: "Zaobserwowane",
@@ -1106,16 +969,6 @@
     hist_delete_all: "Usuń całą historię",
     hist_delete_confirm: "Trwale usunąć całą lokalną historię odsłuchów z IndexedDB? Tej operacji nie można cofnąć.",
     hist_deleted: "Historia odsłuchów została usunięta",
-    // Importer
-    imp_title: "Import historii odtwarzania Spotify",
-    imp_desc: "Wybierz jeden lub więcej plików JSON z rozszerzonej historii Spotify (Streaming_History_Audio_*.json) lub podstawowej (StreamingHistory*.json). Przetwarzanie odbywa się wyłącznie lokalnie.",
-    imp_choose: "Wybierz pliki JSON",
-    imp_parsing: "Przetwarzanie {done} / {total} rekordów…",
-    imp_preview: "Gotowe do importu: {valid} rekordów ({invalid} błędnych, {nonmusic} niemuzycznych, {dupes} duplikatów, {overlaps} już zaobserwowanych).",
-    imp_done: "Zaimportowano {n} rekordów.",
-    imp_cancelled: "Import został anulowany.",
-    imp_invalid_file: "Nierozpoznany format JSON. Oczekiwano tablicy historii Spotify.",
-    imp_start: "Importuj rekordy",
     // Sleep timer
     sleep_title: "Wyłącznik czasowy",
     sleep_off: "Wyłączony",
@@ -1124,7 +977,6 @@
     sleep_end_queue: "Po zakończeniu ręcznej kolejki",
     sleep_end_track_active: "Wstrzymanie po bieżącym utworze",
     sleep_end_queue_active: "Wstrzymanie po ręcznej kolejce",
-    sleep_custom_min: "Minuty",
     sleep_started: "Wyłącznik czasowy uruchomiony",
     sleep_cancelled: "Wyłącznik czasowy anulowany",
     sleep_triggered: "Wyłącznik czasowy wstrzymał odtwarzanie",
@@ -1144,7 +996,6 @@
     preset_Graphite: "Graphite",
     preset_Aurora: "Aurora",
     preset_Dynamic: "Dynamiczny",
-    preset_create: "Nowy własny preset",
     preset_name_prompt: "Nazwa presetu",
     preset_saved: "Preset zapisany",
     preset_deleted: "Preset usunięty",
@@ -1163,7 +1014,6 @@
     cat_presets: "Presety",
     cat_colors: "Kolory",
     cat_typography: "Typografia",
-    cat_navigation: "Nawigacja",
     cat_library: "Biblioteka",
     cat_home: "Strona główna",
     cat_artists: "Wykonawcy",
@@ -1173,8 +1023,6 @@
     cat_center: "Centrum odtwarzania",
     cat_cinematic: "Tryb kinowy",
     cat_shuffle: "Inteligentny Shuffle",
-    cat_queue: "Inteligentna kolejka",
-    cat_analytics: "Statystyki",
     cat_history: "Historia odsłuchów",
     cat_audio: "Profile audio",
     cat_sleep: "Wyłącznik czasowy",
@@ -1205,7 +1053,7 @@
     s_radius: "Zaokrąglenie narożników",
     s_radius_desc: "Globalne zaokrąglenie kart, paneli i kontrolek.",
     s_borders: "Subtelne obramowania",
-    s_borders_desc: "Wyświetlaj cienkie ramki na panelach i kartach (przydatne na AMOLED).",
+    s_borders_desc: "Wyświetlaj cienkie ramki wokół głównych powierzchni (przydatne na czystej czerni AMOLED).",
     s_ambientArtwork: "Subtelna poświata okładki",
     s_ambientArtwork_desc: "Delikatnie zabarwia tło dominującym kolorem bieżącej okładki.",
     s_accentOverride: "Własny kolor akcentu",
@@ -1226,12 +1074,9 @@
     opt_expanded: "Rozszerzony",
     opt_artwork: "Skupiony na okładkach",
     s_libraryArtwork: "Rozmiar okładek w bibliotece",
-    s_sidebarWidth: "Własna szerokość paska (0 = natywna)",
     s_hidePodcasts: "Ukryj sekcje podcastów",
     s_gridGap: "Odstęp siatki kart",
-    s_gridGap_desc: "Odstępy między kartami na Stronie głównej, w Wyszukiwaniu i u Wykonawców.",
-    s_hideHomeRecs: "Ukryj półki z rekomendacjami",
-    s_hideHomeRecs_desc: "Ukrywa dodatkowe wiersze poleceń na Stronie głównej dla spokojniejszego widoku.",
+    s_gridGap_desc: "Spójne odstępy między kartami na Stronie głównej, w Wyszukiwaniu i u Wykonawców.",
     s_artistHeader: "Styl nagłówka wykonawcy",
     s_albumHeader: "Styl nagłówka albumu",
     s_playlistHeader: "Styl nagłówka playlisty",
@@ -1247,11 +1092,9 @@
     s_showDateCol: "Pokaż kolumnę Data dodania",
     s_dockEnabled: "Włącz Dok odtwarzania Obsidian",
     s_dockEnabled_desc: "Wyłącz, aby przywrócić natywny pasek odtwarzania Spotify.",
-    s_dockLayout: "Układ doku",
+    s_dockLayout: "Gęstość doku",
     s_dockHeight: "Wysokość doku",
     s_dockArtwork: "Rozmiar okładki",
-    s_dockScale: "Skala przycisków",
-    s_dockRadius: "Zaokrąglenie doku",
     s_progressStyle: "Styl paska postępu",
     opt_line: "Cienka linia",
     opt_thick: "Wyraźny tor",
@@ -1259,20 +1102,8 @@
     s_timeDisplay: "Prawy licznik czasu",
     opt_total: "Całkowity czas",
     opt_remaining: "Pozostały czas",
-    s_dockBg: "Powierzchnia doku",
-    opt_solid: "Jednolita",
-    opt_elevated: "Podniesiona",
-    opt_ambient: "Ambient z okładki",
-    opt_transparent: "Minimalna",
-    s_dockShowAlbum: "Pokaż nazwę albumu",
-    s_dockShowLyrics: "Pokaż przycisk Tekstu",
-    s_dockShowQueue: "Pokaż przycisk Kolejki",
-    s_dockShowConnect: "Pokaż przycisk Urządzeń",
-    s_dockShowCinematic: "Pokaż przycisk Trybu kinowego",
-    s_dockShowFullscreen: "Pokaż przycisk Pełnego ekranu",
     s_centerEnabled: "Włącz Centrum odtwarzania Obsidian",
-    s_centerEnabled_desc: "Przebudowuje prawy panel z zakładkami Teraz odtwarzane, Tekst i Kolejka.",
-    s_centerWidth: "Szerokość prawego panelu",
+    s_centerEnabled_desc: "Przebudowuje panel odtwarzania z zakładkami Teraz odtwarzane, Tekst i Kolejka.",
     s_centerDefaultTab: "Domyślna zakładka",
     s_centerLyricsSize: "Rozmiar czcionki tekstu w panelu",
     s_cineMode: "Domyślny tryb wyświetlania",
@@ -1301,10 +1132,6 @@
     s_historyEnabled: "Zbieraj lokalną historię odsłuchów",
     s_historyEnabled_desc: "Zapisuje odtwarzania lokalnie w IndexedDB. Dane nigdy nie opuszczają urządzenia.",
     s_historyRetention: "Okres przechowywania (dni, 0 = bez limitu)",
-    s_goalsEnabled: "Włącz cele odsłuchowe",
-    s_goalDaily: "Cel dzienny (minuty)",
-    s_goalWeekly: "Cel tygodniowy (minuty)",
-    s_goalNewArtists: "Cel nowych wykonawców tygodniowo (0 = wył.)",
     s_textContrast: "Kontrast tekstu",
     opt_high: "Wysoki",
     opt_soft: "Łagodny",
@@ -1324,7 +1151,6 @@
     s_sc_palette: "Paleta poleceń",
     s_sc_settings: "Ustawienia Obsidian",
     s_sc_cinematic: "Tryb kinowy",
-    s_sc_analytics: "Statystyki muzyczne",
     s_sc_history: "Historia odsłuchów",
     s_sc_center: "Centrum odtwarzania",
     s_sc_focus: "Tryb skupienia",
@@ -1336,17 +1162,12 @@
     opt_lang_en: "English (en-US)",
     opt_lang_pl: "Polski (pl-PL)",
     // Privacy & Storage
-    priv_title: "Centrum prywatności",
     priv_summary: "Obsidian działa w 100% lokalnie. Brak telemetrii, pikseli śledzących, zewnętrznych serwerów i zbierania danych uwierzytelniających Spotify.",
-    priv_cat_config: "Konfiguracja (localStorage)",
-    priv_cat_history: "Historia odsłuchów (IndexedDB: obsidian-history)",
-    priv_cat_caches: "Pamięć podręczna w RAM (teksty i kolory okładek)",
     priv_clear_caches: "Wyczyść pamięć podręczną",
     priv_caches_cleared: "Pamięć podręczna wyczyszczona",
     priv_export_all: "Eksportuj wszystkie dane lokalne (JSON)",
     priv_delete_observed: "Usuń zaobserwowaną historię",
     priv_delete_imported: "Usuń zaimportowaną historię",
-    storage_usage: "Szacowane zużycie pamięci",
     storage_records: "Wpisy w historii",
     // Import / Export config
     io_export_cfg: "Eksportuj konfigurację (JSON)",
@@ -1354,7 +1175,6 @@
     io_imported: "Konfiguracja zaimportowana i zweryfikowana",
     io_invalid: "Nieprawidłowy plik JSON konfiguracji",
     // Diagnostics
-    diag_title: "Diagnostyka i profilowanie",
     diag_copy_report: "Kopiuj zanonimizowany raport",
     diag_version: "Wersja Obsidian",
     diag_schema: "Schemat konfiguracji",
@@ -1364,8 +1184,6 @@
     diag_perf: "Tryb wydajności",
     diag_modules: "Status modułów",
     diag_caps: "Możliwości platformy",
-    diag_selectors: "Dopasowania selektorów DOM",
-    diag_runtime: "Liczniki uruchomieniowe",
     diag_listeners: "Nasłuchiwacze zdarzeń",
     diag_timers: "Aktywne timery",
     diag_observers: "Aktywne obserwatory",
@@ -1377,7 +1195,7 @@
     diag_no_errors: "Brak zarejestrowanych błędów.",
     diag_profiling_off: "Włącz profilowanie w ustawieniach Wydajności, aby rejestrować metryki klatek i długich zadań.",
     // About
-    about_desc: "Produkcyjne doświadczenie Spotify Desktop dla Spicetify ze spójnym systemem designu, ikonami Material Symbols Rounded, Inteligentnym Shuffle, lokalnymi statystykami i trybem kinowym 3.0.",
+    about_desc: "Spójne, responsywne doświadczenie Spotify Desktop dla Spicetify z jednolitym systemem designu, Material Symbols Rounded, skalowalnymi i zamiennymi panelami bocznymi, jednorzędowym dokiem odtwarzania, Centrum odtwarzania, Inteligentnym Shuffle i trybem kinowym.",
     about_licenses: "Licencja MIT · Material Symbols Rounded by Google (Apache-2.0)"
   };
 
@@ -1631,17 +1449,20 @@
     }
     /* ---------------- player ---------------- */
     snapshot() {
-      const P = S()?.Player;
+      const s = S();
+      const P = s?.Player;
       const data = P?.data ?? {};
+      const apiState = s?.Platform?.PlayerAPI?._state ?? {};
+      const rawTrack = data.item ?? data.track ?? s?.Queue?.track ?? apiState.item;
       return {
-        track: normalizeTrack(data.item ?? data.track),
+        track: normalizeTrack(rawTrack),
         isPaused: data.isPaused ?? (P?.isPlaying ? !P.isPlaying() : true),
         shuffle: !!P?.getShuffle?.(),
         repeat: Number(P?.getRepeat?.()) || 0,
         volume: Number(P?.getVolume?.() ?? 1),
         muted: !!P?.getMute?.(),
         heart: typeof P?.getHeart === "function" ? !!P.getHeart() : null,
-        contextUri: String(data.context?.uri ?? data.context_uri ?? "")
+        contextUri: String(data.context?.uri ?? data.context_uri ?? apiState.context?.uri ?? "")
       };
     }
     progress() {
@@ -1715,16 +1536,18 @@
       }
       return { current: this.snapshot().track, next: [], prev: [] };
     }
-    /** Re-reads the queue (async API when available) and emits only on real change. */
+    /** Re-reads the queue (preferring whichever of Spicetify.Queue or PlayerAPI.getQueue actually has tracks). */
     async refreshQueue() {
       const s = S();
       let snap = this.queue();
       const api = s?.Platform?.PlayerAPI;
-      if (!s?.Queue && typeof api?.getQueue === "function") {
+      if (snap.next.length === 0 && typeof api?.getQueue === "function") {
         try {
           const r = await api.getQueue();
-          const map = (arr) => (Array.isArray(arr) ? arr : []).map(normalizeTrack).filter((t2) => !!t2);
-          snap = { current: normalizeTrack(r?.current) ?? snap.current, next: [...map(r?.queued), ...map(r?.nextUp)], prev: map(r?.prevTracks) };
+          const map = (arr) => (Array.isArray(arr) ? arr : []).map(normalizeTrack).filter((t2) => !!t2 && !t2.uri.startsWith("spotify:delimiter"));
+          const next = [...map(r?.queued), ...map(r?.nextUp)];
+          const current2 = normalizeTrack(r?.current) ?? snap.current;
+          if (next.length > 0 || current2) snap = { current: current2, next, prev: map(r?.prevTracks) };
         } catch {
         }
       }
@@ -2001,21 +1824,21 @@
   }
 
   // src/state/config.ts
-  var VERSION = "5.0.0";
-  var RELEASE_NAME = "Intelligence & Unified Experience";
-  var SCHEMA_VERSION = 6;
-  var STORAGE_KEY = "obsidian:config:v6";
+  var VERSION = "5.1.1";
+  var RELEASE_NAME = "Layout Engine Recovery";
+  var SCHEMA_VERSION = 7;
+  var STORAGE_KEY = "obsidian:config:v7";
   var BACKUP_KEY = "obsidian:config:backup";
-  var LEGACY_KEYS = ["obsidian:config:v5", "obsidian:config:v4", "obsidian:config:v3"];
+  var LEGACY_KEYS = ["obsidian:config:v6", "obsidian:config:v5", "obsidian:config:v4", "obsidian:config:v3"];
   var BUILTIN_PRESETS = {
-    Obsidian: { bg: "#09090b", surface1: "#0f0f12", surface2: "#16161b", surface3: "#1f1f26", text: "#f4f4f6", subtext: "#a6a6b0", muted: "#6e6e78", accent: "#8ab4ff", border: "#24242c" },
-    AMOLED: { bg: "#000000", surface1: "#000000", surface2: "#0b0b0d", surface3: "#151518", text: "#fafafa", subtext: "#a1a1aa", muted: "#6b6b73", accent: "#e8e8ea", border: "#1a1a1e" },
+    Obsidian: { bg: "#09090b", surface1: "#101014", surface2: "#17171c", surface3: "#202027", text: "#f4f4f6", subtext: "#a6a6b0", muted: "#6e6e78", accent: "#8ab4ff", border: "#24242c" },
+    AMOLED: { bg: "#000000", surface1: "#000000", surface2: "#0c0c0e", surface3: "#16161a", text: "#fafafa", subtext: "#a1a1aa", muted: "#6b6b73", accent: "#e8e8ea", border: "#1a1a1f" },
     TokyoNight: { bg: "#1a1b26", surface1: "#16161e", surface2: "#1f2335", surface3: "#292e42", text: "#c0caf5", subtext: "#9aa5ce", muted: "#565f89", accent: "#bb9af7", border: "#2a2f45" },
     Midnight: { bg: "#060a14", surface1: "#0a1020", surface2: "#0f172a", surface3: "#17223b", text: "#eef2ff", subtext: "#9aa8c0", muted: "#5d6b84", accent: "#38bdf8", border: "#1a2540" },
     Arctic: { bg: "#f4f6f9", surface1: "#ffffff", surface2: "#eceff4", surface3: "#e1e6ee", text: "#111827", subtext: "#4b5563", muted: "#8a94a6", accent: "#0b72e7", border: "#d6dbe4" },
     Graphite: { bg: "#121214", surface1: "#17171a", surface2: "#1d1d21", surface3: "#26262b", text: "#f4f4f5", subtext: "#a1a1aa", muted: "#6f6f78", accent: "#d4d4d8", border: "#2a2a30" },
     Aurora: { bg: "#0a0912", surface1: "#0f0d19", surface2: "#161325", surface3: "#1f1b34", text: "#f5f3ff", subtext: "#aaa6c2", muted: "#77729a", accent: "#a78bfa", border: "#262140" },
-    Dynamic: { bg: "#09090b", surface1: "#0f0f12", surface2: "#16161b", surface3: "#1f1f26", text: "#f4f4f6", subtext: "#a6a6b0", muted: "#6e6e78", accent: "#8ab4ff", border: "#24242c" }
+    Dynamic: { bg: "#09090b", surface1: "#101014", surface2: "#17171c", surface3: "#202027", text: "#f4f4f6", subtext: "#a6a6b0", muted: "#6e6e78", accent: "#8ab4ff", border: "#24242c" }
   };
   var PRESET_KEYS = ["bg", "surface1", "surface2", "surface3", "text", "subtext", "muted", "accent", "border"];
   var ENUMS = {
@@ -2026,10 +1849,9 @@
     libraryMode: ["expanded", "compact", "artwork"],
     headerStyle: ["cinematic", "compact", "dynamic", "monochrome", "amoled"],
     playlistLayout: ["compact", "standard", "expanded", "grid"],
-    dockLayout: ["floating", "integrated", "compact", "expanded", "minimal"],
+    dockLayout: ["standard", "compact"],
     progressStyle: ["line", "thick", "pill"],
     timeDisplay: ["total", "remaining"],
-    dockBackground: ["solid", "elevated", "ambient", "transparent"],
     artworkClickAction: ["navigate", "cinematic", "center"],
     centerTab: ["now", "lyrics", "queue"],
     cinematicMode: ["tv", "lyrics", "artwork", "clock", "nowplaying", "ambient"],
@@ -2039,14 +1861,12 @@
     performanceMode: ["balanced", "maximum", "reduced", "full"],
     textContrast: ["standard", "high", "soft"],
     focusRing: ["normal", "high"],
-    scrollbarStyle: ["thin", "minimal", "native"],
-    sleepEndAction: ["pause"]
+    scrollbarStyle: ["thin", "minimal", "native"]
   };
   var DEFAULT_SHORTCUTS = {
     palette: "Ctrl+K",
     settings: "Alt+O",
     cinematic: "Alt+L",
-    analytics: "Alt+A",
     history: "Alt+H",
     center: "Alt+P",
     focus: "Alt+F",
@@ -2074,18 +1894,21 @@
     nightStartHour: 19,
     accentOverride: "",
     dynamicAccent: false,
-    radius: 12,
-    borders: true,
-    ambientArtwork: true,
+    radius: 10,
+    borders: false,
+    ambientArtwork: false,
     typography: "system",
     fontScale: 100,
+    sidebarSwap: false,
+    leftCollapsed: false,
+    rightCollapsed: false,
+    leftWidth: 280,
+    rightWidth: 340,
     density: "comfortable",
-    gridGap: 20,
+    gridGap: 16,
     libraryMode: "expanded",
     libraryArtwork: 48,
-    sidebarWidth: 0,
     hidePodcasts: false,
-    hideHomeRecommendations: false,
     artistHeader: "cinematic",
     albumHeader: "dynamic",
     playlistHeader: "dynamic",
@@ -2093,27 +1916,17 @@
     showAlbumColumn: true,
     showDateAddedColumn: true,
     dockEnabled: true,
-    dockLayout: "floating",
-    dockHeight: 88,
-    dockArtwork: 56,
-    dockControlScale: 100,
-    dockRadius: 16,
+    dockLayout: "standard",
+    dockHeight: 76,
+    dockArtwork: 48,
     progressStyle: "line",
     timeDisplay: "total",
-    dockBackground: "elevated",
-    dockShowAlbum: false,
-    dockShowLyrics: true,
-    dockShowQueue: true,
-    dockShowConnect: true,
-    dockShowCinematic: true,
-    dockShowFullscreen: true,
     artworkClickAction: "navigate",
     centerEnabled: true,
-    centerWidth: 360,
     centerDefaultTab: "now",
-    centerLyricsSize: 20,
+    centerLyricsSize: 19,
     cinematicMode: "tv",
-    cinematicBg: "ambient",
+    cinematicBg: "amoled",
     cinematicStaticColor: "#09090b",
     cinematicAlign: "left",
     cinematicFontSize: 52,
@@ -2121,17 +1934,13 @@
     cinematicInactiveOpacity: 0.32,
     cinematicOffsetMs: 0,
     cinematicIdleSec: 3,
-    cinematicBrightness: 0.55,
-    cinematicBlur: 60,
+    cinematicBrightness: 0.5,
+    cinematicBlur: 48,
     cinematicFullscreen: false,
     shuffleMode: "native",
     shuffleWeights: DEFAULT_WEIGHTS,
     historyEnabled: true,
     historyRetentionDays: 0,
-    goalsEnabled: false,
-    goalDailyMin: 60,
-    goalWeeklyMin: 420,
-    goalWeeklyNewArtists: 0,
     audioProfiles: [],
     textContrast: "standard",
     focusRing: "normal",
@@ -2177,7 +1986,6 @@
     4: (s) => {
       const o = { ...s };
       if (o.animationSpeed === "smooth") o.animationSpeed = "balanced";
-      if (o.playerLayout === "docked") o.playerLayout = "integrated";
       if (typeof o.cinematicShortcut === "string" && !o.shortcutCinematic) o.shortcutCinematic = o.cinematicShortcut;
       if (o.cinematicAmoled === true && !o.cinematicBg) o.cinematicBg = "amoled";
       else if (o.cinematicAmbient === true && !o.cinematicBg) o.cinematicBg = "ambient";
@@ -2200,13 +2008,11 @@
       mv("accentColor", "accentOverride");
       delete o.backgroundColor;
       delete o.surfaceBrightness;
-      mv("borderRadius", "radius", (v) => clamp(v, 0, 24, 12));
+      mv("borderRadius", "radius", (v) => clamp(v, 0, 20, 10));
       if (o.autoDayNight === true) o.appearanceMode = "daynight";
       delete o.autoDayNight;
-      mv("panelSpacing", "_v5_panelSpacing");
-      delete o._v5_panelSpacing;
-      mv("glassEffects", "_v5_glassEffects");
-      delete o._v5_glassEffects;
+      delete o.panelSpacing;
+      delete o.glassEffects;
       delete o.glowIntensity;
       if (o.headerStyle === "dark") o.artistHeader = o.albumHeader = o.playlistHeader = "amoled";
       else if (o.headerStyle === "native") o.artistHeader = o.albumHeader = o.playlistHeader = "dynamic";
@@ -2214,19 +2020,15 @@
       delete o.cmdPaletteEnabled;
       if (o.sidebarStyle === "minimal") o.libraryMode = "compact";
       delete o.sidebarStyle;
-      mv("rightSidebarWidth", "centerWidth", (v) => v === 0 ? 360 : v);
+      mv("rightSidebarWidth", "centerWidth", (v) => v === 0 ? 340 : v);
       delete o.npvAbout;
       delete o.npvCredits;
       delete o.npvRelated;
       mv("pcLyricsSize", "centerLyricsSize");
       mv("playerLayout", "dockLayout");
       mv("artworkSize", "dockArtwork");
-      if ("playButtonSize" in o) {
-        o.dockControlScale = clamp(Math.round(Number(o.playButtonSize) / 48 * 100), 80, 130, 100);
-        delete o.playButtonSize;
-      }
+      delete o.playButtonSize;
       if (o.dynamicColors === "accent" || o.dynamicColors === "both") o.dynamicAccent = true;
-      if (o.dynamicColors === "off") o.ambientArtwork = false;
       delete o.dynamicColors;
       if (o.cinematicBg === "dark") o.cinematicBg = "gradient";
       delete o.cinematicWordHighlight;
@@ -2248,6 +2050,40 @@
       delete o.shortcutCommand;
       o.shortcuts = sc;
       o.schemaVersion = 6;
+      return o;
+    },
+    6: (s) => {
+      const o = { ...s };
+      if (typeof o.sidebarWidth === "number" && o.sidebarWidth >= 220) o.leftWidth = o.sidebarWidth;
+      delete o.sidebarWidth;
+      if (typeof o.centerWidth === "number" && o.centerWidth >= 280) o.rightWidth = o.centerWidth;
+      delete o.centerWidth;
+      if (o.dockLayout === "compact" || o.dockLayout === "minimal") o.dockLayout = "compact";
+      else o.dockLayout = "standard";
+      if (typeof o.dockHeight === "number") o.dockHeight = clamp(o.dockHeight, 64, 92, 76);
+      if (typeof o.dockArtwork === "number") o.dockArtwork = clamp(o.dockArtwork, 40, 64, 48);
+      for (const k of [
+        "goalsEnabled",
+        "goalDailyMin",
+        "goalWeeklyMin",
+        "goalWeeklyNewArtists",
+        "hideHomeRecommendations",
+        "dockControlScale",
+        "dockRadius",
+        "dockBackground",
+        "dockShowAlbum",
+        "dockShowLyrics",
+        "dockShowQueue",
+        "dockShowConnect",
+        "dockShowCinematic",
+        "dockShowFullscreen"
+      ]) delete o[k];
+      if (o.shortcuts && typeof o.shortcuts === "object") {
+        const sc = { ...o.shortcuts };
+        delete sc.analytics;
+        o.shortcuts = sc;
+      }
+      o.schemaVersion = 7;
       return o;
     }
   };
@@ -2292,18 +2128,21 @@
       nightStartHour: Math.round(clamp(s.nightStartHour, 0, 23, d.nightStartHour)),
       accentOverride: accent,
       dynamicAccent: bool(s.dynamicAccent, d.dynamicAccent),
-      radius: clamp(s.radius, 0, 24, d.radius),
+      radius: clamp(s.radius, 0, 20, d.radius),
       borders: bool(s.borders, d.borders),
       ambientArtwork: bool(s.ambientArtwork, d.ambientArtwork),
       typography: pick(s.typography, ENUMS.typography, d.typography),
       fontScale: clamp(s.fontScale, 85, 125, d.fontScale),
+      sidebarSwap: bool(s.sidebarSwap, d.sidebarSwap),
+      leftCollapsed: bool(s.leftCollapsed, d.leftCollapsed),
+      rightCollapsed: bool(s.rightCollapsed, d.rightCollapsed),
+      leftWidth: Math.round(clamp(s.leftWidth, 220, 460, d.leftWidth)),
+      rightWidth: Math.round(clamp(s.rightWidth, 280, 480, d.rightWidth)),
       density: pick(s.density, ENUMS.density, d.density),
-      gridGap: clamp(s.gridGap, 12, 32, d.gridGap),
+      gridGap: clamp(s.gridGap, 12, 24, d.gridGap),
       libraryMode: pick(s.libraryMode, ENUMS.libraryMode, d.libraryMode),
       libraryArtwork: clamp(s.libraryArtwork, 32, 64, d.libraryArtwork),
-      sidebarWidth: s.sidebarWidth === 0 ? 0 : clamp(s.sidebarWidth, 220, 480, d.sidebarWidth),
       hidePodcasts: bool(s.hidePodcasts, d.hidePodcasts),
-      hideHomeRecommendations: bool(s.hideHomeRecommendations, d.hideHomeRecommendations),
       artistHeader: pick(s.artistHeader, ENUMS.headerStyle, d.artistHeader),
       albumHeader: pick(s.albumHeader, ENUMS.headerStyle, d.albumHeader),
       playlistHeader: pick(s.playlistHeader, ENUMS.headerStyle, d.playlistHeader),
@@ -2312,24 +2151,14 @@
       showDateAddedColumn: bool(s.showDateAddedColumn, d.showDateAddedColumn),
       dockEnabled: bool(s.dockEnabled, d.dockEnabled),
       dockLayout: pick(s.dockLayout, ENUMS.dockLayout, d.dockLayout),
-      dockHeight: clamp(s.dockHeight, 64, 128, d.dockHeight),
-      dockArtwork: clamp(s.dockArtwork, 40, 96, d.dockArtwork),
-      dockControlScale: clamp(s.dockControlScale, 80, 130, d.dockControlScale),
-      dockRadius: clamp(s.dockRadius, 0, 28, d.dockRadius),
+      dockHeight: Math.round(clamp(s.dockHeight, 64, 92, d.dockHeight)),
+      dockArtwork: Math.round(clamp(s.dockArtwork, 40, 64, d.dockArtwork)),
       progressStyle: pick(s.progressStyle, ENUMS.progressStyle, d.progressStyle),
       timeDisplay: pick(s.timeDisplay, ENUMS.timeDisplay, d.timeDisplay),
-      dockBackground: pick(s.dockBackground, ENUMS.dockBackground, d.dockBackground),
-      dockShowAlbum: bool(s.dockShowAlbum, d.dockShowAlbum),
-      dockShowLyrics: bool(s.dockShowLyrics, d.dockShowLyrics),
-      dockShowQueue: bool(s.dockShowQueue, d.dockShowQueue),
-      dockShowConnect: bool(s.dockShowConnect, d.dockShowConnect),
-      dockShowCinematic: bool(s.dockShowCinematic, d.dockShowCinematic),
-      dockShowFullscreen: bool(s.dockShowFullscreen, d.dockShowFullscreen),
       artworkClickAction: pick(s.artworkClickAction === "fullscreen" ? "cinematic" : s.artworkClickAction, ENUMS.artworkClickAction, d.artworkClickAction),
       centerEnabled: bool(s.centerEnabled, d.centerEnabled),
-      centerWidth: clamp(s.centerWidth, 300, 520, d.centerWidth),
       centerDefaultTab: pick(s.centerDefaultTab, ENUMS.centerTab, d.centerDefaultTab),
-      centerLyricsSize: clamp(s.centerLyricsSize, 14, 32, d.centerLyricsSize),
+      centerLyricsSize: clamp(s.centerLyricsSize, 14, 30, d.centerLyricsSize),
       cinematicMode: pick(s.cinematicMode, ENUMS.cinematicMode, d.cinematicMode),
       cinematicBg: pick(s.cinematicBg, ENUMS.cinematicBg, d.cinematicBg),
       cinematicStaticColor: normalizeHex(s.cinematicStaticColor, d.cinematicStaticColor),
@@ -2355,10 +2184,6 @@
       },
       historyEnabled: bool(s.historyEnabled, d.historyEnabled),
       historyRetentionDays: Math.round(clamp(s.historyRetentionDays, 0, 3650, d.historyRetentionDays)),
-      goalsEnabled: bool(s.goalsEnabled, d.goalsEnabled),
-      goalDailyMin: Math.round(clamp(s.goalDailyMin, 5, 1440, d.goalDailyMin)),
-      goalWeeklyMin: Math.round(clamp(s.goalWeeklyMin, 30, 10080, d.goalWeeklyMin)),
-      goalWeeklyNewArtists: Math.round(clamp(s.goalWeeklyNewArtists, 0, 100, d.goalWeeklyNewArtists)),
       audioProfiles: profiles,
       textContrast: pick(s.textContrast, ENUMS.textContrast, d.textContrast),
       focusRing: pick(s.focusRing, ENUMS.focusRing, d.focusRing),
@@ -2371,20 +2196,20 @@
   }
   var CATEGORY_KEYS = {
     general: ["artworkClickAction"],
+    layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth"],
     appearance: ["preset", "appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour", "radius", "borders", "ambientArtwork"],
     colors: ["accentOverride", "dynamicAccent"],
     typography: ["typography", "fontScale"],
-    library: ["libraryMode", "libraryArtwork", "sidebarWidth", "hidePodcasts", "density"],
-    home: ["gridGap", "hideHomeRecommendations"],
+    library: ["libraryMode", "libraryArtwork", "hidePodcasts", "density"],
+    home: ["gridGap"],
     artists: ["artistHeader"],
     albums: ["albumHeader"],
     playlists: ["playlistHeader", "playlistLayout", "showAlbumColumn", "showDateAddedColumn"],
-    dock: ["dockEnabled", "dockLayout", "dockHeight", "dockArtwork", "dockControlScale", "dockRadius", "progressStyle", "timeDisplay", "dockBackground", "dockShowAlbum", "dockShowLyrics", "dockShowQueue", "dockShowConnect", "dockShowCinematic", "dockShowFullscreen"],
-    center: ["centerEnabled", "centerWidth", "centerDefaultTab", "centerLyricsSize"],
+    dock: ["dockEnabled", "dockLayout", "dockHeight", "dockArtwork", "progressStyle", "timeDisplay"],
+    center: ["centerEnabled", "centerDefaultTab", "centerLyricsSize"],
     cinematic: ["cinematicMode", "cinematicBg", "cinematicStaticColor", "cinematicAlign", "cinematicFontSize", "cinematicLineHeight", "cinematicInactiveOpacity", "cinematicOffsetMs", "cinematicIdleSec", "cinematicBrightness", "cinematicBlur", "cinematicFullscreen"],
     shuffle: ["shuffleMode", "shuffleWeights"],
     history: ["historyEnabled", "historyRetentionDays"],
-    goals: ["goalsEnabled", "goalDailyMin", "goalWeeklyMin", "goalWeeklyNewArtists"],
     accessibility: ["textContrast", "focusRing", "scrollbarStyle"],
     shortcuts: ["shortcuts"],
     performance: ["performanceMode", "profiling"],
@@ -2394,10 +2219,10 @@
     const keys = CATEGORY_KEYS[cat];
     if (!keys) return cfg;
     const next = { ...cfg };
-    for (const k of keys) next[k] = structuredCloneSafe(DEFAULT_CONFIG[k]);
+    for (const k of keys) next[k] = vClone(DEFAULT_CONFIG[k]);
     return validateConfig(next);
   }
-  function structuredCloneSafe(v) {
+  function vClone(v) {
     return v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v;
   }
   function resolvePreset(cfg, name = cfg.preset) {
@@ -2536,7 +2361,6 @@
     clearCache() {
       this.colorCache.clear();
     }
-    /** Extracts dominant accent from an album cover (cached, bounded, race-free). */
     extractArtworkColor(url, cfg, onDone) {
       const needed = cfg.preset === "Dynamic" || cfg.dynamicAccent || cfg.ambientArtwork || cfg.cinematicBg === "ambient";
       if (!url || !needed || cfg.performanceMode === "maximum") {
@@ -2584,7 +2408,6 @@
       };
       img.src = url;
     }
-    /** Applies tokens on the next animation frame (or immediately on boot). */
     apply(cfg, immediate = false) {
       const run = () => this.applyNow(cfg);
       if (immediate) run();
@@ -2610,8 +2433,8 @@
       const text = cfg.textContrast === "high" ? p.bg === "#f4f6f9" ? "#000000" : "#ffffff" : cfg.textContrast === "soft" ? mix(p.text, p.subtext, 0.25) : p.text;
       const subtext = cfg.textContrast === "high" ? mix(p.subtext, text, 0.35) : p.subtext;
       const durFast = reduced ? "0ms" : cfg.performanceMode === "full" ? "140ms" : "100ms";
-      const durNorm = reduced ? "0ms" : cfg.performanceMode === "full" ? "220ms" : "160ms";
-      const durSlow = reduced ? "0ms" : cfg.performanceMode === "full" ? "320ms" : "240ms";
+      const durNorm = reduced ? "0ms" : cfg.performanceMode === "full" ? "200ms" : "150ms";
+      const durSlow = reduced ? "0ms" : cfg.performanceMode === "full" ? "300ms" : "220ms";
       const vars = {
         "--ob-bg": p.bg,
         "--ob-bg-rgb": `${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}`,
@@ -2629,19 +2452,17 @@
         "--ob-accent-soft": `rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, 0.14)`,
         "--ob-ambient-rgb": `${ambientRgb.r}, ${ambientRgb.g}, ${ambientRgb.b}`,
         "--ob-border": cfg.borders ? p.border : "transparent",
-        "--ob-border-strong": cfg.borders ? mix(p.border, text, 0.14) : "transparent",
+        "--ob-border-subtle": p.border,
+        "--ob-border-strong": mix(p.border, text, 0.14),
         "--ob-radius": `${cfg.radius}px`,
         "--ob-radius-sm": `${Math.max(4, Math.round(cfg.radius * 0.6))}px`,
-        "--ob-radius-lg": `${Math.min(28, Math.round(cfg.radius * 1.4))}px`,
+        "--ob-radius-lg": `${Math.min(20, Math.round(cfg.radius * 1.4))}px`,
         "--ob-font": FONT_STACKS[cfg.typography],
         "--ob-font-scale": `${cfg.fontScale / 100}`,
         "--ob-grid-gap": `${cfg.gridGap}px`,
         "--ob-lib-art": `${cfg.libraryArtwork}px`,
         "--ob-dock-height": `${cfg.dockHeight}px`,
         "--ob-dock-art": `${cfg.dockArtwork}px`,
-        "--ob-dock-scale": `${cfg.dockControlScale / 100}`,
-        "--ob-dock-radius": `${cfg.dockRadius}px`,
-        "--ob-center-width": `${cfg.centerWidth}px`,
         "--ob-center-lyrics-size": `${cfg.centerLyricsSize}px`,
         "--ob-cine-font": `${cfg.cinematicFontSize}px`,
         "--ob-cine-lh": `${cfg.cinematicLineHeight}`,
@@ -2652,7 +2473,7 @@
         "--ob-dur-fast": durFast,
         "--ob-dur-norm": durNorm,
         "--ob-dur-slow": durSlow,
-        // Keep Spotify native spice tokens synchronized so native surfaces match live preset switches
+        // Synchronize Spotify native spice tokens
         "--spice-main": p.bg,
         "--spice-main-elevated": p.surface1,
         "--spice-sidebar": isAmoled ? "#000000" : p.surface1,
@@ -2666,11 +2487,6 @@
         "--spice-button-active": accentHover,
         "--spice-misc": p.muted
       };
-      if (cfg.sidebarWidth > 0) vars["--ob-sidebar-width"] = `${cfg.sidebarWidth}px`;
-      else if (this.lastVars.has("--ob-sidebar-width")) {
-        root.style.removeProperty("--ob-sidebar-width");
-        this.lastVars.delete("--ob-sidebar-width");
-      }
       for (const [k, v] of Object.entries(vars)) {
         if (this.lastVars.get(k) !== v) {
           root.style.setProperty(k, v);
@@ -2683,7 +2499,6 @@
       setAttr(root, "data-ob-density", cfg.density);
       setAttr(root, "data-ob-library", cfg.libraryMode);
       setAttr(root, "data-ob-hide-podcasts", cfg.hidePodcasts ? "true" : "false");
-      setAttr(root, "data-ob-hide-recs", cfg.hideHomeRecommendations ? "true" : "false");
       setAttr(root, "data-ob-artist-hdr", cfg.artistHeader);
       setAttr(root, "data-ob-album-hdr", cfg.albumHeader);
       setAttr(root, "data-ob-playlist-hdr", cfg.playlistHeader);
@@ -2691,12 +2506,382 @@
       setAttr(root, "data-ob-col-album", cfg.showAlbumColumn ? "true" : "false");
       setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
       setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
-      setAttr(root, "data-ob-dock-bg", cfg.dockBackground);
       setAttr(root, "data-ob-progress", cfg.progressStyle);
       setAttr(root, "data-ob-center", cfg.centerEnabled ? "true" : "false");
       setAttr(root, "data-ob-focus-ring", cfg.focusRing);
       setAttr(root, "data-ob-scrollbar", cfg.scrollbarStyle);
       setAttr(root, "data-ob-ambient", cfg.ambientArtwork && !perfMax ? "true" : "false");
+    }
+  };
+
+  // src/layout/geometry.ts
+  var LAYOUT_BOUNDS = {
+    LEFT_MIN: 220,
+    LEFT_DEFAULT: 280,
+    LEFT_MAX: 460,
+    LEFT_MAXIMIZED: 520,
+    RIGHT_MIN: 280,
+    RIGHT_DEFAULT: 340,
+    RIGHT_MAX: 480,
+    RIGHT_MAXIMIZED: 560,
+    MIN_MAIN: 440,
+    PANEL_GAP: 8,
+    OUTER_PAD: 8
+  };
+  var clampNum = (v, min, max) => Math.max(min, Math.min(max, Math.round(v)));
+  function computeLayoutGeometry(input) {
+    const vw = Math.max(360, Math.round(input.viewportWidth));
+    const usable = Math.max(320, vw - LAYOUT_BOUNDS.OUTER_PAD * 2);
+    const gap = LAYOUT_BOUNDS.PANEL_GAP;
+    let leftState = input.leftState;
+    let rightState = input.rightState;
+    let autoCollapsedRight = false;
+    let autoCollapsedLeft = false;
+    const desiredLeft = () => leftState === "collapsed" ? 0 : leftState === "maximized" ? Math.min(LAYOUT_BOUNDS.LEFT_MAXIMIZED, Math.floor(usable * 0.42)) : clampNum(input.leftWidth, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX);
+    const desiredRight = () => rightState === "collapsed" ? 0 : rightState === "maximized" ? Math.min(LAYOUT_BOUNDS.RIGHT_MAXIMIZED, Math.floor(usable * 0.44)) : clampNum(input.rightWidth, LAYOUT_BOUNDS.RIGHT_MIN, LAYOUT_BOUNDS.RIGHT_MAX);
+    let lw = desiredLeft();
+    let rw = desiredRight();
+    const totalGaps = () => (lw > 0 ? gap : 0) + (rw > 0 ? gap : 0);
+    let mainW = usable - lw - rw - totalGaps();
+    if (mainW < LAYOUT_BOUNDS.MIN_MAIN) {
+      const deficit = LAYOUT_BOUNDS.MIN_MAIN - mainW;
+      const shrinkR = rw > 0 ? Math.min(deficit, Math.max(0, rw - LAYOUT_BOUNDS.RIGHT_MIN)) : 0;
+      rw -= shrinkR;
+      const rem1 = deficit - shrinkR;
+      const shrinkL = lw > 0 ? Math.min(rem1, Math.max(0, lw - LAYOUT_BOUNDS.LEFT_MIN)) : 0;
+      lw -= shrinkL;
+      mainW = usable - lw - rw - totalGaps();
+    }
+    if (mainW < LAYOUT_BOUNDS.MIN_MAIN && rw > 0) {
+      rightState = "collapsed";
+      rw = 0;
+      autoCollapsedRight = true;
+      mainW = usable - lw - rw - totalGaps();
+    }
+    if (mainW < LAYOUT_BOUNDS.MIN_MAIN && lw > 0) {
+      leftState = "collapsed";
+      lw = 0;
+      autoCollapsedLeft = true;
+      mainW = usable - lw - rw - totalGaps();
+    }
+    const leftGap = lw > 0 ? gap : 0;
+    const rightGap = rw > 0 ? gap : 0;
+    const firstW = input.swap ? rw : lw;
+    const firstGap = input.swap ? rightGap : leftGap;
+    const lastW = input.swap ? lw : rw;
+    const lastGap = input.swap ? leftGap : rightGap;
+    const x0 = LAYOUT_BOUNDS.OUTER_PAD;
+    const firstRect = { x: x0, w: firstW };
+    const mainRect = { x: x0 + firstW + firstGap, w: mainW };
+    const lastRect = { x: mainRect.x + mainW + lastGap, w: lastW };
+    return {
+      viewportWidth: vw,
+      swap: input.swap,
+      leftState,
+      rightState,
+      leftWidth: lw,
+      rightWidth: rw,
+      mainWidth: mainW,
+      leftGap,
+      rightGap,
+      autoCollapsedRight,
+      autoCollapsedLeft,
+      columns: input.swap ? { left: lastRect, main: mainRect, right: firstRect } : { left: firstRect, main: mainRect, right: lastRect }
+    };
+  }
+
+  // src/layout/engine.ts
+  var LayoutEngine = class {
+    events = new Emitter();
+    scope = new Scope("layout-engine");
+    store;
+    leftHandle = null;
+    rightHandle = null;
+    viewportWidth = 1280;
+    leftMax = false;
+    rightMax = false;
+    lastGeom = null;
+    constructor(store) {
+      this.store = store;
+    }
+    init() {
+      this.viewportWidth = typeof window !== "undefined" ? window.innerWidth || 1280 : 1280;
+      this.apply();
+      this.mountHandles();
+      this.scope.add(this.store.events.on("change", ({ keys }) => {
+        if (keys.some((k) => k === "sidebarSwap" || k === "leftCollapsed" || k === "rightCollapsed" || k === "leftWidth" || k === "rightWidth")) {
+          this.apply();
+        }
+      }));
+      if (typeof window !== "undefined") {
+        let raf = 0;
+        const onResize = () => {
+          if (raf) return;
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            const w = window.innerWidth || 1280;
+            if (w !== this.viewportWidth) {
+              this.viewportWidth = w;
+              this.apply();
+            }
+          });
+        };
+        this.scope.on(window, "resize", onResize);
+        this.scope.add(() => {
+          if (raf) cancelAnimationFrame(raf);
+        });
+      }
+      const top = typeof document !== "undefined" ? document.querySelector(".Root__top-container") : null;
+      if (top) {
+        this.scope.resize(top, (entries) => {
+          const w = Math.round(entries[0]?.contentRect?.width ?? 0);
+          if (w > 0 && Math.abs(w - this.viewportWidth) >= 2) {
+            this.viewportWidth = w;
+            this.apply();
+          }
+        });
+      }
+      if (!this.leftHandle || !this.rightHandle) {
+        let tries = 0;
+        const stop = this.scope.interval(() => {
+          this.mountHandles();
+          tries++;
+          if (this.leftHandle && this.rightHandle || tries >= 20) stop();
+        }, 400);
+      }
+    }
+    effective() {
+      const c = this.store.get();
+      const leftState = c.leftCollapsed ? "collapsed" : this.leftMax ? "maximized" : "expanded";
+      const rightState = c.rightCollapsed ? "collapsed" : this.rightMax ? "maximized" : "expanded";
+      return computeLayoutGeometry({
+        viewportWidth: this.viewportWidth,
+        swap: c.sidebarSwap,
+        leftState,
+        rightState,
+        leftWidth: c.leftWidth,
+        rightWidth: c.rightWidth
+      });
+    }
+    apply(override) {
+      const c = this.store.get();
+      const leftState = c.leftCollapsed ? "collapsed" : this.leftMax ? "maximized" : "expanded";
+      const rightState = c.rightCollapsed ? "collapsed" : this.rightMax ? "maximized" : "expanded";
+      const g = computeLayoutGeometry({
+        viewportWidth: this.viewportWidth,
+        swap: c.sidebarSwap,
+        leftState,
+        rightState,
+        leftWidth: override?.leftWidth ?? c.leftWidth,
+        rightWidth: override?.rightWidth ?? c.rightWidth
+      });
+      this.lastGeom = g;
+      if (typeof document !== "undefined") {
+        const root = document.documentElement;
+        const top = document.querySelector(".Root__top-container");
+        const setVar = (k, v) => {
+          root.style.setProperty(k, v);
+          top?.style.setProperty(k, v);
+        };
+        setVar("--ob-left-w", `${g.leftWidth}px`);
+        setVar("--ob-right-w", `${g.rightWidth}px`);
+        setVar("--ob-left-gap", `${g.leftGap}px`);
+        setVar("--ob-right-gap", `${g.rightGap}px`);
+        setVar("--left-sidebar-width", `${g.leftWidth}px`);
+        setVar("--right-sidebar-width", `${g.rightWidth}px`);
+        setAttr(root, "data-ob-swap", g.swap ? "true" : "false");
+        setAttr(root, "data-ob-left-collapsed", g.leftState === "collapsed" ? "true" : "false");
+        setAttr(root, "data-ob-right-collapsed", g.rightState === "collapsed" ? "true" : "false");
+        setAttr(root, "data-ob-left-max", g.leftState === "maximized" ? "true" : "false");
+        setAttr(root, "data-ob-right-max", g.rightState === "maximized" ? "true" : "false");
+      }
+      this.events.emit("change", g);
+      return g;
+    }
+    get geometry() {
+      return this.lastGeom ?? this.effective();
+    }
+    toggleLeft() {
+      this.leftMax = false;
+      this.store.update({ leftCollapsed: !this.store.get().leftCollapsed });
+    }
+    toggleRight() {
+      this.rightMax = false;
+      this.store.update({ rightCollapsed: !this.store.get().rightCollapsed });
+    }
+    toggleMaximize(side) {
+      if (side === "left") {
+        this.leftMax = !this.leftMax;
+        if (this.store.get().leftCollapsed) this.store.update({ leftCollapsed: false });
+        else this.apply();
+      } else {
+        this.rightMax = !this.rightMax;
+        if (this.store.get().rightCollapsed) this.store.update({ rightCollapsed: false });
+        else this.apply();
+      }
+    }
+    swapSidebars() {
+      this.store.update({ sidebarSwap: !this.store.get().sidebarSwap });
+    }
+    setSide(panel, targetSide) {
+      const wantSwap = panel !== targetSide;
+      if (this.store.get().sidebarSwap !== wantSwap) this.store.update({ sidebarSwap: wantSwap });
+    }
+    resetLayout() {
+      this.leftMax = false;
+      this.rightMax = false;
+      this.store.update({
+        sidebarSwap: DEFAULT_CONFIG.sidebarSwap,
+        leftCollapsed: DEFAULT_CONFIG.leftCollapsed,
+        rightCollapsed: DEFAULT_CONFIG.rightCollapsed,
+        leftWidth: DEFAULT_CONFIG.leftWidth,
+        rightWidth: DEFAULT_CONFIG.rightWidth
+      });
+    }
+    /**
+     * Starts a drag-to-dock gesture from a panel header (e.g. Playback Center header).
+     * Displays visual Left/Right docking targets and drop preview; updates swap on drop.
+     */
+    startHeaderDockDrag(panel, startEv) {
+      if (startEv.button !== 0) return;
+      const target = startEv.target;
+      if (target?.closest("button, input, a, [role='tab']")) return;
+      startEv.preventDefault();
+      const startX = startEv.clientX;
+      let active = false;
+      let chosenSide = null;
+      let overlay = null;
+      let leftZone = null;
+      let rightZone = null;
+      const showOverlay = () => {
+        leftZone = h("div", { class: "ob-dock-zone is-left" }, h("span", null, t("opt_left")));
+        rightZone = h("div", { class: "ob-dock-zone is-right" }, h("span", null, t("layout_swap")));
+        overlay = h("div", { class: "ob-dock-overlay", "aria-hidden": "true" }, leftZone, rightZone);
+        document.body.append(overlay);
+      };
+      const onMove = (ev) => {
+        if (!active && Math.abs(ev.clientX - startX) > 14) {
+          active = true;
+          showOverlay();
+        }
+        if (!active) return;
+        const vw = window.innerWidth || 1280;
+        chosenSide = ev.clientX < vw * 0.4 ? "left" : ev.clientX > vw * 0.6 ? "right" : null;
+        leftZone?.classList.toggle("is-hot", chosenSide === "left");
+        rightZone?.classList.toggle("is-hot", chosenSide === "right");
+      };
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        overlay?.remove();
+        if (active && chosenSide) this.setSide(panel, chosenSide);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    }
+    mountHandles() {
+      if (typeof document === "undefined") return;
+      const leftHost = q("leftSidebar");
+      if (leftHost && (!this.leftHandle || !this.leftHandle.isConnected)) {
+        this.leftHandle?.remove();
+        this.leftHandle = this.makeHandle("left");
+        leftHost.append(this.leftHandle);
+      }
+      const rightHost = q("rightSidebar");
+      if (rightHost && (!this.rightHandle || !this.rightHandle.isConnected)) {
+        this.rightHandle?.remove();
+        this.rightHandle = this.makeHandle("right");
+        rightHost.append(this.rightHandle);
+      }
+    }
+    makeHandle(side) {
+      const el = h("div", {
+        class: `ob-resize-handle is-${side}`,
+        role: "separator",
+        "aria-orientation": "vertical",
+        "aria-label": t("layout_resize"),
+        tabindex: "0"
+      });
+      el.addEventListener("dblclick", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (side === "left") {
+          this.leftMax = false;
+          this.store.update({ leftWidth: LAYOUT_BOUNDS.LEFT_DEFAULT, leftCollapsed: false });
+        } else {
+          this.rightMax = false;
+          this.store.update({ rightWidth: LAYOUT_BOUNDS.RIGHT_DEFAULT, rightCollapsed: false });
+        }
+      });
+      el.addEventListener("keydown", (e) => {
+        const step = e.shiftKey ? 32 : 16;
+        const swap = this.store.get().sidebarSwap;
+        const isOnLeft = side === "left" !== swap;
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          const delta = (e.key === "ArrowRight" ? 1 : -1) * (isOnLeft ? step : -step);
+          if (side === "left") {
+            this.leftMax = false;
+            this.store.update({ leftWidth: clamp(this.store.get().leftWidth + delta, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX, LAYOUT_BOUNDS.LEFT_DEFAULT), leftCollapsed: false });
+          } else {
+            this.rightMax = false;
+            this.store.update({ rightWidth: clamp(this.store.get().rightWidth + delta, LAYOUT_BOUNDS.RIGHT_MIN, LAYOUT_BOUNDS.RIGHT_MAX, LAYOUT_BOUNDS.RIGHT_DEFAULT), rightCollapsed: false });
+          }
+        }
+      });
+      el.addEventListener("pointerdown", (startEv) => {
+        if (startEv.button !== 0) return;
+        startEv.preventDefault();
+        startEv.stopPropagation();
+        el.setPointerCapture?.(startEv.pointerId);
+        el.classList.add("is-dragging");
+        document.documentElement.classList.add("ob-is-resizing");
+        const startX = startEv.clientX;
+        const startW = side === "left" ? this.geometry.leftWidth || this.store.get().leftWidth : this.geometry.rightWidth || this.store.get().rightWidth;
+        const swap = this.store.get().sidebarSwap;
+        const dir = side === "left" !== swap ? 1 : -1;
+        let latestW = startW;
+        let raf = 0;
+        const onMove = (ev) => {
+          const dx = (ev.clientX - startX) * dir;
+          latestW = side === "left" ? clamp(startW + dx, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX, LAYOUT_BOUNDS.LEFT_DEFAULT) : clamp(startW + dx, LAYOUT_BOUNDS.RIGHT_MIN, LAYOUT_BOUNDS.RIGHT_MAX, LAYOUT_BOUNDS.RIGHT_DEFAULT);
+          if (!raf) {
+            raf = requestAnimationFrame(() => {
+              raf = 0;
+              this.apply(side === "left" ? { leftWidth: latestW } : { rightWidth: latestW });
+            });
+          }
+        };
+        const finish = () => {
+          if (raf) cancelAnimationFrame(raf);
+          el.classList.remove("is-dragging");
+          document.documentElement.classList.remove("ob-is-resizing");
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", finish);
+          window.removeEventListener("pointercancel", finish);
+          if (side === "left") {
+            this.leftMax = false;
+            this.store.update({ leftWidth: Math.round(latestW), leftCollapsed: false });
+          } else {
+            this.rightMax = false;
+            this.store.update({ rightWidth: Math.round(latestW), rightCollapsed: false });
+          }
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", finish);
+        window.addEventListener("pointercancel", finish);
+      });
+      return el;
+    }
+    dispose() {
+      this.leftHandle?.remove();
+      this.rightHandle?.remove();
+      this.leftHandle = null;
+      this.rightHandle = null;
+      document.documentElement.classList.remove("ob-is-resizing");
+      this.scope.dispose();
     }
   };
 
@@ -3015,171 +3200,7 @@
     }
   };
 
-  // src/core/format.ts
-  function formatClock(ms) {
-    const total = Math.max(0, Math.floor((Number(ms) || 0) / 1e3));
-    const hh = Math.floor(total / 3600);
-    const m = Math.floor(total % 3600 / 60);
-    const s = total % 60;
-    return hh > 0 ? `${hh}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
-  }
-  function formatDuration(ms, locale2) {
-    const totalMin = Math.round(Math.max(0, ms) / 6e4);
-    const hh = Math.floor(totalMin / 60);
-    const mm = totalMin % 60;
-    const unit = (v, u) => new Intl.NumberFormat(locale2, { style: "unit", unit: u, unitDisplay: "short" }).format(v);
-    if (hh === 0) return unit(mm, "minute");
-    if (mm === 0) return unit(hh, "hour");
-    return `${unit(hh, "hour")} ${unit(mm, "minute")}`;
-  }
-  function formatNumber(n, locale2, opts) {
-    return new Intl.NumberFormat(locale2, opts).format(n);
-  }
-  function formatPercent(ratio, locale2) {
-    if (!Number.isFinite(ratio)) return "—";
-    return new Intl.NumberFormat(locale2, { style: "percent", maximumFractionDigits: 0 }).format(ratio);
-  }
-  function formatDate(ts, locale2, opts = { dateStyle: "medium" }) {
-    return new Intl.DateTimeFormat(locale2, opts).format(new Date(ts));
-  }
-  function formatRelative(ts, now, locale2) {
-    const rtf = new Intl.RelativeTimeFormat(locale2, { numeric: "auto" });
-    const diff = ts - now;
-    const abs = Math.abs(diff);
-    const table = [
-      [6e4, "second"],
-      [36e5, "minute"],
-      [864e5, "hour"],
-      [6048e5, "day"],
-      [26298e5, "week"],
-      [315576e5, "month"],
-      [Infinity, "year"]
-    ];
-    const div = { second: 1e3, minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 26298e5, year: 315576e5 };
-    for (const [limit, unit] of table) {
-      if (abs < limit) return rtf.format(Math.round(diff / div[unit]), unit);
-    }
-    return rtf.format(Math.round(diff / div.year), "year");
-  }
-  function dayKey(ts) {
-    const d = new Date(ts);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }
-  function startOfDay(ts) {
-    const d = new Date(ts);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  }
-
-  // src/analytics/aggregate.ts
-  function resolveRange(key, now, custom) {
-    const sod = startOfDay(now);
-    const d = new Date(now);
-    switch (key) {
-      case "today":
-        return { from: sod, to: now };
-      case "yesterday":
-        return { from: startOfDay(sod - 1), to: sod - 1 };
-      case "7d":
-        return { from: startOfDay(now - 6 * 864e5), to: now };
-      case "30d":
-        return { from: startOfDay(now - 29 * 864e5), to: now };
-      case "90d":
-        return { from: startOfDay(now - 89 * 864e5), to: now };
-      case "month":
-        return { from: new Date(d.getFullYear(), d.getMonth(), 1).getTime(), to: now };
-      case "prevMonth":
-        return { from: new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime(), to: new Date(d.getFullYear(), d.getMonth(), 1).getTime() - 1 };
-      case "year":
-        return { from: new Date(d.getFullYear(), 0, 1).getTime(), to: now };
-      case "custom":
-        return custom ?? { from: 0, to: now };
-      default:
-        return { from: 0, to: now };
-    }
-  }
-  function aggregate(events, priorArtists = /* @__PURE__ */ new Set(), topN = 10) {
-    let totalMs = 0, completed = 0, skips = 0, replays = 0, observed = 0, imported = 0;
-    const byDay = /* @__PURE__ */ new Map();
-    const byHour = new Array(24).fill(0);
-    const byWeekday = new Array(7).fill(0);
-    const tracks = /* @__PURE__ */ new Map();
-    const artists = /* @__PURE__ */ new Map();
-    const albums = /* @__PURE__ */ new Map();
-    const sessions = /* @__PURE__ */ new Map();
-    const add = (m, key, label, sub, ms) => {
-      const it = m.get(key);
-      if (it) {
-        it.ms += ms;
-        it.plays++;
-      } else m.set(key, { key, label, sub, ms, plays: 1 });
-    };
-    for (const e of events) {
-      const ms = Math.max(0, e.listenedMs);
-      totalMs += ms;
-      if (e.completed) completed++;
-      if (e.skipped) skips++;
-      if (e.replay) replays++;
-      if (e.source === "imported") imported++;
-      else observed++;
-      const ts = e.endTs;
-      const dk = dayKey(ts);
-      byDay.set(dk, (byDay.get(dk) ?? 0) + ms);
-      const dt = new Date(ts);
-      byHour[dt.getHours()] += ms;
-      byWeekday[(dt.getDay() + 6) % 7] += ms;
-      const primary = e.artists[0];
-      add(tracks, e.uri, e.title || e.uri, e.artists.map((a) => a.name).join(", "), ms);
-      for (const a of e.artists) add(artists, a.uri || a.name, a.name, "", ms);
-      if (e.album) add(albums, e.albumUri || `${e.album}|${primary?.name ?? ""}`, e.album, primary?.name ?? "", ms);
-      const s = sessions.get(e.sessionId);
-      if (s) {
-        s.start = Math.min(s.start, e.startTs);
-        s.end = Math.max(s.end, e.endTs);
-      } else sessions.set(e.sessionId, { start: e.startTs, end: e.endTs });
-    }
-    const starts = events.length;
-    const sessionLens = [...sessions.values()].map((s) => s.end - s.start);
-    const sum = (a) => a.reduce((x, y) => x + y, 0);
-    const artistMs = [...artists.values()].map((a) => a.ms);
-    const totalArtistMs = sum(artistMs);
-    let entropy = 0;
-    for (const m of artistMs) if (m > 0 && totalArtistMs > 0) entropy -= m / totalArtistMs * Math.log(m / totalArtistMs);
-    const diversity = artistMs.length > 1 ? entropy / Math.log(artistMs.length) : 0;
-    const top = (m) => [...m.values()].sort((a, b) => b.ms - a.ms || b.plays - a.plays).slice(0, topN);
-    const argmax = (a) => a.some((v) => v > 0) ? a.indexOf(Math.max(...a)) : null;
-    let newArtists = 0;
-    for (const k of artists.keys()) if (!priorArtists.has(k)) newArtists++;
-    return {
-      totalMs,
-      starts,
-      completed,
-      partial: starts - completed - skips,
-      skips,
-      replays,
-      uniqueTracks: tracks.size,
-      uniqueArtists: artists.size,
-      uniqueAlbums: albums.size,
-      sessions: sessions.size,
-      avgSessionMs: sessionLens.length ? sum(sessionLens) / sessionLens.length : 0,
-      longestSessionMs: sessionLens.length ? Math.max(...sessionLens) : 0,
-      completionRate: starts ? completed / starts : NaN,
-      skipRate: starts ? skips / starts : NaN,
-      repeatRate: starts ? replays / starts : NaN,
-      diversity,
-      byDay,
-      byHour,
-      byWeekday,
-      topArtists: top(artists),
-      topTracks: top(tracks),
-      topAlbums: top(albums),
-      peakHour: argmax(byHour),
-      peakWeekday: argmax(byWeekday),
-      newArtists,
-      observedEvents: observed,
-      importedEvents: imported
-    };
-  }
+  // src/history/utils.ts
   function trackSignals(events) {
     const m = /* @__PURE__ */ new Map();
     for (const e of events) {
@@ -3194,33 +3215,6 @@
     }
     return m;
   }
-  function series(byDay, from, to, unit) {
-    const out = [];
-    const idx = /* @__PURE__ */ new Map();
-    for (let t2 = startOfDay(from); t2 <= to; t2 += 864e5) {
-      const d = new Date(t2);
-      let key;
-      let ts;
-      if (unit === "day") {
-        key = dayKey(t2);
-        ts = t2;
-      } else if (unit === "week") {
-        const monday = startOfDay(t2 - (d.getDay() + 6) % 7 * 864e5);
-        key = dayKey(monday);
-        ts = monday;
-      } else {
-        key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-        ts = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
-      }
-      if (!idx.has(key)) {
-        idx.set(key, out.length);
-        out.push({ label: key, ms: 0, ts });
-      }
-      out[idx.get(key)].ms += byDay.get(dayKey(t2)) ?? 0;
-      if (out.length > 800) break;
-    }
-    return out;
-  }
   function toCSV(events) {
     const cols = ["endTs", "startTs", "uri", "title", "artists", "album", "listenedMs", "durationMs", "completed", "skipped", "source", "contextUri"];
     const esc = (v) => {
@@ -3232,6 +3226,15 @@
       (e) => [new Date(e.endTs).toISOString(), new Date(e.startTs).toISOString(), e.uri, e.title, e.artists.map((a) => a.name).join("; "), e.album, e.listenedMs, e.durationMs, e.completed, e.skipped, e.source, e.contextUri].map(esc).join(",")
     );
     return [cols.join(","), ...rows].join("\r\n");
+  }
+  function downloadText(filename, text, mime) {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = h("a", { href: url, download: filename });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1e3);
   }
 
   // src/history/service.ts
@@ -3417,7 +3420,7 @@
   };
 
   // src/icons/generated.ts
-  var ICON_PATHS = { "home": ["M220-180h150v-220q0-12.75 8.63-21.38Q387.25-430 400-430h160q12.75 0 21.38 8.62Q590-412.75 590-400v220h150v-390L480-765 220-570v390Zm-60 0v-390q0-14.25 6.38-27 6.37-12.75 17.62-21l260-195q15.68-12 35.84-12Q500-825 516-813l260 195q11.25 8.25 17.63 21 6.37 12.75 6.37 27v390q0 24.75-17.62 42.37Q764.75-120 740-120H560q-12.75 0-21.37-8.63Q530-137.25 530-150v-220H430v220q0 12.75-8.62 21.37Q412.75-120 400-120H220q-24.75 0-42.37-17.63Q160-155.25 160-180Zm320-293Z", "M160-180v-390q0-14.25 6.38-27 6.37-12.75 17.62-21l260-195q15.68-12 35.84-12Q500-825 516-813l260 195q11.25 8.25 17.63 21 6.37 12.75 6.37 27v390q0 24.75-17.62 42.37Q764.75-120 740-120H590q-12.75 0-21.37-8.63Q560-137.25 560-150v-220q0-12.75-8.62-21.38Q542.75-400 530-400H430q-12.75 0-21.37 8.62Q400-382.75 400-370v220q0 12.75-8.62 21.37Q382.75-120 370-120H220q-24.75 0-42.37-17.63Q160-155.25 160-180Z"], "search": ["M378-329q-108.16 0-183.08-75Q120-479 120-585t75-181q75-75 181.5-75t181 75Q632-691 632-584.85 632-542 618-502q-14 40-42 75l242 240q9 8.56 9 21.78T818-143q-9 9-22.22 9-13.22 0-21.78-9L533-384q-30 26-69.96 40.5Q423.08-329 378-329Zm-1-60q81.25 0 138.13-57.5Q572-504 572-585t-56.87-138.5Q458.25-781 377-781q-82.08 0-139.54 57.5Q180-666 180-585t57.46 138.5Q294.92-389 377-389Z", "M378-329q-108.16 0-183.08-75Q120-479 120-585t75-181q75-75 181.5-75t181 75Q632-691 632-584.85 632-542 618-502q-14 40-42 75l242 240q9 8.56 9 21.78T818-143q-9 9-22.22 9-13.22 0-21.78-9L533-384q-30 26-69.96 40.5Q423.08-329 378-329Zm-1-60q81.25 0 138.13-57.5Q572-504 572-585t-56.87-138.5Q458.25-781 377-781q-82.08 0-139.54 57.5Q180-666 180-585t57.46 138.5Q294.92-389 377-389Z"], "back": ["m274-450 227 227q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-459q-5-5-7-10t-2-11q0-6 2-11t7-10l278-278q9-9 21-9t21 9q9 9 9 21t-9 21L274-510h496q13 0 21.5 8.5T800-480q0 13-8.5 21.5T770-450H274Z", "m274-450 227 227q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-459q-5-5-7-10t-2-11q0-6 2-11t7-10l278-278q9-9 21-9t21 9q9 9 9 21t-9 21L274-510h496q13 0 21.5 8.5T800-480q0 13-8.5 21.5T770-450H274Z"], "forward": ["M686-450H190q-13 0-21.5-8.5T160-480q0-13 8.5-21.5T190-510h496L459-737q-9-9-9-21t9-21q9-9 21-9t21 9l278 278q5 5 7 10t2 11q0 6-2 11t-7 10L501-181q-9 9-21 9t-21-9q-9-9-9-21t9-21l227-227Z", "M686-450H190q-13 0-21.5-8.5T160-480q0-13 8.5-21.5T190-510h496L459-737q-9-9-9-21t9-21q9-9 21-9t21 9l278 278q5 5 7 10t2 11q0 6-2 11t-7 10L501-181q-9 9-21 9t-21-9q-9-9-9-21t9-21l227-227Z"], "library": ["M486-333q41 0 70-28.42T585-431v-252h86q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5h-96q-12.75 0-21.37 8.62Q545-725.75 545-713v207q-11-9-26.32-14T486-525q-39.06 0-66.03 27.37-26.97 27.36-26.97 67Q393-391 419.97-362q26.97 29 66.03 29ZM260-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h560q24 0 42 18t18 42v560q0 24-18 42t-42 18H260Zm0-60h560v-560H260v560ZM140-80q-24 0-42-18t-18-42v-590q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v590h590q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32Q742.75-80 730-80H140Zm120-740v560-560Z", "M486-333q41 0 70-28.42T585-431v-252h86q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5h-96q-12.75 0-21.37 8.62Q545-725.75 545-713v207q-11-9-26.32-14T486-525q-39.06 0-66.03 27.37-26.97 27.36-26.97 67Q393-391 419.97-362q26.97 29 66.03 29ZM260-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h560q24 0 42 18t18 42v560q0 24-18 42t-42 18H260ZM140-80q-24 0-42-18t-18-42v-590q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v590h590q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32Q742.75-80 730-80H140Z"], "settings": ["M421-80q-14 0-25-9t-13-23l-15-94q-19-7-40-19t-37-25l-86 40q-14 6-28 1.5T155-226L97-330q-8-13-4.5-27t15.5-23l80-59q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521l-80-59q-12-9-15.5-23t4.5-27l58-104q8-13 22-17.5t28 1.5l86 40q16-13 37-25t40-18l15-95q2-14 13-23t25-9h118q14 0 25 9t13 23l15 94q19 7 40.5 18.5T669-710l86-40q14-6 27.5-1.5T804-734l59 104q8 13 4.5 27.5T852-580l-80 57q2 10 2.5 21.5t.5 21.5q0 10-.5 21t-2.5 21l80 58q12 8 15.5 22.5T863-330l-58 104q-8 13-22 17.5t-28-1.5l-86-40q-16 13-36.5 25.5T592-206l-15 94q-2 14-13 23t-25 9H421Zm15-60h88l14-112q33-8 62.5-25t53.5-41l106 46 40-72-94-69q4-17 6.5-33.5T715-480q0-17-2-33.5t-7-33.5l94-69-40-72-106 46q-23-26-52-43.5T538-708l-14-112h-88l-14 112q-34 7-63.5 24T306-642l-106-46-40 72 94 69q-4 17-6.5 33.5T245-480q0 17 2.5 33.5T254-413l-94 69 40 72 106-46q24 24 53.5 41t62.5 25l14 112Zm44-210q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38Zm0-130Z", "M421-80q-14 0-25-9t-13-23l-15-94q-19-7-40-19t-37-25l-86 40q-14 6-28 1.5T155-226L97-330q-8-13-4.5-27t15.5-23l80-59q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521l-80-59q-12-9-15.5-23t4.5-27l58-104q8-13 22-17.5t28 1.5l86 40q16-13 37-25t40-18l15-95q2-14 13-23t25-9h118q14 0 25 9t13 23l15 94q19 7 40.5 18.5T669-710l86-40q14-6 27.5-1.5T804-734l59 104q8 13 4.5 27.5T852-580l-80 57q2 10 2.5 21.5t.5 21.5q0 10-.5 21t-2.5 21l80 58q12 8 15.5 22.5T863-330l-58 104q-8 13-22 17.5t-28-1.5l-86-40q-16 13-36.5 25.5T592-206l-15 94q-2 14-13 23t-25 9H421Zm59-270q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38Z"], "palette": ["M249.9-120q-53.9 0-91.9-38.1-38-38.1-38-92t38.07-91.9q38.07-38 91.93-38h70v-200h-70q-53.86 0-91.93-38.1-38.07-38.1-38.07-92t38.1-91.9q38.1-38 92-38t91.9 38.07q38 38.07 38 91.93v70h200v-70q0-53.86 38.1-91.93 38.1-38.07 92-38.07t91.9 38.1q38 38.1 38 92T801.93-618q-38.07 38-91.93 38h-70v200h70q53.86 0 91.93 38.1 38.07 38.1 38.07 92T801.9-158q-38.1 38-92 38T618-158.07q-38-38.07-38-91.93v-70H380v70q0 53.86-38.1 91.93-38.1 38.07-92 38.07Zm-.02-60q29.12 0 49.62-20.42Q320-220.83 320-250v-70h-70q-29.17 0-49.58 20.38Q180-279.24 180-250.12t20.38 49.62q20.38 20.5 49.5 20.5Zm460 0q29.12 0 49.62-20.38 20.5-20.38 20.5-49.5t-20.42-49.62Q739.17-320 710-320h-70v70q0 29.17 20.38 49.58Q680.76-180 709.88-180ZM380-380h200v-200H380v200ZM250-640h70v-70q0-29.17-20.38-49.58Q279.24-780 250.12-780t-49.62 20.38q-20.5 20.38-20.5 49.5t20.42 49.62Q220.83-640 250-640Zm390 0h70q29.17 0 49.58-20.38Q780-680.76 780-709.88t-20.38-49.62q-20.38-20.5-49.5-20.5t-49.62 20.42Q640-739.17 640-710v70Z", "M249.9-120q-53.9 0-91.9-38.1-38-38.1-38-92t38.07-91.9q38.07-38 91.93-38h70v-200h-70q-53.86 0-91.93-38.1-38.07-38.1-38.07-92t38.1-91.9q38.1-38 92-38t91.9 38.07q38 38.07 38 91.93v70h200v-70q0-53.86 38.1-91.93 38.1-38.07 92-38.07t91.9 38.1q38 38.1 38 92T801.93-618q-38.07 38-91.93 38h-70v200h70q53.86 0 91.93 38.1 38.07 38.1 38.07 92T801.9-158q-38.1 38-92 38T618-158.07q-38-38.07-38-91.93v-70H380v70q0 53.86-38.1 91.93-38.1 38.07-92 38.07Zm-.02-60q29.12 0 49.62-20.42Q320-220.83 320-250v-70h-70q-29.17 0-49.58 20.38Q180-279.24 180-250.12t20.38 49.62q20.38 20.5 49.5 20.5Zm460 0q29.12 0 49.62-20.38 20.5-20.38 20.5-49.5t-20.42-49.62Q739.17-320 710-320h-70v70q0 29.17 20.38 49.58Q680.76-180 709.88-180ZM380-380h200v-200H380v200ZM250-640h70v-70q0-29.17-20.38-49.58Q279.24-780 250.12-780t-49.62 20.38q-20.5 20.38-20.5 49.5t20.42 49.62Q220.83-640 250-640Zm390 0h70q29.17 0 49.58-20.38Q780-680.76 780-709.88t-20.38-49.62q-20.38-20.5-49.5-20.5t-49.62 20.42Q640-739.17 640-710v70Z"], "play": ["M320-258v-450q0-14 9-22t21-8q4 0 8 1t8 3l354 226q7 5 10.5 11t3.5 14q0 8-3.5 14T720-458L366-232q-4 2-8 3t-8 1q-12 0-21-8t-9-22Zm60-225Zm0 171 269-171-269-171v342Z", "M320-258v-450q0-14 9-22t21-8q4 0 8 1t8 3l354 226q7 5 10.5 11t3.5 14q0 8-3.5 14T720-458L366-232q-4 2-8 3t-8 1q-12 0-21-8t-9-22Z"], "pause": ["M585-200q-24.75 0-42.37-17.63Q525-235.25 525-260v-440q0-24.75 17.63-42.38Q560.25-760 585-760h115q24.75 0 42.38 17.62Q760-724.75 760-700v440q0 24.75-17.62 42.37Q724.75-200 700-200H585Zm-325 0q-24.75 0-42.37-17.63Q200-235.25 200-260v-440q0-24.75 17.63-42.38Q235.25-760 260-760h115q24.75 0 42.38 17.62Q435-724.75 435-700v440q0 24.75-17.62 42.37Q399.75-200 375-200H260Zm325-60h115v-440H585v440Zm-325 0h115v-440H260v440Zm0-440v440-440Zm325 0v440-440Z", "M615-200q-24.75 0-42.37-17.63Q555-235.25 555-260v-440q0-24.75 17.63-42.38Q590.25-760 615-760h55q24.75 0 42.38 17.62Q730-724.75 730-700v440q0 24.75-17.62 42.37Q694.75-200 670-200h-55Zm-325 0q-24.75 0-42.37-17.63Q230-235.25 230-260v-440q0-24.75 17.63-42.38Q265.25-760 290-760h55q24.75 0 42.38 17.62Q405-724.75 405-700v440q0 24.75-17.62 42.37Q369.75-200 345-200h-55Z"], "prev": ["M220-270v-420q0-13 8.5-21.5T250-720q13 0 21.5 8.5T280-690v420q0 13-8.5 21.5T250-240q-13 0-21.5-8.5T220-270Zm473-3L430-455q-7-5-10-11.5t-3-13.5q0-7 3-13.5t10-11.5l263-182q4-3 8-4.5t9-1.5q12 0 21 8t9 22v366q0 14-9 22t-21 8q-5 0-9-1.5t-8-4.5Zm-13-207Zm0 125v-250L499-480l181 125Z", "M220-270v-420q0-13 8.5-21.5T250-720q13 0 21.5 8.5T280-690v420q0 13-8.5 21.5T250-240q-13 0-21.5-8.5T220-270Zm473-3L430-455q-7-5-10-11.5t-3-13.5q0-7 3-13.5t10-11.5l263-182q4-3 8-4.5t9-1.5q12 0 21 8t9 22v366q0 14-9 22t-21 8q-5 0-9-1.5t-8-4.5Z"], "next": ["M680-270v-420q0-13 8.5-21.5T710-720q13 0 21.5 8.5T740-690v420q0 13-8.5 21.5T710-240q-13 0-21.5-8.5T680-270Zm-460-27v-366q0-14 9-22t21-8q5 0 9 1.5t8 4.5l263 182q7 5 10 11.5t3 13.5q0 7-3 13.5T530-455L267-273q-4 3-8 4.5t-9 1.5q-12 0-21-8t-9-22Zm60-183Zm0 125 181-125-181-125v250Z", "M680-270v-420q0-13 8.5-21.5T710-720q13 0 21.5 8.5T740-690v420q0 13-8.5 21.5T710-240q-13 0-21.5-8.5T680-270Zm-460-27v-366q0-14 9-22t21-8q5 0 9 1.5t8 4.5l263 182q7 5 10 11.5t3 13.5q0 7-3 13.5T530-455L267-273q-4 3-8 4.5t-9 1.5q-12 0-21-8t-9-22Z"], "shuffle": ["M606-160q-13 0-21.5-8.5T576-190q0-13 8.5-21.5T606-220h90L543-372q-9-9-9-21t9-21q9-9 21.5-9.5T586-415l154 153v-91q0-13 8.5-21.5T770-383q13 0 21.5 8.5T800-353v163q0 13-8.5 21.5T770-160H606Zm-436-10q-9-9-9-21t9-21l528-528h-92q-13 0-21.5-8.5T576-770q0-13 8.5-21.5T606-800h164q13 0 21.5 8.5T800-770v163q0 13-8.5 21.5T770-577q-13 0-21.5-8.5T740-607v-90L212-169q-9 9-21 8.5t-21-9.5Zm-1-579q-9-9-9-21.5t9-21.5q9-9 21-9t21 9l205 205q9 9 9.5 21t-8.5 21q-9 9-21.5 9t-21.5-9L169-749Z", "M606-160q-13 0-21.5-8.5T576-190q0-13 8.5-21.5T606-220h90L543-372q-9-9-9-21t9-21q9-9 21.5-9.5T586-415l154 153v-91q0-13 8.5-21.5T770-383q13 0 21.5 8.5T800-353v163q0 13-8.5 21.5T770-160H606Zm-436-10q-9-9-9-21t9-21l528-528h-92q-13 0-21.5-8.5T576-770q0-13 8.5-21.5T606-800h164q13 0 21.5 8.5T800-770v163q0 13-8.5 21.5T770-577q-13 0-21.5-8.5T740-607v-90L212-169q-9 9-21 8.5t-21-9.5Zm-1-579q-9-9-9-21.5t9-21.5q9-9 21-9t21 9l205 205q9 9 9.5 21t-8.5 21q-9 9-21.5 9t-21.5-9L169-749Z"], "smartShuffle": ["m654-454-91 147q-8 13-22.5 10T522-314l-33-133-306 305q-9 9-21 9t-21-9q-9-9-9-21t9-21l305-305-133-33q-14-4-17-18.5t10-22.5l147-92-12-172q-1-15 12.5-22t24.5 3l132 111 160-64q14-5 24 5t5 24l-65 160 111 132q10 11 3.5 24.5T827-441l-173-13ZM131-721q-5-5-5-11t5-11l46-46q5-5 11-5t11 5l45 45q5 5 5 11t-5 11l-46 46q-5 5-11 5t-11-5l-45-45Zm428 307 63-102 120 9-78-92 45-111-111 45-92-78 9 120-102 64 117 29 29 116Zm163 283-46-46q-5-5-4.5-11t5.5-11l45-45q5-5 11-5t11 5l46 46q5 5 4.5 11t-5.5 11l-45 45q-5 5-11 5t-11-5ZM578-579Z", "m654-454-91 147q-8 13-22.5 10T522-314l-33-133-306 305q-9 9-21 9t-21-9q-9-9-9-21t9-21l305-305-133-33q-14-4-17-18.5t10-22.5l147-92-12-172q-1-15 12.5-22t24.5 3l132 111 160-64q14-5 24 5t5 24l-65 160 111 132q10 11 3.5 24.5T827-441l-173-13ZM131-721q-5-5-5-11t5-11l46-46q5-5 11-5t11 5l45 45q5 5 5 11t-5 11l-46 46q-5 5-11 5t-11-5l-45-45Zm591 590-46-46q-5-5-4.5-11t5.5-11l45-45q5-5 11-5t11 5l46 46q5 5 4.5 11t-5.5 11l-45 45q-5 5-11 5t-11-5Z"], "repeat": ["m236-210 65 65q9 9 8.5 21t-8.75 21.12q-9 9.12-21.37 9.5Q267-93 258-102L141-219q-5-5-7-10.13-2-5.14-2-11 0-5.87 2-10.87 2-5 7-10l117-117q9.07-9 21.53-8.5Q292-386 301-377q8.25 9 8.63 21 .37 12-8.63 21l-65 65h464v-130q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v130q0 24.75-17.62 42.37Q724.75-210 700-210H236Zm488-480H260v130q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-130q0-24.75 17.63-42.38Q235.25-750 260-750h464l-65-65q-9-9-8.5-21t8.75-21.12q9-9.12 21.38-9.5Q693-867 702-858l117 117q5 5 7 10.13 2 5.14 2 11 0 5.87-2 10.87-2 5-7 10L702-582q-9.07 9-21.53 8.5Q668-574 659-583q-8.25-9-8.62-21-.38-12 8.62-21l65-65Z", "m236-210 65 65q9 9 8.5 21t-8.75 21.12q-9 9.12-21.37 9.5Q267-93 258-102L141-219q-5-5-7-10.13-2-5.14-2-11 0-5.87 2-10.87 2-5 7-10l117-117q9.07-9 21.53-8.5Q292-386 301-377q8.25 9 8.63 21 .37 12-8.63 21l-65 65h464v-130q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v130q0 24.75-17.62 42.37Q724.75-210 700-210H236Zm488-480H260v130q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-130q0-24.75 17.63-42.38Q235.25-750 260-750h464l-65-65q-9-9-8.5-21t8.75-21.12q9-9.12 21.38-9.5Q693-867 702-858l117 117q5 5 7 10.13 2 5.14 2 11 0 5.87-2 10.87-2 5-7 10L702-582q-9.07 9-21.53 8.5Q668-574 659-583q-8.25-9-8.62-21-.38-12 8.62-21l65-65Z"], "repeatOne": ["M466-551h-32q-10.4 0-17.2-7.12-6.8-7.11-6.8-18 0-10.88 7.08-17.38 7.09-6.5 17.92-6.5h50q12.75 0 21.38 8.62Q515-582.75 515-570v184q0 10.4-6.5 17.2-6.5 6.8-17.38 6.8-10.89 0-18-7.08Q466-376.17 466-387v-164ZM236-210l65 65q9 9 8.5 21t-8.75 21.12q-9 9.12-21.37 9.5Q267-93 258-102L141-219q-5-5-7-10.13-2-5.14-2-11 0-5.87 2-10.87 2-5 7-10l117-117q9.07-9 21.53-8.5Q292-386 301-377q8.25 9 8.63 21 .37 12-8.63 21l-65 65h464v-130q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v130q0 24.75-17.62 42.37Q724.75-210 700-210H236Zm488-480H260v130q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-130q0-24.75 17.63-42.38Q235.25-750 260-750h464l-65-65q-9-9-8.5-21t8.75-21.12q9-9.12 21.38-9.5Q693-867 702-858l117 117q5 5 7 10.13 2 5.14 2 11 0 5.87-2 10.87-2 5-7 10L702-582q-9.07 9-21.53 8.5Q668-574 659-583q-8.25-9-8.62-21-.38-12 8.62-21l65-65Z", "M466-551h-32q-10.4 0-17.2-7.12-6.8-7.11-6.8-18 0-10.88 7.08-17.38 7.09-6.5 17.92-6.5h50q12.75 0 21.38 8.62Q515-582.75 515-570v184q0 10.4-6.5 17.2-6.5 6.8-17.38 6.8-10.89 0-18-7.08Q466-376.17 466-387v-164ZM236-210l65 65q9 9 8.5 21t-8.75 21.12q-9 9.12-21.37 9.5Q267-93 258-102L141-219q-5-5-7-10.13-2-5.14-2-11 0-5.87 2-10.87 2-5 7-10l117-117q9.07-9 21.53-8.5Q292-386 301-377q8.25 9 8.63 21 .37 12-8.63 21l-65 65h464v-130q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v130q0 24.75-17.62 42.37Q724.75-210 700-210H236Zm488-480H260v130q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-130q0-24.75 17.63-42.38Q235.25-750 260-750h464l-65-65q-9-9-8.5-21t8.75-21.12q9-9.12 21.38-9.5Q693-867 702-858l117 117q5 5 7 10.13 2 5.14 2 11 0 5.87-2 10.87-2 5-7 10L702-582q-9.07 9-21.53 8.5Q668-574 659-583q-8.25-9-8.62-21-.38-12 8.62-21l65-65Z"], "queue": ["M642.94-160q-47.94 0-81.44-33.56t-33.5-81.5q0-47.94 32.67-81.44Q593.33-390 640-390q15.97 0 30.48 3Q685-384 698-377v-308q0-14.88 10.35-24.94T734-720h111q14.88 0 24.94 10.29t10.06 25.5Q880-669 869.94-659T845-649h-87v375q0 47.5-33.56 80.75T642.94-160ZM150-320q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h246q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-170q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-170q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z", "M642.94-160q-47.94 0-81.44-33.56t-33.5-81.5q0-47.94 32.67-81.44Q593.33-390 640-390q15.97 0 30.48 3Q685-384 698-377v-308q0-14.88 10.35-24.94T734-720h111q14.88 0 24.94 10.29t10.06 25.5Q880-669 869.94-659T845-649h-87v375q0 47.5-33.56 80.75T642.94-160ZM150-320q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h246q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-170q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-170q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"], "lyrics": ["M270-410h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm489.88-80Q714-490 682-522.12q-32-32.12-32-78T682.06-678q32.06-32 77.86-32 10.08 0 22.58 3 12.5 3 27.5 8v-191q0-12.75 8.63-21.38Q827.25-920 840-920h90q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-60v260q0 45.83-32.12 77.92-32.12 32.08-78 32.08ZM270-530h220q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-120h220q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm350 410H240L131-131q-5 5-10.5 7t-10.83 2Q99-122 89.5-130q-9.5-8-9.5-22v-668q0-24.75 17.63-42.38Q115.25-880 140-880h480q24.75 0 42.38 17.62Q680-844.75 680-820v59q-17 9-32.36 21-15.35 12-27.64 27v-107H140v596l74-76h406v-187q12.29 15 27.64 27Q663-448 680-439v139q0 24.75-17.62 42.37Q644.75-240 620-240Zm-480-60v-520 520Z", "M270-410h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm489.88-80Q714-490 682-522.12q-32-32.12-32-78T682.06-678q32.06-32 77.86-32 10.08 0 22.58 3 12.5 3 27.5 8v-191q0-12.75 8.63-21.38Q827.25-920 840-920h90q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-60v260q0 45.83-32.12 77.92-32.12 32.08-78 32.08ZM270-530h220q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-120h220q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm-30 410L131-131q-5 5-10.5 7t-10.83 2Q99-122 89.5-130q-9.5-8-9.5-22v-668q0-24.75 17.63-42.38Q115.25-880 140-880h480q31 0 53.5 21t22.5 52q0 17-8.4 31.41-8.39 14.42-22.6 23.59-39 25-62 65.18-23 40.18-23 86.61 0 48.21 23.5 88.71Q627-471 668-446q25.67 15.79 40.83 41.89Q724-378 724-348q0 45-30 76.5T620-240H240Z"], "volume": ["M780-481q0-94-52.5-169T590-759q-12-5-17-16t0-22q5-12 17.5-16.5t25.5.5q101 41 162.5 131T840-481q0 111-61.5 201T616-149q-13 5-25.5.5T573-165q-5-11 0-22t17-16q85-34 137.5-109T780-481ZM280-360H150q-13 0-21.5-8.5T120-390v-180q0-13 8.5-21.5T150-600h130l149-149q14-14 32.5-6.5T480-728v496q0 20-18.5 27.5T429-211L280-360Zm380-120q0 52-26 94t-73 64q-8 4-14.5-1t-6.5-13v-289q0-8 6.5-13t14.5-1q47 22 73 65t26 94ZM420-648 307-540H180v120h127l113 109v-337ZM298-480Z", "M780-481q0-94-52.5-169T590-759q-12-5-17-16t0-22q5-12 17.5-16.5t25.5.5q101 41 162.5 131T840-481q0 111-61.5 201T616-149q-13 5-25.5.5T573-165q-5-11 0-22t17-16q85-34 137.5-109T780-481ZM280-360H150q-13 0-21.5-8.5T120-390v-180q0-13 8.5-21.5T150-600h130l149-149q14-14 32.5-6.5T480-728v496q0 20-18.5 27.5T429-211L280-360Zm380-120q0 52-26 94t-73 64q-8 4-14.5-1t-6.5-13v-289q0-8 6.5-13t14.5-1q47 22 73 65t26 94Z"], "volumeLow": ["M360-360H230q-13 0-21.5-8.5T200-390v-180q0-13 8.5-21.5T230-600h130l149-149q14-14 32.5-6.5T560-728v496q0 20-18.5 27.5T509-211L360-360Zm380-120q0 52-26 94t-73 64q-8 4-14.5-1t-6.5-13v-289q0-8 6.5-13t14.5-1q47 22 73 65t26 94ZM500-648 387-540H260v120h127l113 109v-337ZM378-480Z", "M360-360H230q-13 0-21.5-8.5T200-390v-180q0-13 8.5-21.5T230-600h130l149-149q14-14 32.5-6.5T560-728v496q0 20-18.5 27.5T509-211L360-360Zm380-120q0 52-26 94t-73 64q-8 4-14.5-1t-6.5-13v-289q0-8 6.5-13t14.5-1q47 22 73 65t26 94Z"], "mute": ["M681-188q-17 12-35.5 22T607-148q-12 5-24.5 0T565-165q-5-11 .5-22t17.5-16q15-5 28.5-12t26.5-17L473-397v165q0 20-18.5 27.5T422-211L273-360H143q-13 0-21.5-8.5T113-390v-180q0-13 8.5-21.5T143-600h126L70-799q-9-9-8.5-21.5T71-842q9-9 21.5-9t21.5 9l721 721q9 9 9 21.5T835-78q-9 9-22 9t-22-9L681-188Zm92-293q0-93-52.5-168.5T583-759q-12-5-17-16t0-22q5-12 17.5-16.5t25.5.5q101 41 162.5 130.5T833-481q0 38-7.5 75T802-334q-8 17-19.5 20.5T760-315q-11-5-16.5-14.5t.5-20.5q15-30 22-63t7-68ZM576-628q38 23 57.5 63.5T653-480v15q0 7-2 15-2 10-11 13t-17-5l-61-61q-5-5-7-10t-2-11v-91q0-9 7.5-13.5t15.5.5Zm-196-57q-5-5-5-11t5-11l42-42q14-14 32.5-6.5T473-728v100q0 10-9.5 13.5T447-618l-67-67Zm33 379v-150l-84-84H173v120h126l114 114Zm-42-192Z", "M681-188q-17 12-35.5 22T607-148q-12 5-24.5 0T565-165q-5-11 .5-22t17.5-16q15-5 28.5-12t26.5-17L473-397v165q0 20-18.5 27.5T422-211L273-360H143q-13 0-21.5-8.5T113-390v-180q0-13 8.5-21.5T143-600h126L70-799q-9-9-8.5-21.5T71-842q9-9 21.5-9t21.5 9l721 721q9 9 9 21.5T835-78q-9 9-22 9t-22-9L681-188Zm92-293q0-93-52.5-168.5T583-759q-12-5-17-16t0-22q5-12 17.5-16.5t25.5.5q101 41 162.5 130.5T833-481q0 38-7.5 75T802-334q-8 17-19.5 20.5T760-315q-11-5-16.5-14.5t.5-20.5q15-30 22-63t7-68ZM576-628q38 23 57.5 63.5T653-480v15q0 7-2 15-2 10-11 13t-17-5l-61-61q-5-5-7-10t-2-11v-91q0-9 7.5-13.5t15.5.5Zm-196-57q-5-5-5-11t5-11l42-42q14-14 32.5-6.5T473-728v100q0 10-9.5 13.5T447-618l-67-67Z"], "connect": ["M501-540Zm-30 380H110q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32Q97.25-220 110-220h361q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5ZM180-280q-24 0-42-18t-18-42v-400q0-24 18-42t42-18h630q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v400h291q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180Zm640 60v-400H621v400h199Zm-214 60q-18 0-31.5-13.5T561-205v-430q0-18 13.5-31.5T606-680h229q18 0 31.5 13.5T880-635v430q0 18-13.5 31.5T835-160H606Zm115-360q12 0 21-9t9-21q0-12-9-21t-21.48-9Q709-580 700-571t-9 21.48q0 11.52 9 20.52t21 9Zm0 100Z", "M471-160H110q-13 0-21.5-8.5T80-190q0-13 8.5-21.5T110-220h361q13 0 21.5 8.5T501-190q0 13-8.5 21.5T471-160ZM180-280q-24 0-42-18t-18-42v-400q0-24 18-42t42-18h600q24 0 42 18t18 42H606q-42 0-73.5 31.5T501-635v325q0 13-8.5 21.5T471-280H180Zm426 120q-18 0-31.5-13.5T561-205v-430q0-18 13.5-31.5T606-680h229q18 0 31.5 13.5T880-635v430q0 18-13.5 31.5T835-160H606Zm115-360q12 0 21-9t9-21q0-12-9-21t-21-9q-12 0-21 9t-9 21q0 12 9 21t21 9Z"], "fullscreen": ["M180-180h103q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150q-12.75 0-21.37-8.63Q120-137.25 120-150v-133q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v103Zm600 0v-103q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v133q0 12.75-8.62 21.37Q822.75-120 810-120H677q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h103ZM180-780v103q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-133q0-12.75 8.63-21.38Q137.25-840 150-840h133q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180Zm600 0H677q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h133q12.75 0 21.38 8.62Q840-822.75 840-810v133q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-103Z", "M180-180h103q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150q-12.75 0-21.37-8.63Q120-137.25 120-150v-133q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v103Zm600 0v-103q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v133q0 12.75-8.62 21.37Q822.75-120 810-120H677q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h103ZM180-780v103q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-133q0-12.75 8.63-21.38Q137.25-840 150-840h133q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180Zm600 0H677q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h133q12.75 0 21.38 8.62Q840-822.75 840-810v133q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-103Z"], "fullscreenExit": ["M253-253H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h133q12.75 0 21.38 8.62Q313-295.75 313-283v133q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-103Zm454 0v103q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-133q0-12.75 8.63-21.38Q664.25-313 677-313h133q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H707ZM253-707v-103q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v133q0 12.75-8.62 21.37Q295.75-647 283-647H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h103Zm454 0h103q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H677q-12.75 0-21.37-8.63Q647-664.25 647-677v-133q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v103Z", "M253-253H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h133q12.75 0 21.38 8.62Q313-295.75 313-283v133q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-103Zm454 0v103q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-133q0-12.75 8.63-21.38Q664.25-313 677-313h133q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H707ZM253-707v-103q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v133q0 12.75-8.62 21.37Q295.75-647 283-647H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h103Zm454 0h103q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H677q-12.75 0-21.37-8.63Q647-664.25 647-677v-133q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v103Z"], "cinematic": ["M140-200q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H630v50q0 12.75-8.62 21.37Q612.75-120 600-120H360q-12.75 0-21.37-8.63Q330-137.25 330-150v-50H140Zm0-60h680v-520H140v520Zm0 0v-520 520Z", "M140-200q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H630v50q0 13-8.5 21.5T600-120H360q-13 0-21.5-8.5T330-150v-50H140Z"], "favorite": ["M458.19-144Q447-148 439-156l-53-49Q262-320 171-424.5T80-643q0-90.15 60.5-150.58Q201-854 290-854q51 0 101 24.5t89 80.5q44-56 91-80.5t99-24.5q89 0 149.5 60.42Q880-733.15 880-643q0 114-91 218.5T574-205l-53 49q-8.25 8.38-19.12 12.19Q491-140 480.19-140q-10.8 0-22-4ZM454-683q-27-49-71-80t-93-31q-66 0-108 42.5t-42 108.93q0 57.57 38.88 121.22 38.88 63.66 93 123.5Q326-338 384-286.5q58 51.5 96 86.5 38-34 96-86t112-112.5q54-60.5 93-124.19T820-643q0-66-42.5-108.5T670-794q-50 0-93.5 30.5T504-683q-5 8-11 11.5t-14 3.5q-8 0-14.5-3.5T454-683Zm26 186Z", "M458-144q-11-4-19-12l-53-49Q262-320 171-424.5T80-643q0-90 60.5-150.5T290-854q51 0 101 24.5t89 80.5q44-56 91-80.5t99-24.5q89 0 149.5 60.5T880-643q0 114-91 218.5T574-205l-53 49q-8 8-19 12t-22 4q-11 0-22-4Z"], "download": ["M469-327q-5-2-10-7L308-485q-9-9.27-8.5-21.64.5-12.36 9.11-21.36 9.39-9 21.89-9t21.5 9l98 99v-341q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v341l99-99q8.8-9 20.9-8.5 12.1.5 21.49 9.5 8.61 9 8.61 21.5t-9 21.5L501-334q-5 5-10.13 7-5.14 2-11 2-5.87 0-10.87-2ZM220-160q-24 0-42-18t-18-42v-113q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v113h520v-113q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v113q0 24-18 42t-42 18H220Z", "M469-327q-5-2-10-7L308-485q-9-9.27-8.5-21.64.5-12.36 9.11-21.36 9.39-9 21.89-9t21.5 9l98 99v-341q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v341l99-99q8.8-9 20.9-8.5 12.1.5 21.49 9.5 8.61 9 8.61 21.5t-9 21.5L501-334q-5 5-10.13 7-5.14 2-11 2-5.87 0-10.87-2ZM220-160q-24 0-42-18t-18-42v-113q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v113h520v-113q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v113q0 24-18 42t-42 18H220Z"], "share": ["M686-80q-47.5 0-80.75-33.25T572-194q0-8 5-34L278-403q-16.28 17.34-37.64 27.17Q219-366 194-366q-47.5 0-80.75-33T80-480q0-48 33.25-81T194-594q24 0 45 9.3 21 9.29 37 25.7l301-173q-2-8-3.5-16.5T572-766q0-47.5 33.25-80.75T686-880q47.5 0 80.75 33.25T800-766q0 47.5-33.25 80.75T686-652q-23.27 0-43.64-9Q622-670 606-685L302-516q3 8 4.5 17.5t1.5 18q0 8.5-1 16t-3 15.5l303 173q16-15 36.09-23.5 20.1-8.5 43.07-8.5Q734-308 767-274.75T800-194q0 47.5-33.25 80.75T686-80Zm.04-60q22.96 0 38.46-15.54 15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5Zm-492-286q22.96 0 38.46-15.54 15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5ZM724.5-727.54q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54ZM686-194ZM194-480Zm492-286Z", "M686-80q-47.5 0-80.75-33.25T572-194q0-8 5-34L278-403q-16.28 17.34-37.64 27.17Q219-366 194-366q-47.5 0-80.75-33T80-480q0-48 33.25-81T194-594q24 0 45 9.3 21 9.29 37 25.7l301-173q-2-8-3.5-16.5T572-766q0-47.5 33.25-80.75T686-880q47.5 0 80.75 33.25T800-766q0 47.5-33.25 80.75T686-652q-23.27 0-43.64-9Q622-670 606-685L302-516q3 8 4.5 17.5t1.5 18q0 8.5-1 16t-3 15.5l303 173q16-15 36.09-23.5 20.1-8.5 43.07-8.5Q734-308 767-274.75T800-194q0 47.5-33.25 80.75T686-80Z"], "add": ["M450-450H230q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h220v-220q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v220h220q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H510v220q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-220Z", "M450-450H230q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h220v-220q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v220h220q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H510v220q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-220Z"], "remove": ["M230-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h500q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H230Z", "M230-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h500q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H230Z"], "edit": ["M180-180h44l472-471-44-44-472 471v44Zm-30 60q-13 0-21.5-8.5T120-150v-73q0-12 5-23.5t13-19.5l557-556q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L266-138q-8 8-19.5 13t-23.5 5h-73Zm629-617-41-41 41 41Zm-105 64-22-22 44 44-22-22Z", "M150-120q-13 0-21.5-8.5T120-150v-73q0-12 5-23.5t13-19.5l557-556q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L266-138q-8 8-19.5 13t-23.5 5h-73Zm589-577 40-40-41-41-40 40 41 41Z"], "close": ["M480-438 270-228q-9 9-21 9t-21-9q-9-9-9-21t9-21l210-210-210-210q-9-9-9-21t9-21q9-9 21-9t21 9l210 210 210-210q9-9 21-9t21 9q9 9 9 21t-9 21L522-480l210 210q9 9 9 21t-9 21q-9 9-21 9t-21-9L480-438Z", "M480-438 270-228q-9 9-21 9t-21-9q-9-9-9-21t9-21l210-210-210-210q-9-9-9-21t9-21q9-9 21-9t21 9l210 210 210-210q9-9 21-9t21 9q9 9 9 21t-9 21L522-480l210 210q9 9 9 21t-9 21q-9 9-21 9t-21-9L480-438Z"], "expand": ["M469-358q-5-2-10-7L261-563q-9-9-8.5-21.5T262-606q9-9 21.5-9t21.5 9l175 176 176-176q9-9 21-8.5t21 9.5q9 9 9 21.5t-9 21.5L501-365q-5 5-10 7t-11 2q-6 0-11-2Z", "M469-358q-5-2-10-7L261-563q-9-9-8.5-21.5T262-606q9-9 21.5-9t21.5 9l175 176 176-176q9-9 21-8.5t21 9.5q9 9 9 21.5t-9 21.5L501-365q-5 5-10 7t-11 2q-6 0-11-2Z"], "collapse": ["M480-554 304-378q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l197-197q9-9 21-9t21 9l198 198q9 9 9 21t-9 21q-9 9-21.5 9t-21.5-9L480-554Z", "M480-554 304-378q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l197-197q9-9 21-9t21 9l198 198q9 9 9 21t-9 21q-9 9-21.5 9t-21.5-9L480-554Z"], "sort": ["M150-240q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h180q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h420q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z", "M150-240q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h180q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h420q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"], "filter": ["M430-240q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h100q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H430ZM270-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h420q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H270ZM150-660q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z", "M430-240q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h100q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H430ZM270-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h420q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H270ZM150-660q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"], "grid": ["M180-510q-24.75 0-42.37-17.63Q120-545.25 120-570v-210q0-24.75 17.63-42.38Q155.25-840 180-840h210q24.75 0 42.38 17.62Q450-804.75 450-780v210q0 24.75-17.62 42.37Q414.75-510 390-510H180Zm0 390q-24.75 0-42.37-17.63Q120-155.25 120-180v-210q0-24.75 17.63-42.38Q155.25-450 180-450h210q24.75 0 42.38 17.62Q450-414.75 450-390v210q0 24.75-17.62 42.37Q414.75-120 390-120H180Zm390-390q-24.75 0-42.37-17.63Q510-545.25 510-570v-210q0-24.75 17.63-42.38Q545.25-840 570-840h210q24.75 0 42.38 17.62Q840-804.75 840-780v210q0 24.75-17.62 42.37Q804.75-510 780-510H570Zm0 390q-24.75 0-42.37-17.63Q510-155.25 510-180v-210q0-24.75 17.63-42.38Q545.25-450 570-450h210q24.75 0 42.38 17.62Q840-414.75 840-390v210q0 24.75-17.62 42.37Q804.75-120 780-120H570ZM180-570h210v-210H180v210Zm390 0h210v-210H570v210Zm0 390h210v-210H570v210Zm-390 0h210v-210H180v210Zm390-390Zm0 180Zm-180 0Zm0-180Z", "M180-510q-24.75 0-42.37-17.63Q120-545.25 120-570v-210q0-24.75 17.63-42.38Q155.25-840 180-840h210q24.75 0 42.38 17.62Q450-804.75 450-780v210q0 24.75-17.62 42.37Q414.75-510 390-510H180Zm0 390q-24.75 0-42.37-17.63Q120-155.25 120-180v-210q0-24.75 17.63-42.38Q155.25-450 180-450h210q24.75 0 42.38 17.62Q450-414.75 450-390v210q0 24.75-17.62 42.37Q414.75-120 390-120H180Zm390-390q-24.75 0-42.37-17.63Q510-545.25 510-570v-210q0-24.75 17.63-42.38Q545.25-840 570-840h210q24.75 0 42.38 17.62Q840-804.75 840-780v210q0 24.75-17.62 42.37Q804.75-510 780-510H570Zm0 390q-24.75 0-42.37-17.63Q510-155.25 510-180v-210q0-24.75 17.63-42.38Q545.25-450 570-450h210q24.75 0 42.38 17.62Q840-414.75 840-390v210q0 24.75-17.62 42.37Q804.75-120 780-120H570Z"], "list": ["M350-220h470v-137H350v137ZM140-603h150v-137H140v137Zm0 187h150v-127H140v127Zm0 196h150v-137H140v137Zm210-196h470v-127H350v127Zm0-187h470v-137H350v137ZM140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Z", "M380-160q-12.75 0-21.37-8.63Q350-177.25 350-190v-114q0-12.75 8.63-21.38Q367.25-334 380-334h470q12.75 0 21.38 8.62Q880-316.75 880-304v114q0 12.75-8.62 21.37Q862.75-160 850-160H380ZM110-626q-12.75 0-21.37-8.63Q80-643.25 80-656v-114q0-12.75 8.63-21.38Q97.25-800 110-800h150q12.75 0 21.38 8.62Q290-782.75 290-770v114q0 12.75-8.62 21.37Q272.75-626 260-626H110Zm0 233q-12.75 0-21.37-8.63Q80-410.25 80-423v-113q0-12.75 8.63-21.38Q97.25-566 110-566h150q12.75 0 21.38 8.62Q290-548.75 290-536v113q0 12.75-8.62 21.37Q272.75-393 260-393H110Zm0 233q-12.75 0-21.37-8.63Q80-177.25 80-190v-114q0-12.75 8.63-21.38Q97.25-334 110-334h150q12.75 0 21.38 8.62Q290-316.75 290-304v114q0 12.75-8.62 21.37Q272.75-160 260-160H110Zm270-233q-12.75 0-21.37-8.63Q350-410.25 350-423v-113q0-12.75 8.63-21.38Q367.25-566 380-566h470q12.75 0 21.38 8.62Q880-548.75 880-536v113q0 12.75-8.62 21.37Q862.75-393 850-393H380Zm0-233q-12.75 0-21.37-8.63Q350-643.25 350-656v-114q0-12.75 8.63-21.38Q367.25-800 380-800h470q12.75 0 21.38 8.62Q880-782.75 880-770v114q0 12.75-8.62 21.37Q862.75-626 850-626H380Z"], "stats": ["M128.5-128.63Q120-137.25 120-150v-46q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v46q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q285-137.25 285-150v-206q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v206q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q450-137.25 450-150v-146q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v146q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q615-137.25 615-150v-246q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v246q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q780-137.25 780-150v-366q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v366q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM559.5-499q-11.5 0-22.46-4.7-10.97-4.69-20.04-13.3L400-634 172-407q-9.07 9-21.53 8.5-12.47-.5-21.34-9.5-8.13-9-8.63-21t8.5-21l229-227q9.07-8.87 20.04-12.93Q389-694 400-694t22.34 4.07Q433.68-685.87 442-677l118 118 229-229q9-9 21-9t20.87 9q8.13 9 8.63 21t-8.5 21L602-517q-8 9-19.5 13.5t-23 4.5Z", "M128.5-128.63Q120-137.25 120-150v-46q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v46q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q285-137.25 285-150v-206q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v206q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q450-137.25 450-150v-146q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v146q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q615-137.25 615-150v-246q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v246q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q780-137.25 780-150v-366q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v366q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM559.5-499q-11.5 0-22.46-4.7-10.97-4.69-20.04-13.3L400-634 172-407q-9.07 9-21.53 8.5-12.47-.5-21.34-9.5-8.13-9-8.63-21t8.5-21l229-227q9.07-8.87 20.04-12.93Q389-694 400-694t22.34 4.07Q433.68-685.87 442-677l118 118 229-229q9-9 21-9t20.87 9q8.13 9 8.63 21t-8.5 21L602-517q-8 9-19.5 13.5t-23 4.5Z"], "history": ["M477-120q-142 0-243.5-95.5T121-451q-1-12 7.5-21t21.5-9q12 0 20.5 8.5T181-451q11 115 95 193t201 78q127 0 215-89t88-216q0-124-89-209.5T477-780q-68 0-127.5 31T246-667h75q13 0 21.5 8.5T351-637q0 13-8.5 21.5T321-607H172q-13 0-21.5-8.5T142-637v-148q0-13 8.5-21.5T172-815q13 0 21.5 8.5T202-785v76q52-61 123.5-96T477-840q75 0 141 28t115.5 76.5Q783-687 811.5-622T840-482q0 75-28.5 141t-78 115Q684-177 618-148.5T477-120Zm34-374 115 113q9 9 9 21.5t-9 21.5q-9 9-21 9t-21-9L460-460q-5-5-7-10.5t-2-11.5v-171q0-13 8.5-21.5T481-683q13 0 21.5 8.5T511-653v159Z", "M477-120q-142 0-243.5-95.5T121-451q-1-12 7.5-21t21.5-9q12 0 20.5 8.5T181-451q11 115 95 193t201 78q127 0 215-89t88-216q0-124-89-209.5T477-780q-68 0-127.5 31T246-667h75q13 0 21.5 8.5T351-637q0 13-8.5 21.5T321-607H172q-13 0-21.5-8.5T142-637v-148q0-13 8.5-21.5T172-815q13 0 21.5 8.5T202-785v76q52-61 123.5-96T477-840q75 0 141 28t115.5 76.5Q783-687 811.5-622T840-482q0 75-28.5 141t-78 115Q684-177 618-148.5T477-120Zm34-374 115 113q9 9 9 21.5t-9 21.5q-9 9-21 9t-21-9L460-460q-5-5-7-10.5t-2-11.5v-171q0-13 8.5-21.5T481-683q13 0 21.5 8.5T511-653v159Z"], "timer": ["M484-80q-84 0-157.5-32t-128-86.5Q144-253 112-326.5T80-484q0-132 77.5-238T361-868q17-5 31 5t12 27q-7 88 23.5 169.5T521-522q63 63 145 94t170 24q17-2 26.5 13t4.5 32q-40 125-145.5 202T484-80Zm0-60q100 0 182-57t132-145q-90-8-173-41.5T478.5-480Q415-543 382-625.5T341-797q-88 48-144.5 130.5T140-484q0 143.33 100.33 243.67Q340.67-140 484-140Zm-6-340Z", "M484-80q-84 0-157.5-32t-128-86.5Q144-253 112-326.5T80-484q0-132 77.5-238T361-868q17-5 31 5t12 27q-7 88 23.5 169.5T521-522q63 63 145 94t170 24q17-2 26.5 13t4.5 32q-40 125-145.5 202T484-80Z"], "performance": ["M473.5-303.5Q517-305 537-336l179-280q7-11-1.5-19.5T695-637L418-456q-30 20-32 64t21 67q23 23 66.5 21.5ZM478-799q45 0 94.5 12t97.5 39q11 7 15 19.31 4 12.31-4 23.5t-20.5 12.69Q648-691 636-697q-41-22-83.5-32T478-739q-140.48 0-239.24 100.22Q140-538.57 140-396.02 140-351 152.5-305q12.5 46 35.5 85h579q22-36 35-84t13-94q0-35-9-75.5T776-551q-7-11-5.5-24t12.5-20q10.64-8 23.32-4T825-583q23 45 35.5 89.5T875-404q2 60-12 113t-41 98q-12 23-25.5 28t-33.5 5H192q-17 0-33.5-8.5T134-193q-26-48-40-97.5T80-396q0-83 31.5-156.5t85.5-128Q251-735 323.68-767T478-799Zm-9 331Z", "M418-340q25 25 63 23.5t55-27.5l180-271q7-11-1.5-19.5T695-636L424-456q-26 18-28.5 54.5T418-340ZM192-160q-18 0-34-8.5T134-193q-26-48-40-100T80-399q0-83 31.5-156T197-682.5q54-54.5 126.5-86T478-800q83 0 156.5 31.5t128 86Q817-628 848.5-555T880-399q0 54-13 106.5T827-193q-9 16-25 24.5t-34 8.5H192Z"], "privacy": ["M470.12-85q-4.56-1-9.12-3-139-47-220-168.5t-81-266.61V-719q0-19.26 10.88-34.66Q181.75-769.07 199-776l260-97q11-4 21-4t21 4l260 97q17.25 6.93 28.13 22.34Q800-738.26 800-719v195.89Q800-378 719-256.5T499-88q-4.56 2-9.12 3T480-84q-5.32 0-9.88-1Zm9.88-58q115-38 187.5-143.5T740-523v-196l-260-98-260 98v196q0 131 72.5 236.5T480-143Zm0-337Z", "M470.5-85q-4.5-1-9.5-3-139-47-220-168.5T160-523v-196q0-19 11-34.5t28-22.5l260-97q11-4 21-4t21 4l260 97q17 7 28 22.5t11 34.5v196q0 145-81 266.5T499-88q-5 2-9.5 3t-9.5 1q-5 0-9.5-1Z"], "import": ["M452-403v171q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63 8.5-8.62 8.5-21.37v-171l61 61q3 3 15-2t22.5-9q10.5-4 14.5-3.5T615-342q9-9 8.5-21t-9.5-21L501-494q-5-5-10.13-7-5.14-2-11-2-5.87 0-10.87 2-5 2-10 7L347-382q-9 9-9 21t9 21.39q9 8.61 21 8.61t21-9l63-63ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h336q12.44 0 23.72 5T599-862l183 183q8 8 13 19.28 5 11.28 5 23.72v496q0 24-18 42t-42 18H220Zm331-584v-156H220v680h520v-494H581q-12.75 0-21.37-8.63Q551-651.25 551-664ZM220-820v186-186 680-680Z", "M452-403v171q0 13 8.5 21.5T482-202q13 0 21.5-8.5T512-232v-171l61 61q3 3 15-2t22.5-9q10.5-4 14.5-3.5T615-342q9-9 8.5-21t-9.5-21L501-494q-5-5-10-7t-11-2q-6 0-11 2t-10 7L347-382q-9 9-9 21t9 21q9 9 21 9t21-9l63-63ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h336q12 0 23.5 5t19.5 13l183 183q8 8 13 19.5t5 23.5v496q0 24-18 42t-42 18H220Zm331-584q0 13 8.5 21.5T581-634h159L551-820v156Z"], "export": ["m700-238-53-53q-9-9-21-9t-21 9q-9 9-9 21t9 21l104 104q9 9 21 9t21-9l104-104q9-9 9-21t-9-21q-9-9-21-9t-21 9l-53 53v-151q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v151ZM610-60h240q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5Q880-17 871.38-8.5 862.75 0 850 0H610q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32Q597.25-60 610-60ZM220-160q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h281q12.44 0 23.72 5T544-862l198 198q8 8 13 19.28 5 11.28 5 23.72v112q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-111H545q-18.75 0-31.87-13.13Q500-646.25 500-665v-155H220v600h270q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H220Zm0-60v-600 600Z", "M709-145 605-249q-9-9-9-21t9-21q9-9 21-9t21 9l53 53v-151q0-13 8.5-21.5T730-419q13 0 21.5 8.5T760-389v151l53-53q9-9 21-9t21 9q9 9 9 21t-9 21L751-145q-9 9-21 9t-21-9ZM610 0q-13 0-21.5-8.5T580-30q0-13 8.5-21.5T610-60h240q13 0 21.5 8.5T880-30q0 13-8.5 21.5T850 0H610ZM220-160q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h281q12 0 23.5 5t19.5 13l198 198q8 8 13 19.5t5 23.5v112q0 13-8.5 21.5T730-479H580q-25 0-42.5 17.5T520-419v229q0 13-8.5 21.5T490-160H220Zm325-460h155L500-820l200 200-200-200v155q0 19 13 32t32 13Z"], "reset": ["M418-126q-111-21-184.5-109T160-439q0-71 30-134t85-107q8-6 19-5.5t19 8.5q10 10 9 23t-13 23q-42 35-65.5 85.5T220-439q0 94 58 163.5T425-186q11 2 18.5 11t7.5 20q0 14-10 22.5t-23 6.5Zm126 0q-13 2-23-6.5T511-155q0-11 7.5-20t18.5-11q90-20 147-89.5T741-439q0-109-75.5-184.5T481-699h-20l39 39q8 8 8 21t-8 21q-9 9-22 9t-21-9l-91-90q-5-5-7-10t-2-11q0-6 2-11t7-10l91-91q8-8 21-8t22 8q8 9 8 22t-8 21l-39 39h20q134 0 227 93.5T801-439q0 116-73 204T544-126Z", "M418-126q-111-21-184.5-109T160-439q0-71 30-134t85-107q8-6 19-5.5t19 8.5q10 10 9 23t-13 23q-42 35-65.5 85.5T220-439q0 94 58 163.5T425-186q11 2 18.5 11t7.5 20q0 14-10 22.5t-23 6.5Zm126 0q-13 2-23-6.5T511-155q0-11 7.5-20t18.5-11q90-20 147-89.5T741-439q0-109-75.5-184.5T481-699h-20l39 39q8 8 8 21t-8 21q-9 9-22 9t-21-9l-91-90q-5-5-7-10t-2-11q0-6 2-11t7-10l91-91q8-8 21-8t22 8q8 9 8 22t-8 21l-39 39h20q134 0 227 93.5T801-439q0 116-73 204T544-126Z"], "help": ["M511-258.03q11-11.03 11-27T510.97-312q-11.03-11-27-11T457-311.97q-11 11.03-11 27T457.03-258q11.03 11 27 11T511-258.03ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Zm2.77-180Q513-660 536-641.5q23 18.5 23 47.2 0 26.3-15.65 45.73Q527.7-529.14 508-512q-23 19-40 42.38-17 23.39-17 52.62 0 11 8.4 17.5T479-393q12 0 19.88-8 7.87-8 10.12-20 3-21 16-38t30.23-30.78Q580-510 596-537q16-27 16-58.61 0-50.39-37.5-83.89T485.55-713Q450-713 417-698t-54 44q-7 10-6.5 21.5t9.47 18.5q11.41 8 23.65 5 12.23-3 20.38-14 12.75-17.9 31.88-27.45Q461-660 482.77-660Z", "M511-258.03q11-11.03 11-27T510.97-312q-11.03-11-27-11T457-311.97q-11 11.03-11 27T457.03-258q11.03 11 27 11T511-258.03ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm2.5-580Q513-660 536-641.5q23 18.5 23 47.2 0 26.3-15.65 45.73Q527.7-529.14 508-512q-23 19-40 42.38-17 23.39-17 52.62 0 11 8.4 17.5T479-393q12 0 19.88-8 7.87-8 10.12-20 3-21 16-38t30.23-30.78Q580-510 596-537q16-27 16-58.61 0-50.39-37.5-83.89T485.55-713Q450-713 417-698t-54 44q-7 10-6.5 21.5t9.47 18.5q11.41 8 23.65 5 12.23-3 20.38-14 12.75-17.9 31.88-27.45Q461-660 482.77-660Z"], "diagnostics": ["M480-120q-65.37 0-121.18-31Q303-182 276-240h-86q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h62q-7-26-7-52.67V-406h-56q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h56q0-29 .5-57.5T254-580h-64q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h90q14-28 37-49t51-35l-57-56q-8-8-8-19.79 0-11.78 8.42-20.35 7.72-7.86 19.65-7.86t19.93 8l74 74q27.67-10 56.34-10Q510-756 538-746l74-74q8-8 19.79-8 11.78 0 20.35 8.42 7.86 7.72 7.86 19.65T652-780l-56 56q28 14 49.4 35.67Q666.8-666.67 683-640h88q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-65q9 28 8.5 56.67-.5 28.66-.5 57.33h57q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-57q0 27 .5 53.5T708-300h63q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-86q-26 59-82.45 89.5Q546.11-120 480-120Zm.16-60Q552-180 603-230.5T654-353v-167q0-72-51.16-122.5t-123-50.5Q408-693 357-642.5T306-520v167q0 72 51.16 122.5t123 50.5ZM430-320h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H430q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-173h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H430q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm50.5 57h-.5.5-.5.5-.5.5-.5.5Z", "M480-120q-65.37 0-121.18-31Q303-182 276-240h-86q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h62q-7-26-7-52.67V-406h-56q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h56q0-29 .5-57.5T254-580h-64q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h90q14-28 37-49t51-35l-57-56q-8-8-8-19.79 0-11.78 8.42-20.35 7.72-7.86 19.65-7.86t19.93 8l74 74q27.67-10 56.34-10Q510-756 538-746l74-74q8-8 19.79-8 11.78 0 20.35 8.42 7.86 7.72 7.86 19.65T652-780l-56 56q28 14 49.4 35.67Q666.8-666.67 683-640h88q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-65q9 28 8.5 56.67-.5 28.66-.5 57.33h57q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-57q0 27 .5 53.5T708-300h63q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-86q-26 59-82.45 89.5Q546.11-120 480-120Zm-50-200h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H430q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-173h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H430q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Z"], "colors": ["M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-85 32-158t87.5-127q55.5-54 130-84.5T489-880q79 0 150 26.5T763.5-780q53.5 47 85 111.5T880-527q0 108-63 170.5T650-294h-75q-18 0-31 14t-13 31q0 27 14.5 46t14.5 44q0 38-21 58.5T480-80Zm0-400Zm-198 11q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm126-170q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm214 0q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm131 170q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15ZM480-140q11 0 15.5-4.5T500-159q0-14-14.5-26T471-238q0-46 30-81t76-35h73q76 0 123-44.5T820-527q0-132-100-212.5T489-820q-146 0-247.5 98.5T140-480q0 141 99.5 240.5T480-140Z", "M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-84 32-157t87.5-127q55.5-54 130-85T489-880q79 0 150 26.5T763.5-780q53.5 47 85 111.5T880-527q0 108-63 170.5T650-294h-75q-18 0-31 14t-13 31q0 20 14.5 38t14.5 43q0 26-24.5 57T480-80ZM282-469q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm126-170q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm214 0q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm131 170q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Z"], "typography": ["M304.5-174.58Q290-189.17 290-210v-490H130q-20.83 0-35.42-14.62Q80-729.24 80-750.12 80-771 94.58-785.5 109.17-800 130-800h420q20.83 0 35.42 14.62Q600-770.76 600-749.88q0 20.88-14.58 35.38Q570.83-700 550-700H390v490q0 20.83-14.62 35.42Q360.76-160 339.88-160q-20.88 0-35.38-14.58Zm360 0Q650-189.17 650-210v-290h-80q-20.83 0-35.42-14.62Q520-529.24 520-550.12q0-20.88 14.58-35.38Q549.17-600 570-600h260q20.83 0 35.42 14.62Q880-570.76 880-549.88q0 20.88-14.58 35.38Q850.83-500 830-500h-80v290q0 20.83-14.62 35.42Q720.76-160 699.88-160q-20.88 0-35.38-14.58Z", "M304.5-174.58Q290-189.17 290-210v-490H130q-20.83 0-35.42-14.62Q80-729.24 80-750.12 80-771 94.58-785.5 109.17-800 130-800h420q20.83 0 35.42 14.62Q600-770.76 600-749.88q0 20.88-14.58 35.38Q570.83-700 550-700H390v490q0 20.83-14.62 35.42Q360.76-160 339.88-160q-20.88 0-35.38-14.58Zm360 0Q650-189.17 650-210v-290h-80q-20.83 0-35.42-14.62Q520-529.24 520-550.12q0-20.88 14.58-35.38Q549.17-600 570-600h260q20.83 0 35.42 14.62Q880-570.76 880-549.88q0 20.88-14.58 35.38Q850.83-500 830-500h-80v290q0 20.83-14.62 35.42Q720.76-160 699.88-160q-20.88 0-35.38-14.58Z"], "navigation": ["m330-311 213-66q14-5 24-15t15-24l66-213q3-8.64-3.5-15.32T629-648l-213 66q-14 5-24 15t-15 24l-66 213q-3 8.64 3.5 15.32T330-311Zm149.76-129q-16.76 0-28.26-11.74-11.5-11.73-11.5-28.5 0-16.76 11.74-28.26 11.73-11.5 28.5-11.5 16.76 0 28.26 11.74 11.5 11.73 11.5 28.5 0 16.76-11.74 28.26-11.73 11.5-28.5 11.5Zm.51 360q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.22-60Q622-140 721-239.49q99-99.48 99-241Q820-622 721-721t-240.51-99q-141.52 0-241 99Q140-622 140-480.49q0 141.52 99.49 241 99.48 99.49 241 99.49ZM480-480Z", "m330-311 213-66q14-5 24-15t15-24l66-213q3-9-3.5-15.5T629-648l-213 66q-14 5-24 15t-15 24l-66 213q-3 9 3.5 15.5T330-311Zm150-129q-17 0-28.5-11.5T440-480q0-17 11.5-28.5T480-520q17 0 28.5 11.5T520-480q0 17-11.5 28.5T480-440Zm0 360q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Z"], "album": ["M480-316q70 0 120-47.5T650-480q0-71-49.5-120.5T480-650q-69 0-116.5 50T316-480q0 69 47.5 116.5T480-316Zm-28.5-135.5Q440-463 440-480t11.5-28.5Q463-520 480-520t28.5 11.5Q520-497 520-480t-11.5 28.5Q497-440 480-440t-28.5-11.5ZM480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm0-60q142 0 241-99.5T820-480q0-142-99-241t-241-99q-141 0-240.5 99T140-480q0 141 99.5 240.5T480-140Zm0-340Z", "M480-316q70 0 120-47.5T650-480q0-71-49.5-120.5T480-650q-69 0-116.5 50T316-480q0 69 47.5 116.5T480-316Zm-28.5-135.5Q440-463 440-480t11.5-28.5Q463-520 480-520t28.5 11.5Q520-497 520-480t-11.5 28.5Q497-440 480-440t-28.5-11.5ZM480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Z"], "artist": ["M616-189q-29-29-29-76t29-76q29-29 76-29 17 0 31 4t25 12v-176q0-12.75 8.63-21.38Q765.25-560 778-560h72q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-53v235q0 47-29 76t-76 29q-47 0-76-29Zm-506 29q-12.75 0-21.37-8.63Q80-177.25 80-190v-64q0-32 17-61.5t51-44.5q75-33 133.39-46.5Q339.78-420 400-420q35 0 68.5 4.5T537-402q16 5 21 15.38t3 21.5Q559-354 550-347q-9 7-22 3-29-8-61.21-12-32.22-4-66.79-4-58 0-109 11t-119 43q-16 8-24 22.5t-8 29.5v34h372q15 0 22.5 9.32t7.5 20.5q0 11.18-7.75 20.68T511-160H110Zm182-363q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42Zm172.5-43.5Q490-592 490-631t-25.5-64.5Q439-721 400-721t-64.5 25.5Q310-670 310-631t25.5 64.5Q361-541 400-541t64.5-25.5ZM400-631Zm0 411Z", "M616-189q-29-29-29-76t29-76q29-29 76-29 17 0 31 4t25 12v-176q0-13 8.5-21.5T778-560h72q13 0 21.5 8.5T880-530q0 13-8.5 21.5T850-500h-53v235q0 47-29 76t-76 29q-47 0-76-29ZM292-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM110-160q-13 0-21.5-8.5T80-190v-64q0-32 17-61.5t51-44.5q75-33 133.5-46.5T400-420q37 0 72 4.5t71 15.5q13 4 16.5 17t-5.5 24q-17 23-25.5 48.5T520-259q0 16 3 32.5t11 30.5q6 13 0 24.5T515-160H110Z"], "playlist": ["M267-454h301q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H267q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-129h301q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H267q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5ZM140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Zm0-60h680v-520H140v520Zm0 0v-520 520Z", "M267-454h301q13 0 21.5-8.5T598-484q0-13-8.5-21.5T568-514H267q-13 0-21.5 8.5T237-484q0 13 8.5 21.5T267-454Zm0-129h301q13 0 21.5-8.5T598-613q0-13-8.5-21.5T568-643H267q-13 0-21.5 8.5T237-613q0 13 8.5 21.5T267-583ZM140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Z"], "homePage": ["M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h270v-600H180v600Zm330 0h270v-301H510v301Zm0-361h270v-239H510v239Z", "M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h210q24.75 0 42.38 17.62Q450-804.75 450-780v600q0 24.75-17.62 42.37Q414.75-120 390-120H180Zm390 0q-24.75 0-42.37-17.63Q510-155.25 510-180v-241q0-24.75 17.63-42.38Q545.25-481 570-481h210q24.75 0 42.38 17.62Q840-445.75 840-421v241q0 24.75-17.62 42.37Q804.75-120 780-120H570Zm0-421q-24.75 0-42.37-17.63Q510-576.25 510-601v-179q0-24.75 17.63-42.38Q545.25-840 570-840h210q24.75 0 42.38 17.62Q840-804.75 840-780v179q0 24.75-17.62 42.37Q804.75-541 780-541H570Z"], "dock": ["M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm0-207v147h600v-147H180Zm0-60h600v-393H180v393Zm0 60v147-147Z", "M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm0-267h600v-393H180v393Z"], "center": ["M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm453-60h147v-600H633v600Zm-60 0v-600H180v600h393Zm60 0h147-147Z", "M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm393-60v-600H180v600h393Z"], "accessibility": ["M428.5-755.5Q407-777 407-807t21.5-51.5Q450-880 480-880t51.5 21.5Q553-837 553-807t-21.5 51.5Q510-734 480-734t-51.5-21.5ZM373-110v-503q-58-5-113.5-11.5T153-642q-14-3-21-14t-4-24q3-13 15-19t26-3q76 16 152 22.5t159 6.5q83 0 159-6.5T791-702q14-3 26 3t15 19q3 13-4 24t-21 14q-51 11-106.5 17.5T587-613v503q0 13-8.5 21.5T557-80q-13 0-21.5-8.5T527-110v-230h-94v230q0 13-8.5 21.5T403-80q-13 0-21.5-8.5T373-110Z", "M428.5-755.5Q407-777 407-807t21.5-51.5Q450-880 480-880t51.5 21.5Q553-837 553-807t-21.5 51.5Q510-734 480-734t-51.5-21.5ZM373-110v-503q-58-5-113.5-11.5T153-642q-14-3-21-14t-4-24q3-13 15-19t26-3q76 16 152 22.5t159 6.5q83 0 159-6.5T791-702q14-3 26 3t15 19q3 13-4 24t-21 14q-51 11-106.5 17.5T587-613v503q0 13-8.5 21.5T557-80q-13 0-21.5-8.5T527-110v-230h-94v230q0 13-8.5 21.5T403-80q-13 0-21.5-8.5T373-110Z"], "keyboard": ["M140-200q-24 0-42-18.5T80-260v-440q0-24 18-42t42-18h680q24 0 42 18t18 42v440q0 23-18 41.5T820-200H140Zm0-60h680v-440H140v440Zm190-65h300q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H330q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm-190 65v-440 440Zm114.5-323.68q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm-494 125q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Z", "M140-200q-24 0-42-18.5T80-260v-440q0-24 18-42t42-18h680q24 0 42 18t18 42v440q0 23-18 41.5T820-200H140Zm190-125h300q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H330q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm-75.5-258.68q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm-494 125q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Z"], "storage": ["M480-120q-151 0-255.5-46.5T120-280v-400q0-66 105.5-113T480-840q149 0 254.5 47T840-680v400q0 67-104.5 113.5T480-120Zm0-488q86 0 176.5-26.5T773-694q-27-32-117.5-59T480-780q-88 0-177 26t-117 60q28 35 116 60.5T480-608Zm-1 214q42 0 84-4.5t80.5-13.5q38.5-9 73.5-22t63-29v-155q-29 16-64 29t-74 22q-39 9-80 14t-83 5q-42 0-84-5t-80.5-14q-38.5-9-73-22T180-618v155q27 16 61 29t72.5 22q38.5 9 80.5 13.5t85 4.5Zm1 214q48 0 99-8.5t93.5-22.5q42.5-14 72-31t35.5-35v-125q-28 16-63 28.5T643.5-352q-38.5 9-80 13.5T479-334q-43 0-85-4.5T313.5-352q-38.5-9-72.5-21.5T180-402v126q5 17 34 34.5t72 31q43 13.5 94 22t100 8.5Z", "M740.5-569Q840-618 840-680q0-63-99.5-111.5T480-840q-161 0-260.5 48.5T120-680q0 62 99.5 111T480-520q161 0 260.5-49ZM592-428.5q62-8.5 117.5-26.5t93-46.5Q840-530 840-570v100q0 40-37.5 68.5t-93 46.5Q654-337 592-328.5T480.5-320q-49.5 0-112-8.5t-118-27q-55.5-18.5-93-47T120-470v-100q0 39 37.5 67.5t93 47q55.5 18.5 118 27t112 8.5q49.5 0 111.5-8.5Zm0 200q62-8.5 117.5-26.5t93-46.5Q840-330 840-370v100q0 40-37.5 68.5t-93 46.5Q654-137 592-128.5T480.5-120q-49.5 0-112-8.5t-118-27q-55.5-18.5-93-47T120-270v-100q0 39 37.5 67.5t93 47q55.5 18.5 118 27t112 8.5q49.5 0 111.5-8.5Z"], "language": ["m584-197-38 98q-3 8-10.5 13.5T519-80q-16 0-25-13t-3-28l160-415q4-11 13.5-17.5T685-560h29q11 0 20.5 6.5T748-536l160 415q6 15-3 28t-25 13q-10 0-17.5-5.5T852-100l-38-97H584ZM363-401 183-222q-9 8-21 8.5t-21-8.5q-9-9-9-21t9-21l180-180q-51-53-85.5-107.5T183-660h65q16 43 43.5 85t72.5 88q46-48 85-117.5T505-740H70q-13 0-21.5-8.5T40-770q0-13 8.5-21.5T70-800h260v-50q0-13 8.5-21.5T360-880q13 0 21.5 8.5T390-850v50h260q13 0 21.5 8.5T680-770q0 13-8.5 21.5T650-740h-83q-17 78-61.5 159.5T406-443l102 104-24 63-121-125Zm242 149h188l-94-248-94 248Z", "m584-197-38 98q-3 8-10.5 13.5T519-80q-16 0-25-13t-3-28l160-415q4-11 13.5-17.5T685-560h29q11 0 20.5 6.5T748-536l160 415q6 15-3 28t-25 13q-10 0-17.5-5.5T852-100l-38-97H584ZM363-401 183-222q-9 8-21 8.5t-21-8.5q-9-9-9-21t9-21l180-180q-51-53-85.5-107.5T183-660h65q16 43 43.5 85t72.5 88q46-48 85-117.5T505-740H70q-13 0-21.5-8.5T40-770q0-13 8.5-21.5T70-800h260v-50q0-13 8.5-21.5T360-880q13 0 21.5 8.5T390-850v50h260q13 0 21.5 8.5T680-770q0 13-8.5 21.5T650-740h-83q-17 78-61.5 159.5T406-443l102 104-24 63-121-125Zm242 149h188l-94-248-94 248Z"], "info": ["M504.5-288.63q8.5-8.62 8.5-21.37v-180q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v180q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm-1-314.57q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z", "M504.5-288.63q8.5-8.62 8.5-21.37v-180q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v180q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm-1-314.57q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Z"], "focus": ["M180-120q-24 0-42-18t-18-42v-142q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v142h142q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180Zm600 0H638q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h142v-142q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v142q0 24-18 42t-42 18ZM120-638v-142q0-24 18-42t42-18h142q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v142q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37Zm660 0v-142H638q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h142q24 0 42 18t18 42v142q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37ZM347.5-347.5Q293-402 293-480t54.5-132.5Q402-667 480-667t132.5 54.5Q667-558 667-480t-54.5 132.5Q558-293 480-293t-132.5-54.5Zm223-42Q607-426 607-480t-36.5-90.5Q534-607 480-607t-90.5 36.5Q353-534 353-480t36.5 90.5Q426-353 480-353t90.5-36.5ZM480-480Z", "M347.5-347.5Q293-402 293-480t54.5-132.5Q402-667 480-667t132.5 54.5Q667-558 667-480t-54.5 132.5Q558-293 480-293t-132.5-54.5ZM180-120q-24 0-42-18t-18-42v-142q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v142h142q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180Zm600 0H638q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h142v-142q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v142q0 24-18 42t-42 18ZM120-638v-142q0-24 18-42t42-18h142q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v142q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37Zm660 0v-142H638q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h142q24 0 42 18t18 42v142q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37Z"], "goals": ["M260-429v279q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-620q0-12.75 8.63-21.38Q217.25-800 230-800h289q10.5 0 18.75 6.5T548-776l14 62h208q12.75 0 21.38 8.62Q800-696.75 800-684v310q0 12.75-8.62 21.37Q782.75-344 770-344H568q-10.5 0-18.75-6T539-367l-14-62H260Zm335 25h145v-250H535q-10.5 0-18.75-6.5T506-678l-14-62H260v251h292q10.5 0 18.75 6T581-466l14 62Zm-95-168Z", "M260-429v279q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-620q0-12.75 8.63-21.38Q217.25-800 230-800h289q10.5 0 18.75 6.5T548-776l14 62h208q12.75 0 21.38 8.62Q800-696.75 800-684v310q0 12.75-8.62 21.37Q782.75-344 770-344H568q-10.5 0-18.75-6T539-367l-14-62H260Z"], "audio": ["M435.5-128.63Q427-137.25 427-150v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v53h323q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H487v52q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-202q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h187q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm165.5-174.63Q307-385.25 307-398v-52H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h157v-54q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v166q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM457-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H457Zm144.5-173.63Q593-632.25 593-645v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v52h157q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H653v53q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-698q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z", "M435.5-128.63Q427-137.25 427-150v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v53h323q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H487v52q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-202q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h187q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm165.5-174.63Q307-385.25 307-398v-52H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h157v-54q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v166q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM457-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H457Zm144.5-173.63Q593-632.25 593-645v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v52h157q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H653v53q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-698q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"], "check": ["m378-332 363-363q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L399-267q-9 9-21 9t-21-9L175-449q-9-9-8.5-21.5T176-492q9-9 21.5-9t21.5 9l159 160Z", "m378-332 363-363q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L399-267q-9 9-21 9t-21-9L175-449q-9-9-8.5-21.5T176-492q9-9 21.5-9t21.5 9l159 160Z"], "more": ["M207.86-432Q188-432 174-446.14t-14-34Q160-500 174.14-514t34-14Q228-528 242-513.86t14 34Q256-460 241.86-446t-34 14Zm272 0Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm272 0Q732-432 718-446.14t-14-34Q704-500 718.14-514t34-14Q772-528 786-513.86t14 34Q800-460 785.86-446t-34 14Z", "M207.86-432Q188-432 174-446.14t-14-34Q160-500 174.14-514t34-14Q228-528 242-513.86t14 34Q256-460 241.86-446t-34 14Zm272 0Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm272 0Q732-432 718-446.14t-14-34Q704-500 718.14-514t34-14Q772-528 786-513.86t14 34Q800-460 785.86-446t-34 14Z"], "chevronRight": ["M530-481 353-658q-9-9-8.5-21t9.5-21q9-9 21.5-9t21.5 9l198 198q5 5 7 10t2 11q0 6-2 11t-7 10L396-261q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l176-176Z", "M530-481 353-658q-9-9-8.5-21t9.5-21q9-9 21.5-9t21.5 9l198 198q5 5 7 10t2 11q0 6-2 11t-7 10L396-261q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l176-176Z"], "openNew": ["M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h249q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v600h600v-249q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v249q0 24-18 42t-42 18H180Zm600-617L403-360q-9 9-21 8.5t-21-9.5q-9-9-9-21t9-21l377-377H549q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h261q12.75 0 21.38 8.62Q840-822.75 840-810v261q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-188Z", "M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h249q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v600h600v-249q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v249q0 24-18 42t-42 18H180Zm600-617L403-360q-9 9-21 8.5t-21-9.5q-9-9-9-21t9-21l377-377H549q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h261q12.75 0 21.38 8.62Q840-822.75 840-810v261q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-188Z"], "clock": ["M513-492v-171q0-13-8.5-21.5T483-693q-13 0-21.5 8.5T453-663v183q0 6 2 11t6 10l144 149q9 10 22.5 9.5T650-310q9-9 9-22t-9-22L513-492ZM480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-82 31.5-155t86-127.5Q252-817 325-848.5T480-880q82 0 155 31.5t127.5 86Q817-708 848.5-635T880-480q0 82-31.5 155t-86 127.5Q708-143 635-111.5T480-80Zm0-400Zm0 340q140 0 240-100t100-240q0-140-100-240T480-820q-140 0-240 100T140-480q0 140 100 240t240 100Z", "M513-492v-171q0-13-8.5-21.5T483-693q-13 0-21.5 8.5T453-663v183q0 6 2 11t6 10l144 149q9 10 22.5 9.5T650-310q9-9 9-22t-9-22L513-492ZM480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-82 31.5-155t86-127.5Q252-817 325-848.5T480-880q82 0 155 31.5t127.5 86Q817-708 848.5-635T880-480q0 82-31.5 155t-86 127.5Q708-143 635-111.5T480-80Z"], "general": ["M435.5-128.63Q427-137.25 427-150v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v53h323q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H487v52q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-202q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h187q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm165.5-174.63Q307-385.25 307-398v-52H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h157v-54q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v166q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM457-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H457Zm144.5-173.63Q593-632.25 593-645v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v52h157q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H653v53q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-698q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z", "M435.5-128.63Q427-137.25 427-150v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v53h323q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H487v52q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-202q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h187q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm165.5-174.63Q307-385.25 307-398v-52H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h157v-54q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v166q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM457-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H457Zm144.5-173.63Q593-632.25 593-645v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v52h157q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H653v53q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-698q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"], "appearance": ["M324-111.5Q251-143 197-197t-85.5-127Q80-397 80-480t31.5-156Q143-709 197-763t127-85.5Q397-880 480-880t156 31.5Q709-817 763-763t85.5 127Q880-563 880-480t-31.5 156Q817-251 763-197t-127 85.5Q563-80 480-80t-156-31.5ZM500-140q137-10 228.5-106T820-480q0-138-91.5-234T500-820v680Z", "M324-111.5Q251-143 197-197t-85.5-127Q80-397 80-480t31.5-156Q143-709 197-763t127-85.5Q397-880 480-880t156 31.5Q709-817 763-763t85.5 127Q880-563 880-480t-31.5 156Q817-251 763-197t-127 85.5Q563-80 480-80t-156-31.5ZM500-140q137-10 228.5-106T820-480q0-138-91.5-234T500-820v680Z"], "presets": ["m152-145-23-7q-32-14-43.5-48t6.5-67l60-136v258Zm186 78q-34 0-58-24t-24-58v-207l92 262q2 8 6 14t10 13h-26Zm188-24q-21 9-44-4t-33-36L258-650q-10-23 2-45t37-32l318-115q23-8 45 4t32 36l191 513q7 25-3 49t-35 33L526-91Zm-61-504q9-9 9-21t-9-21q-9-9-21-9t-21 9q-9 9-9 21t9 21q9 9 21 9t21-9Zm42 446 318-116-191-519-318 115 191 520ZM316-669l318-115-318 115Z", "m152-145-23-7q-32-14-43.5-48t6.5-67l60-136v258Zm186 78q-34 0-58-24t-24-58v-207l92 262q2 8 6 14t10 13h-26Zm188-24q-21 9-44-4t-33-36L258-650q-10-23 2-45t37-32l318-115q23-8 45 4t32 36l191 513q7 25-3 49t-35 33L526-91Zm-61-504q9-9 9-21t-9-21q-9-9-21-9t-21 9q-9 9-9 21t9 21q9 9 21 9t21-9Z"], "queueAuto": ["M150-330q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h246q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-165q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-165q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm536 522q-4 3-8 3.5t-8-1.5q-4-2-6-5.6-2-3.6-2-8.4v-262q0-4.8 2-8.4 2-3.6 6-5.6 4-2 8-1.5t8 3.5l178 131q3.33 2 4.67 5 1.33 3 1.33 7t-1.33 7q-1.34 3-4.67 5L686-138Z", "M150-330q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h246q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-165q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-165q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm536 522q-4 3-8 3.5t-8-1.5q-4-2-6-5.6-2-3.6-2-8.4v-262q0-4.8 2-8.4 2-3.6 6-5.6 4-2 8-1.5t8 3.5l178 131q3.33 2 4.67 5 1.33 3 1.33 7t-1.33 7q-1.34 3-4.67 5L686-138Z"], "warning": ["M92-120q-9 0-15.5-4T66-135q-4-7-4.5-14.5T66-165l388-670q5-8 11.5-11.5T480-850q8 0 14.5 3.5T506-835l388 670q5 8 4.5 15.5T894-135q-4 7-10.5 11t-15.5 4H92Zm52-60h672L480-760 144-180Zm361.5-65.5Q514-254 514-267t-8.5-21.5Q497-297 484-297t-21.5 8.5Q454-280 454-267t8.5 21.5Q471-237 484-237t21.5-8.5Zm0-111Q514-365 514-378v-164q0-13-8.5-21.5T484-572q-13 0-21.5 8.5T454-542v164q0 13 8.5 21.5T484-348q13 0 21.5-8.5ZM480-470Z", "M92-120q-9 0-15.5-4T66-135q-4-7-4.5-14.5T66-165l388-670q5-8 11.5-11.5T480-850q8 0 14.5 3.5T506-835l388 670q5 8 4.5 15.5T894-135q-4 7-10.5 11t-15.5 4H92Zm413.5-125.5Q514-254 514-267t-8.5-21.5Q497-297 484-297t-21.5 8.5Q454-280 454-267t8.5 21.5Q471-237 484-237t21.5-8.5Zm0-111Q514-365 514-378v-164q0-13-8.5-21.5T484-572q-13 0-21.5 8.5T454-542v164q0 13 8.5 21.5T484-348q13 0 21.5-8.5Z"], "error": ["M503.5-289.48q9.5-9.48 9.5-23.5t-9.48-23.52q-9.48-9.5-23.5-9.5t-23.52 9.48q-9.5 9.48-9.5 23.5t9.48 23.52q9.48 9.5 23.5 9.5t23.52-9.48Zm1-152.15q8.5-8.62 8.5-21.37v-193q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v193q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z", "M503.5-289.48q9.5-9.48 9.5-23.5t-9.48-23.52q-9.48-9.5-23.5-9.5t-23.52 9.48q-9.5 9.48-9.5 23.5t9.48 23.52q9.48 9.5 23.5 9.5t23.52-9.48Zm1-152.15q8.5-8.62 8.5-21.37v-193q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v193q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Z"], "refresh": ["M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-99q0-13 8.5-21.5T770-800q13 0 21.5 8.5T800-770v194q0 13-8.5 21.5T770-546H576q-13 0-21.5-8.5T546-576q0-13 8.5-21.5T576-606h138q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q75 0 140-39.5T717-366q5-11 16.5-16.5t22.5-.5q12 5 16 16.5t-1 23.5q-39 84-117.5 133.5T480-160Z", "M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-99q0-13 8.5-21.5T770-800q13 0 21.5 8.5T800-770v194q0 13-8.5 21.5T770-546H576q-13 0-21.5-8.5T546-576q0-13 8.5-21.5T576-606h138q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q75 0 140-39.5T717-366q5-11 16.5-16.5t22.5-.5q12 5 16 16.5t-1 23.5q-39 84-117.5 133.5T480-160Z"], "delete": ["M261-120q-24.75 0-42.37-17.63Q201-155.25 201-180v-570h-11q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h158q0-13 8.63-21.5 8.62-8.5 21.37-8.5h204q12.75 0 21.38 8.62Q612-822.75 612-810h158q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-11v570q0 24.75-17.62 42.37Q723.75-120 699-120H261Zm438-630H261v570h438v-570ZM418.5-274.63q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm166 0q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63ZM261-750v570-570Z", "M261-120q-24.75 0-42.37-17.63Q201-155.25 201-180v-570h-11q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h158q0-13 8.63-21.5 8.62-8.5 21.37-8.5h204q12.75 0 21.38 8.62Q612-822.75 612-810h158q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-11v570q0 24.75-17.62 42.37Q723.75-120 699-120H261Zm157.5-154.63q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm166 0q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Z"], "copy": ["M300-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h440q24 0 42 18t18 42v560q0 24-18 42t-42 18H300Zm0-60h440v-560H300v560ZM180-80q-24 0-42-18t-18-42v-590q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v590h470q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32Q662.75-80 650-80H180Zm120-180v-560 560Z", "M300-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h440q24 0 42 18t18 42v560q0 24-18 42t-42 18H300ZM180-80q-24 0-42-18t-18-42v-590q0-13 8.5-21.5T150-760q13 0 21.5 8.5T180-730v590h470q13 0 21.5 8.5T680-110q0 13-8.5 21.5T650-80H180Z"], "explicit": ["M426-340v-106h137q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H426v-107h137q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H396q-12.75 0-21.37 8.62Q366-655.75 366-643v333q0 12.75 8.63 21.37Q383.25-280 396-280h167q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H426ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm0-600v600-600Z", "M426-340v-106h137q13 0 21.5-8.5T593-476q0-13-8.5-21.5T563-506H426v-107h137q13 0 21.5-8.5T593-643q0-13-8.5-21.5T563-673H396q-13 0-21.5 8.5T366-643v333q0 13 8.5 21.5T396-280h167q13 0 21.5-8.5T593-310q0-13-8.5-21.5T563-340H426ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Z"], "verified": ["m437-433-73-76q-9-10-22-10t-23 9q-10 10-10 23t10 23l97 96q9 9 21 9t21-9l183-182q9-9 9-22t-10-22q-9-8-21.5-7.5T598-593L437-433ZM332-84l-62-106-124-25q-11-2-18.5-12t-5.5-21l14-120-79-92q-8-8-8-20t8-20l79-91-14-120q-2-11 5.5-21t18.5-12l124-25 62-107q6-10 17-14t22 1l109 51 109-51q11-5 22-1.5t17 13.5l63 108 123 25q11 2 18.5 12t5.5 21l-14 120 79 91q8 8 8 20t-8 20l-79 92 14 120q2 11-5.5 21T814-215l-123 25-63 107q-6 10-17 13.5T589-71l-109-51-109 51q-11 5-22 1t-17-14Zm41-55 107-45 110 45 67-100 117-30-12-119 81-92-81-94 12-119-117-28-69-100-108 45-110-45-67 100-117 28 12 119-81 94 81 92-12 121 117 28 70 100Zm107-341Z", "m437-433-73-76q-9-10-22-10t-23 9q-10 10-10 23t10 23l97 96q9 9 21 9t21-9l183-182q9-9 9-22t-10-22q-9-8-21.5-7.5T598-593L437-433ZM332-84l-62-106-124-25q-11-2-18.5-12t-5.5-21l14-120-79-92q-8-8-8-20t8-20l79-91-14-120q-2-11 5.5-21t18.5-12l124-25 62-107q6-10 17-14t22 1l109 51 109-51q11-5 22-1.5t17 13.5l63 108 123 25q11 2 18.5 12t5.5 21l-14 120 79 91q8 8 8 20t-8 20l-79 92 14 120q2 11-5.5 21T814-215l-123 25-63 107q-6 10-17 13.5T589-71l-109-51-109 51q-11 5-22 1t-17-14Z"], "person": ["M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Zm60 0h520v-34q0-16-9.5-30.5T707-306q-64-31-117-42.5T480-360q-57 0-111 11.5T252-306q-14 7-23 21.5t-9 30.5v34Zm324.5-346.5Q570-592 570-631t-25.5-64.5Q519-721 480-721t-64.5 25.5Q390-670 390-631t25.5 64.5Q441-541 480-541t64.5-25.5ZM480-631Zm0 411Z", "M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Z"], "miniplayer": ["M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Zm0-60h680v-520H140v520Zm0 0v-520 520Zm336-45h275q12.75 0 21.38-8.63Q781-282.25 781-295v-197q0-12.75-8.62-21.38Q763.75-522 751-522H476q-12.75 0-21.37 8.62Q446-504.75 446-492v197q0 12.75 8.63 21.37Q463.25-265 476-265Zm30-60v-137h215v137H506Z", "M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Zm336-105h275q13 0 21.5-8.5T781-295v-197q0-13-8.5-21.5T751-522H476q-13 0-21.5 8.5T446-492v197q0 13 8.5 21.5T476-265Zm138-129Z"], "undo": ["M289-200q-13 0-21.5-8.5T259-230q0-13 8.5-21.5T289-260h280q70 0 120.5-46.5T740-422q0-69-50.5-115.5T569-584H274l93 93q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-593q-5-5-7-10t-2-11q0-6 2-11t7-10l144-144q9-9 21-9t21 9q9 9 9 21t-9 21l-93 93h294q95 0 163.5 64T800-422q0 94-68.5 158T568-200H289Z", "M289-200q-13 0-21.5-8.5T259-230q0-13 8.5-21.5T289-260h280q70 0 120.5-46.5T740-422q0-69-50.5-115.5T569-584H274l93 93q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-593q-5-5-7-10t-2-11q0-6 2-11t7-10l144-144q9-9 21-9t21 9q9 9 9 21t-9 21l-93 93h294q95 0 163.5 64T800-422q0 94-68.5 158T568-200H289Z"], "insights": ["M400.06-300Q508-300 584.5-376.13 661-452.25 661-561q0-107.92-76.5-183.46T400.06-820q-107.94 0-183.5 75.54T141-561q0 108.75 75.56 184.87Q292.12-300 400.06-300ZM379.5-456.63Q371-465.25 371-478v-207q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v207q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm-145 0Q226-465.25 226-478v-124q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v124q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm290 0Q516-465.25 516-478v-83q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v83q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM400-240q-133 0-226-93.5T81-560.7q0-133.71 92.8-226.5Q266.59-880 400.3-880q133.7 0 227.2 93T721-561q0 58.51-19.5 110.76Q682-398 647-356l212 212q9 9 8.5 21t-8.75 21q-8.25 9-21 9T816-102L605-314q-42 35-94.24 54.5Q458.51-240 400-240Z", "M400.06-300Q508-300 584.5-376.13 661-452.25 661-561q0-107.92-76.5-183.46T400.06-820q-107.94 0-183.5 75.54T141-561q0 108.75 75.56 184.87Q292.12-300 400.06-300ZM379.5-456.63Q371-465.25 371-478v-207q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v207q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm-145 0Q226-465.25 226-478v-124q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v124q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm290 0Q516-465.25 516-478v-83q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v83q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM400-240q-133 0-226-93.5T81-560.7q0-133.71 92.8-226.5Q266.59-880 400.3-880q133.7 0 227.2 93T721-561q0 58.51-19.5 110.76Q682-398 647-356l212 212q9 9 8.5 21t-8.75 21q-8.25 9-21 9T816-102L605-314q-42 35-94.24 54.5Q458.51-240 400-240Z"], "calendar": ["M180-80q-24 0-42-18t-18-42v-620q0-24 18-42t42-18h65v-28q0-13.6 9-22.8 9-9.2 23.02-9.2t23.5 9.2Q310-861.6 310-848v28h340v-28q0-13.6 9-22.8 9-9.2 23.02-9.2t23.5 9.2Q715-861.6 715-848v28h65q24 0 42 18t18 42v620q0 24-18 42t-42 18H180Zm0-60h600v-430H180v430Zm0-490h600v-130H180v130Zm0 0v-130 130Zm300 230q-17 0-28.5-11.5T440-440q0-17 11.5-28.5T480-480q17 0 28.5 11.5T520-440q0 17-11.5 28.5T480-400Zm-188.5-11.5Q280-423 280-440t11.5-28.5Q303-480 320-480t28.5 11.5Q360-457 360-440t-11.5 28.5Q337-400 320-400t-28.5-11.5ZM640-400q-17 0-28.5-11.5T600-440q0-17 11.5-28.5T640-480q17 0 28.5 11.5T680-440q0 17-11.5 28.5T640-400ZM480-240q-17 0-28.5-11.5T440-280q0-17 11.5-28.5T480-320q17 0 28.5 11.5T520-280q0 17-11.5 28.5T480-240Zm-188.5-11.5Q280-263 280-280t11.5-28.5Q303-320 320-320t28.5 11.5Q360-297 360-280t-11.5 28.5Q337-240 320-240t-28.5-11.5ZM640-240q-17 0-28.5-11.5T600-280q0-17 11.5-28.5T640-320q17 0 28.5 11.5T680-280q0 17-11.5 28.5T640-240Z", "M180-80q-24 0-42-18t-18-42v-620q0-24 18-42t42-18h65v-28q0-13.6 9-22.8 9-9.2 23.02-9.2t23.5 9.2Q310-861.6 310-848v28h340v-28q0-13.6 9-22.8 9-9.2 23.02-9.2t23.5 9.2Q715-861.6 715-848v28h65q24 0 42 18t18 42v620q0 24-18 42t-42 18H180Zm0-60h600v-430H180v430Zm300-260q-17 0-28.5-11.5T440-440q0-17 11.5-28.5T480-480q17 0 28.5 11.5T520-440q0 17-11.5 28.5T480-400Zm-188.5-11.5Q280-423 280-440t11.5-28.5Q303-480 320-480t28.5 11.5Q360-457 360-440t-11.5 28.5Q337-400 320-400t-28.5-11.5ZM640-400q-17 0-28.5-11.5T600-440q0-17 11.5-28.5T640-480q17 0 28.5 11.5T680-440q0 17-11.5 28.5T640-400ZM480-240q-17 0-28.5-11.5T440-280q0-17 11.5-28.5T480-320q17 0 28.5 11.5T520-280q0 17-11.5 28.5T480-240Zm-188.5-11.5Q280-263 280-280t11.5-28.5Q303-320 320-320t28.5 11.5Q360-297 360-280t-11.5 28.5Q337-240 320-240t-28.5-11.5ZM640-240q-17 0-28.5-11.5T600-280q0-17 11.5-28.5T640-320q17 0 28.5 11.5T680-280q0 17-11.5 28.5T640-240Z"] };
+  var ICON_PATHS = { "home": ["M220-180h150v-220q0-12.75 8.63-21.38Q387.25-430 400-430h160q12.75 0 21.38 8.62Q590-412.75 590-400v220h150v-390L480-765 220-570v390Zm-60 0v-390q0-14.25 6.38-27 6.37-12.75 17.62-21l260-195q15.68-12 35.84-12Q500-825 516-813l260 195q11.25 8.25 17.63 21 6.37 12.75 6.37 27v390q0 24.75-17.62 42.37Q764.75-120 740-120H560q-12.75 0-21.37-8.63Q530-137.25 530-150v-220H430v220q0 12.75-8.62 21.37Q412.75-120 400-120H220q-24.75 0-42.37-17.63Q160-155.25 160-180Zm320-293Z", "M160-180v-390q0-14.25 6.38-27 6.37-12.75 17.62-21l260-195q15.68-12 35.84-12Q500-825 516-813l260 195q11.25 8.25 17.63 21 6.37 12.75 6.37 27v390q0 24.75-17.62 42.37Q764.75-120 740-120H590q-12.75 0-21.37-8.63Q560-137.25 560-150v-220q0-12.75-8.62-21.38Q542.75-400 530-400H430q-12.75 0-21.37 8.62Q400-382.75 400-370v220q0 12.75-8.62 21.37Q382.75-120 370-120H220q-24.75 0-42.37-17.63Q160-155.25 160-180Z"], "search": ["M378-329q-108.16 0-183.08-75Q120-479 120-585t75-181q75-75 181.5-75t181 75Q632-691 632-584.85 632-542 618-502q-14 40-42 75l242 240q9 8.56 9 21.78T818-143q-9 9-22.22 9-13.22 0-21.78-9L533-384q-30 26-69.96 40.5Q423.08-329 378-329Zm-1-60q81.25 0 138.13-57.5Q572-504 572-585t-56.87-138.5Q458.25-781 377-781q-82.08 0-139.54 57.5Q180-666 180-585t57.46 138.5Q294.92-389 377-389Z", "M378-329q-108.16 0-183.08-75Q120-479 120-585t75-181q75-75 181.5-75t181 75Q632-691 632-584.85 632-542 618-502q-14 40-42 75l242 240q9 8.56 9 21.78T818-143q-9 9-22.22 9-13.22 0-21.78-9L533-384q-30 26-69.96 40.5Q423.08-329 378-329Zm-1-60q81.25 0 138.13-57.5Q572-504 572-585t-56.87-138.5Q458.25-781 377-781q-82.08 0-139.54 57.5Q180-666 180-585t57.46 138.5Q294.92-389 377-389Z"], "back": ["m274-450 227 227q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-459q-5-5-7-10t-2-11q0-6 2-11t7-10l278-278q9-9 21-9t21 9q9 9 9 21t-9 21L274-510h496q13 0 21.5 8.5T800-480q0 13-8.5 21.5T770-450H274Z", "m274-450 227 227q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-459q-5-5-7-10t-2-11q0-6 2-11t7-10l278-278q9-9 21-9t21 9q9 9 9 21t-9 21L274-510h496q13 0 21.5 8.5T800-480q0 13-8.5 21.5T770-450H274Z"], "forward": ["M686-450H190q-13 0-21.5-8.5T160-480q0-13 8.5-21.5T190-510h496L459-737q-9-9-9-21t9-21q9-9 21-9t21 9l278 278q5 5 7 10t2 11q0 6-2 11t-7 10L501-181q-9 9-21 9t-21-9q-9-9-9-21t9-21l227-227Z", "M686-450H190q-13 0-21.5-8.5T160-480q0-13 8.5-21.5T190-510h496L459-737q-9-9-9-21t9-21q9-9 21-9t21 9l278 278q5 5 7 10t2 11q0 6-2 11t-7 10L501-181q-9 9-21 9t-21-9q-9-9-9-21t9-21l227-227Z"], "library": ["M486-333q41 0 70-28.42T585-431v-252h86q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5h-96q-12.75 0-21.37 8.62Q545-725.75 545-713v207q-11-9-26.32-14T486-525q-39.06 0-66.03 27.37-26.97 27.36-26.97 67Q393-391 419.97-362q26.97 29 66.03 29ZM260-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h560q24 0 42 18t18 42v560q0 24-18 42t-42 18H260Zm0-60h560v-560H260v560ZM140-80q-24 0-42-18t-18-42v-590q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v590h590q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32Q742.75-80 730-80H140Zm120-740v560-560Z", "M486-333q41 0 70-28.42T585-431v-252h86q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5h-96q-12.75 0-21.37 8.62Q545-725.75 545-713v207q-11-9-26.32-14T486-525q-39.06 0-66.03 27.37-26.97 27.36-26.97 67Q393-391 419.97-362q26.97 29 66.03 29ZM260-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h560q24 0 42 18t18 42v560q0 24-18 42t-42 18H260ZM140-80q-24 0-42-18t-18-42v-590q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v590h590q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32Q742.75-80 730-80H140Z"], "settings": ["M421-80q-14 0-25-9t-13-23l-15-94q-19-7-40-19t-37-25l-86 40q-14 6-28 1.5T155-226L97-330q-8-13-4.5-27t15.5-23l80-59q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521l-80-59q-12-9-15.5-23t4.5-27l58-104q8-13 22-17.5t28 1.5l86 40q16-13 37-25t40-18l15-95q2-14 13-23t25-9h118q14 0 25 9t13 23l15 94q19 7 40.5 18.5T669-710l86-40q14-6 27.5-1.5T804-734l59 104q8 13 4.5 27.5T852-580l-80 57q2 10 2.5 21.5t.5 21.5q0 10-.5 21t-2.5 21l80 58q12 8 15.5 22.5T863-330l-58 104q-8 13-22 17.5t-28-1.5l-86-40q-16 13-36.5 25.5T592-206l-15 94q-2 14-13 23t-25 9H421Zm15-60h88l14-112q33-8 62.5-25t53.5-41l106 46 40-72-94-69q4-17 6.5-33.5T715-480q0-17-2-33.5t-7-33.5l94-69-40-72-106 46q-23-26-52-43.5T538-708l-14-112h-88l-14 112q-34 7-63.5 24T306-642l-106-46-40 72 94 69q-4 17-6.5 33.5T245-480q0 17 2.5 33.5T254-413l-94 69 40 72 106-46q24 24 53.5 41t62.5 25l14 112Zm44-210q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38Zm0-130Z", "M421-80q-14 0-25-9t-13-23l-15-94q-19-7-40-19t-37-25l-86 40q-14 6-28 1.5T155-226L97-330q-8-13-4.5-27t15.5-23l80-59q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521l-80-59q-12-9-15.5-23t4.5-27l58-104q8-13 22-17.5t28 1.5l86 40q16-13 37-25t40-18l15-95q2-14 13-23t25-9h118q14 0 25 9t13 23l15 94q19 7 40.5 18.5T669-710l86-40q14-6 27.5-1.5T804-734l59 104q8 13 4.5 27.5T852-580l-80 57q2 10 2.5 21.5t.5 21.5q0 10-.5 21t-2.5 21l80 58q12 8 15.5 22.5T863-330l-58 104q-8 13-22 17.5t-28-1.5l-86-40q-16 13-36.5 25.5T592-206l-15 94q-2 14-13 23t-25 9H421Zm59-270q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38Z"], "palette": ["M249.9-120q-53.9 0-91.9-38.1-38-38.1-38-92t38.07-91.9q38.07-38 91.93-38h70v-200h-70q-53.86 0-91.93-38.1-38.07-38.1-38.07-92t38.1-91.9q38.1-38 92-38t91.9 38.07q38 38.07 38 91.93v70h200v-70q0-53.86 38.1-91.93 38.1-38.07 92-38.07t91.9 38.1q38 38.1 38 92T801.93-618q-38.07 38-91.93 38h-70v200h70q53.86 0 91.93 38.1 38.07 38.1 38.07 92T801.9-158q-38.1 38-92 38T618-158.07q-38-38.07-38-91.93v-70H380v70q0 53.86-38.1 91.93-38.1 38.07-92 38.07Zm-.02-60q29.12 0 49.62-20.42Q320-220.83 320-250v-70h-70q-29.17 0-49.58 20.38Q180-279.24 180-250.12t20.38 49.62q20.38 20.5 49.5 20.5Zm460 0q29.12 0 49.62-20.38 20.5-20.38 20.5-49.5t-20.42-49.62Q739.17-320 710-320h-70v70q0 29.17 20.38 49.58Q680.76-180 709.88-180ZM380-380h200v-200H380v200ZM250-640h70v-70q0-29.17-20.38-49.58Q279.24-780 250.12-780t-49.62 20.38q-20.5 20.38-20.5 49.5t20.42 49.62Q220.83-640 250-640Zm390 0h70q29.17 0 49.58-20.38Q780-680.76 780-709.88t-20.38-49.62q-20.38-20.5-49.5-20.5t-49.62 20.42Q640-739.17 640-710v70Z", "M249.9-120q-53.9 0-91.9-38.1-38-38.1-38-92t38.07-91.9q38.07-38 91.93-38h70v-200h-70q-53.86 0-91.93-38.1-38.07-38.1-38.07-92t38.1-91.9q38.1-38 92-38t91.9 38.07q38 38.07 38 91.93v70h200v-70q0-53.86 38.1-91.93 38.1-38.07 92-38.07t91.9 38.1q38 38.1 38 92T801.93-618q-38.07 38-91.93 38h-70v200h70q53.86 0 91.93 38.1 38.07 38.1 38.07 92T801.9-158q-38.1 38-92 38T618-158.07q-38-38.07-38-91.93v-70H380v70q0 53.86-38.1 91.93-38.1 38.07-92 38.07Zm-.02-60q29.12 0 49.62-20.42Q320-220.83 320-250v-70h-70q-29.17 0-49.58 20.38Q180-279.24 180-250.12t20.38 49.62q20.38 20.5 49.5 20.5Zm460 0q29.12 0 49.62-20.38 20.5-20.38 20.5-49.5t-20.42-49.62Q739.17-320 710-320h-70v70q0 29.17 20.38 49.58Q680.76-180 709.88-180ZM380-380h200v-200H380v200ZM250-640h70v-70q0-29.17-20.38-49.58Q279.24-780 250.12-780t-49.62 20.38q-20.5 20.38-20.5 49.5t20.42 49.62Q220.83-640 250-640Zm390 0h70q29.17 0 49.58-20.38Q780-680.76 780-709.88t-20.38-49.62q-20.38-20.5-49.5-20.5t-49.62 20.42Q640-739.17 640-710v70Z"], "play": ["M320-258v-450q0-14 9-22t21-8q4 0 8 1t8 3l354 226q7 5 10.5 11t3.5 14q0 8-3.5 14T720-458L366-232q-4 2-8 3t-8 1q-12 0-21-8t-9-22Zm60-225Zm0 171 269-171-269-171v342Z", "M320-258v-450q0-14 9-22t21-8q4 0 8 1t8 3l354 226q7 5 10.5 11t3.5 14q0 8-3.5 14T720-458L366-232q-4 2-8 3t-8 1q-12 0-21-8t-9-22Z"], "pause": ["M585-200q-24.75 0-42.37-17.63Q525-235.25 525-260v-440q0-24.75 17.63-42.38Q560.25-760 585-760h115q24.75 0 42.38 17.62Q760-724.75 760-700v440q0 24.75-17.62 42.37Q724.75-200 700-200H585Zm-325 0q-24.75 0-42.37-17.63Q200-235.25 200-260v-440q0-24.75 17.63-42.38Q235.25-760 260-760h115q24.75 0 42.38 17.62Q435-724.75 435-700v440q0 24.75-17.62 42.37Q399.75-200 375-200H260Zm325-60h115v-440H585v440Zm-325 0h115v-440H260v440Zm0-440v440-440Zm325 0v440-440Z", "M615-200q-24.75 0-42.37-17.63Q555-235.25 555-260v-440q0-24.75 17.63-42.38Q590.25-760 615-760h55q24.75 0 42.38 17.62Q730-724.75 730-700v440q0 24.75-17.62 42.37Q694.75-200 670-200h-55Zm-325 0q-24.75 0-42.37-17.63Q230-235.25 230-260v-440q0-24.75 17.63-42.38Q265.25-760 290-760h55q24.75 0 42.38 17.62Q405-724.75 405-700v440q0 24.75-17.62 42.37Q369.75-200 345-200h-55Z"], "prev": ["M220-270v-420q0-13 8.5-21.5T250-720q13 0 21.5 8.5T280-690v420q0 13-8.5 21.5T250-240q-13 0-21.5-8.5T220-270Zm473-3L430-455q-7-5-10-11.5t-3-13.5q0-7 3-13.5t10-11.5l263-182q4-3 8-4.5t9-1.5q12 0 21 8t9 22v366q0 14-9 22t-21 8q-5 0-9-1.5t-8-4.5Zm-13-207Zm0 125v-250L499-480l181 125Z", "M220-270v-420q0-13 8.5-21.5T250-720q13 0 21.5 8.5T280-690v420q0 13-8.5 21.5T250-240q-13 0-21.5-8.5T220-270Zm473-3L430-455q-7-5-10-11.5t-3-13.5q0-7 3-13.5t10-11.5l263-182q4-3 8-4.5t9-1.5q12 0 21 8t9 22v366q0 14-9 22t-21 8q-5 0-9-1.5t-8-4.5Z"], "next": ["M680-270v-420q0-13 8.5-21.5T710-720q13 0 21.5 8.5T740-690v420q0 13-8.5 21.5T710-240q-13 0-21.5-8.5T680-270Zm-460-27v-366q0-14 9-22t21-8q5 0 9 1.5t8 4.5l263 182q7 5 10 11.5t3 13.5q0 7-3 13.5T530-455L267-273q-4 3-8 4.5t-9 1.5q-12 0-21-8t-9-22Zm60-183Zm0 125 181-125-181-125v250Z", "M680-270v-420q0-13 8.5-21.5T710-720q13 0 21.5 8.5T740-690v420q0 13-8.5 21.5T710-240q-13 0-21.5-8.5T680-270Zm-460-27v-366q0-14 9-22t21-8q5 0 9 1.5t8 4.5l263 182q7 5 10 11.5t3 13.5q0 7-3 13.5T530-455L267-273q-4 3-8 4.5t-9 1.5q-12 0-21-8t-9-22Z"], "shuffle": ["M606-160q-13 0-21.5-8.5T576-190q0-13 8.5-21.5T606-220h90L543-372q-9-9-9-21t9-21q9-9 21.5-9.5T586-415l154 153v-91q0-13 8.5-21.5T770-383q13 0 21.5 8.5T800-353v163q0 13-8.5 21.5T770-160H606Zm-436-10q-9-9-9-21t9-21l528-528h-92q-13 0-21.5-8.5T576-770q0-13 8.5-21.5T606-800h164q13 0 21.5 8.5T800-770v163q0 13-8.5 21.5T770-577q-13 0-21.5-8.5T740-607v-90L212-169q-9 9-21 8.5t-21-9.5Zm-1-579q-9-9-9-21.5t9-21.5q9-9 21-9t21 9l205 205q9 9 9.5 21t-8.5 21q-9 9-21.5 9t-21.5-9L169-749Z", "M606-160q-13 0-21.5-8.5T576-190q0-13 8.5-21.5T606-220h90L543-372q-9-9-9-21t9-21q9-9 21.5-9.5T586-415l154 153v-91q0-13 8.5-21.5T770-383q13 0 21.5 8.5T800-353v163q0 13-8.5 21.5T770-160H606Zm-436-10q-9-9-9-21t9-21l528-528h-92q-13 0-21.5-8.5T576-770q0-13 8.5-21.5T606-800h164q13 0 21.5 8.5T800-770v163q0 13-8.5 21.5T770-577q-13 0-21.5-8.5T740-607v-90L212-169q-9 9-21 8.5t-21-9.5Zm-1-579q-9-9-9-21.5t9-21.5q9-9 21-9t21 9l205 205q9 9 9.5 21t-8.5 21q-9 9-21.5 9t-21.5-9L169-749Z"], "smartShuffle": ["m654-454-91 147q-8 13-22.5 10T522-314l-33-133-306 305q-9 9-21 9t-21-9q-9-9-9-21t9-21l305-305-133-33q-14-4-17-18.5t10-22.5l147-92-12-172q-1-15 12.5-22t24.5 3l132 111 160-64q14-5 24 5t5 24l-65 160 111 132q10 11 3.5 24.5T827-441l-173-13ZM131-721q-5-5-5-11t5-11l46-46q5-5 11-5t11 5l45 45q5 5 5 11t-5 11l-46 46q-5 5-11 5t-11-5l-45-45Zm428 307 63-102 120 9-78-92 45-111-111 45-92-78 9 120-102 64 117 29 29 116Zm163 283-46-46q-5-5-4.5-11t5.5-11l45-45q5-5 11-5t11 5l46 46q5 5 4.5 11t-5.5 11l-45 45q-5 5-11 5t-11-5ZM578-579Z", "m654-454-91 147q-8 13-22.5 10T522-314l-33-133-306 305q-9 9-21 9t-21-9q-9-9-9-21t9-21l305-305-133-33q-14-4-17-18.5t10-22.5l147-92-12-172q-1-15 12.5-22t24.5 3l132 111 160-64q14-5 24 5t5 24l-65 160 111 132q10 11 3.5 24.5T827-441l-173-13ZM131-721q-5-5-5-11t5-11l46-46q5-5 11-5t11 5l45 45q5 5 5 11t-5 11l-46 46q-5 5-11 5t-11-5l-45-45Zm591 590-46-46q-5-5-4.5-11t5.5-11l45-45q5-5 11-5t11 5l46 46q5 5 4.5 11t-5.5 11l-45 45q-5 5-11 5t-11-5Z"], "repeat": ["m236-210 65 65q9 9 8.5 21t-8.75 21.12q-9 9.12-21.37 9.5Q267-93 258-102L141-219q-5-5-7-10.13-2-5.14-2-11 0-5.87 2-10.87 2-5 7-10l117-117q9.07-9 21.53-8.5Q292-386 301-377q8.25 9 8.63 21 .37 12-8.63 21l-65 65h464v-130q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v130q0 24.75-17.62 42.37Q724.75-210 700-210H236Zm488-480H260v130q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-130q0-24.75 17.63-42.38Q235.25-750 260-750h464l-65-65q-9-9-8.5-21t8.75-21.12q9-9.12 21.38-9.5Q693-867 702-858l117 117q5 5 7 10.13 2 5.14 2 11 0 5.87-2 10.87-2 5-7 10L702-582q-9.07 9-21.53 8.5Q668-574 659-583q-8.25-9-8.62-21-.38-12 8.62-21l65-65Z", "m236-210 65 65q9 9 8.5 21t-8.75 21.12q-9 9.12-21.37 9.5Q267-93 258-102L141-219q-5-5-7-10.13-2-5.14-2-11 0-5.87 2-10.87 2-5 7-10l117-117q9.07-9 21.53-8.5Q292-386 301-377q8.25 9 8.63 21 .37 12-8.63 21l-65 65h464v-130q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v130q0 24.75-17.62 42.37Q724.75-210 700-210H236Zm488-480H260v130q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-130q0-24.75 17.63-42.38Q235.25-750 260-750h464l-65-65q-9-9-8.5-21t8.75-21.12q9-9.12 21.38-9.5Q693-867 702-858l117 117q5 5 7 10.13 2 5.14 2 11 0 5.87-2 10.87-2 5-7 10L702-582q-9.07 9-21.53 8.5Q668-574 659-583q-8.25-9-8.62-21-.38-12 8.62-21l65-65Z"], "repeatOne": ["M466-551h-32q-10.4 0-17.2-7.12-6.8-7.11-6.8-18 0-10.88 7.08-17.38 7.09-6.5 17.92-6.5h50q12.75 0 21.38 8.62Q515-582.75 515-570v184q0 10.4-6.5 17.2-6.5 6.8-17.38 6.8-10.89 0-18-7.08Q466-376.17 466-387v-164ZM236-210l65 65q9 9 8.5 21t-8.75 21.12q-9 9.12-21.37 9.5Q267-93 258-102L141-219q-5-5-7-10.13-2-5.14-2-11 0-5.87 2-10.87 2-5 7-10l117-117q9.07-9 21.53-8.5Q292-386 301-377q8.25 9 8.63 21 .37 12-8.63 21l-65 65h464v-130q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v130q0 24.75-17.62 42.37Q724.75-210 700-210H236Zm488-480H260v130q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-130q0-24.75 17.63-42.38Q235.25-750 260-750h464l-65-65q-9-9-8.5-21t8.75-21.12q9-9.12 21.38-9.5Q693-867 702-858l117 117q5 5 7 10.13 2 5.14 2 11 0 5.87-2 10.87-2 5-7 10L702-582q-9.07 9-21.53 8.5Q668-574 659-583q-8.25-9-8.62-21-.38-12 8.62-21l65-65Z", "M466-551h-32q-10.4 0-17.2-7.12-6.8-7.11-6.8-18 0-10.88 7.08-17.38 7.09-6.5 17.92-6.5h50q12.75 0 21.38 8.62Q515-582.75 515-570v184q0 10.4-6.5 17.2-6.5 6.8-17.38 6.8-10.89 0-18-7.08Q466-376.17 466-387v-164ZM236-210l65 65q9 9 8.5 21t-8.75 21.12q-9 9.12-21.37 9.5Q267-93 258-102L141-219q-5-5-7-10.13-2-5.14-2-11 0-5.87 2-10.87 2-5 7-10l117-117q9.07-9 21.53-8.5Q292-386 301-377q8.25 9 8.63 21 .37 12-8.63 21l-65 65h464v-130q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v130q0 24.75-17.62 42.37Q724.75-210 700-210H236Zm488-480H260v130q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-130q0-24.75 17.63-42.38Q235.25-750 260-750h464l-65-65q-9-9-8.5-21t8.75-21.12q9-9.12 21.38-9.5Q693-867 702-858l117 117q5 5 7 10.13 2 5.14 2 11 0 5.87-2 10.87-2 5-7 10L702-582q-9.07 9-21.53 8.5Q668-574 659-583q-8.25-9-8.62-21-.38-12 8.62-21l65-65Z"], "queue": ["M642.94-160q-47.94 0-81.44-33.56t-33.5-81.5q0-47.94 32.67-81.44Q593.33-390 640-390q15.97 0 30.48 3Q685-384 698-377v-308q0-14.88 10.35-24.94T734-720h111q14.88 0 24.94 10.29t10.06 25.5Q880-669 869.94-659T845-649h-87v375q0 47.5-33.56 80.75T642.94-160ZM150-320q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h246q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-170q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-170q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z", "M642.94-160q-47.94 0-81.44-33.56t-33.5-81.5q0-47.94 32.67-81.44Q593.33-390 640-390q15.97 0 30.48 3Q685-384 698-377v-308q0-14.88 10.35-24.94T734-720h111q14.88 0 24.94 10.29t10.06 25.5Q880-669 869.94-659T845-649h-87v375q0 47.5-33.56 80.75T642.94-160ZM150-320q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h246q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-170q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-170q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"], "lyrics": ["M270-410h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm489.88-80Q714-490 682-522.12q-32-32.12-32-78T682.06-678q32.06-32 77.86-32 10.08 0 22.58 3 12.5 3 27.5 8v-191q0-12.75 8.63-21.38Q827.25-920 840-920h90q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-60v260q0 45.83-32.12 77.92-32.12 32.08-78 32.08ZM270-530h220q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-120h220q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm350 410H240L131-131q-5 5-10.5 7t-10.83 2Q99-122 89.5-130q-9.5-8-9.5-22v-668q0-24.75 17.63-42.38Q115.25-880 140-880h480q24.75 0 42.38 17.62Q680-844.75 680-820v59q-17 9-32.36 21-15.35 12-27.64 27v-107H140v596l74-76h406v-187q12.29 15 27.64 27Q663-448 680-439v139q0 24.75-17.62 42.37Q644.75-240 620-240Zm-480-60v-520 520Z", "M270-410h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm489.88-80Q714-490 682-522.12q-32-32.12-32-78T682.06-678q32.06-32 77.86-32 10.08 0 22.58 3 12.5 3 27.5 8v-191q0-12.75 8.63-21.38Q827.25-920 840-920h90q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-60v260q0 45.83-32.12 77.92-32.12 32.08-78 32.08ZM270-530h220q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-120h220q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H270q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm-30 410L131-131q-5 5-10.5 7t-10.83 2Q99-122 89.5-130q-9.5-8-9.5-22v-668q0-24.75 17.63-42.38Q115.25-880 140-880h480q31 0 53.5 21t22.5 52q0 17-8.4 31.41-8.39 14.42-22.6 23.59-39 25-62 65.18-23 40.18-23 86.61 0 48.21 23.5 88.71Q627-471 668-446q25.67 15.79 40.83 41.89Q724-378 724-348q0 45-30 76.5T620-240H240Z"], "volume": ["M780-481q0-94-52.5-169T590-759q-12-5-17-16t0-22q5-12 17.5-16.5t25.5.5q101 41 162.5 131T840-481q0 111-61.5 201T616-149q-13 5-25.5.5T573-165q-5-11 0-22t17-16q85-34 137.5-109T780-481ZM280-360H150q-13 0-21.5-8.5T120-390v-180q0-13 8.5-21.5T150-600h130l149-149q14-14 32.5-6.5T480-728v496q0 20-18.5 27.5T429-211L280-360Zm380-120q0 52-26 94t-73 64q-8 4-14.5-1t-6.5-13v-289q0-8 6.5-13t14.5-1q47 22 73 65t26 94ZM420-648 307-540H180v120h127l113 109v-337ZM298-480Z", "M780-481q0-94-52.5-169T590-759q-12-5-17-16t0-22q5-12 17.5-16.5t25.5.5q101 41 162.5 131T840-481q0 111-61.5 201T616-149q-13 5-25.5.5T573-165q-5-11 0-22t17-16q85-34 137.5-109T780-481ZM280-360H150q-13 0-21.5-8.5T120-390v-180q0-13 8.5-21.5T150-600h130l149-149q14-14 32.5-6.5T480-728v496q0 20-18.5 27.5T429-211L280-360Zm380-120q0 52-26 94t-73 64q-8 4-14.5-1t-6.5-13v-289q0-8 6.5-13t14.5-1q47 22 73 65t26 94Z"], "volumeLow": ["M360-360H230q-13 0-21.5-8.5T200-390v-180q0-13 8.5-21.5T230-600h130l149-149q14-14 32.5-6.5T560-728v496q0 20-18.5 27.5T509-211L360-360Zm380-120q0 52-26 94t-73 64q-8 4-14.5-1t-6.5-13v-289q0-8 6.5-13t14.5-1q47 22 73 65t26 94ZM500-648 387-540H260v120h127l113 109v-337ZM378-480Z", "M360-360H230q-13 0-21.5-8.5T200-390v-180q0-13 8.5-21.5T230-600h130l149-149q14-14 32.5-6.5T560-728v496q0 20-18.5 27.5T509-211L360-360Zm380-120q0 52-26 94t-73 64q-8 4-14.5-1t-6.5-13v-289q0-8 6.5-13t14.5-1q47 22 73 65t26 94Z"], "mute": ["M681-188q-17 12-35.5 22T607-148q-12 5-24.5 0T565-165q-5-11 .5-22t17.5-16q15-5 28.5-12t26.5-17L473-397v165q0 20-18.5 27.5T422-211L273-360H143q-13 0-21.5-8.5T113-390v-180q0-13 8.5-21.5T143-600h126L70-799q-9-9-8.5-21.5T71-842q9-9 21.5-9t21.5 9l721 721q9 9 9 21.5T835-78q-9 9-22 9t-22-9L681-188Zm92-293q0-93-52.5-168.5T583-759q-12-5-17-16t0-22q5-12 17.5-16.5t25.5.5q101 41 162.5 130.5T833-481q0 38-7.5 75T802-334q-8 17-19.5 20.5T760-315q-11-5-16.5-14.5t.5-20.5q15-30 22-63t7-68ZM576-628q38 23 57.5 63.5T653-480v15q0 7-2 15-2 10-11 13t-17-5l-61-61q-5-5-7-10t-2-11v-91q0-9 7.5-13.5t15.5.5Zm-196-57q-5-5-5-11t5-11l42-42q14-14 32.5-6.5T473-728v100q0 10-9.5 13.5T447-618l-67-67Zm33 379v-150l-84-84H173v120h126l114 114Zm-42-192Z", "M681-188q-17 12-35.5 22T607-148q-12 5-24.5 0T565-165q-5-11 .5-22t17.5-16q15-5 28.5-12t26.5-17L473-397v165q0 20-18.5 27.5T422-211L273-360H143q-13 0-21.5-8.5T113-390v-180q0-13 8.5-21.5T143-600h126L70-799q-9-9-8.5-21.5T71-842q9-9 21.5-9t21.5 9l721 721q9 9 9 21.5T835-78q-9 9-22 9t-22-9L681-188Zm92-293q0-93-52.5-168.5T583-759q-12-5-17-16t0-22q5-12 17.5-16.5t25.5.5q101 41 162.5 130.5T833-481q0 38-7.5 75T802-334q-8 17-19.5 20.5T760-315q-11-5-16.5-14.5t.5-20.5q15-30 22-63t7-68ZM576-628q38 23 57.5 63.5T653-480v15q0 7-2 15-2 10-11 13t-17-5l-61-61q-5-5-7-10t-2-11v-91q0-9 7.5-13.5t15.5.5Zm-196-57q-5-5-5-11t5-11l42-42q14-14 32.5-6.5T473-728v100q0 10-9.5 13.5T447-618l-67-67Z"], "connect": ["M501-540Zm-30 380H110q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32Q97.25-220 110-220h361q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5ZM180-280q-24 0-42-18t-18-42v-400q0-24 18-42t42-18h630q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v400h291q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180Zm640 60v-400H621v400h199Zm-214 60q-18 0-31.5-13.5T561-205v-430q0-18 13.5-31.5T606-680h229q18 0 31.5 13.5T880-635v430q0 18-13.5 31.5T835-160H606Zm115-360q12 0 21-9t9-21q0-12-9-21t-21.48-9Q709-580 700-571t-9 21.48q0 11.52 9 20.52t21 9Zm0 100Z", "M471-160H110q-13 0-21.5-8.5T80-190q0-13 8.5-21.5T110-220h361q13 0 21.5 8.5T501-190q0 13-8.5 21.5T471-160ZM180-280q-24 0-42-18t-18-42v-400q0-24 18-42t42-18h600q24 0 42 18t18 42H606q-42 0-73.5 31.5T501-635v325q0 13-8.5 21.5T471-280H180Zm426 120q-18 0-31.5-13.5T561-205v-430q0-18 13.5-31.5T606-680h229q18 0 31.5 13.5T880-635v430q0 18-13.5 31.5T835-160H606Zm115-360q12 0 21-9t9-21q0-12-9-21t-21-9q-12 0-21 9t-9 21q0 12 9 21t21 9Z"], "fullscreen": ["M180-180h103q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150q-12.75 0-21.37-8.63Q120-137.25 120-150v-133q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v103Zm600 0v-103q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v133q0 12.75-8.62 21.37Q822.75-120 810-120H677q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h103ZM180-780v103q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-133q0-12.75 8.63-21.38Q137.25-840 150-840h133q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180Zm600 0H677q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h133q12.75 0 21.38 8.62Q840-822.75 840-810v133q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-103Z", "M180-180h103q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150q-12.75 0-21.37-8.63Q120-137.25 120-150v-133q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v103Zm600 0v-103q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v133q0 12.75-8.62 21.37Q822.75-120 810-120H677q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h103ZM180-780v103q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-133q0-12.75 8.63-21.38Q137.25-840 150-840h133q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180Zm600 0H677q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h133q12.75 0 21.38 8.62Q840-822.75 840-810v133q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-103Z"], "fullscreenExit": ["M253-253H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h133q12.75 0 21.38 8.62Q313-295.75 313-283v133q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-103Zm454 0v103q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-133q0-12.75 8.63-21.38Q664.25-313 677-313h133q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H707ZM253-707v-103q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v133q0 12.75-8.62 21.37Q295.75-647 283-647H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h103Zm454 0h103q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H677q-12.75 0-21.37-8.63Q647-664.25 647-677v-133q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v103Z", "M253-253H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h133q12.75 0 21.38 8.62Q313-295.75 313-283v133q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-103Zm454 0v103q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-133q0-12.75 8.63-21.38Q664.25-313 677-313h133q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H707ZM253-707v-103q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v133q0 12.75-8.62 21.37Q295.75-647 283-647H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h103Zm454 0h103q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H677q-12.75 0-21.37-8.63Q647-664.25 647-677v-133q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v103Z"], "cinematic": ["M140-200q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H630v50q0 12.75-8.62 21.37Q612.75-120 600-120H360q-12.75 0-21.37-8.63Q330-137.25 330-150v-50H140Zm0-60h680v-520H140v520Zm0 0v-520 520Z", "M140-200q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H630v50q0 13-8.5 21.5T600-120H360q-13 0-21.5-8.5T330-150v-50H140Z"], "favorite": ["M458.19-144Q447-148 439-156l-53-49Q262-320 171-424.5T80-643q0-90.15 60.5-150.58Q201-854 290-854q51 0 101 24.5t89 80.5q44-56 91-80.5t99-24.5q89 0 149.5 60.42Q880-733.15 880-643q0 114-91 218.5T574-205l-53 49q-8.25 8.38-19.12 12.19Q491-140 480.19-140q-10.8 0-22-4ZM454-683q-27-49-71-80t-93-31q-66 0-108 42.5t-42 108.93q0 57.57 38.88 121.22 38.88 63.66 93 123.5Q326-338 384-286.5q58 51.5 96 86.5 38-34 96-86t112-112.5q54-60.5 93-124.19T820-643q0-66-42.5-108.5T670-794q-50 0-93.5 30.5T504-683q-5 8-11 11.5t-14 3.5q-8 0-14.5-3.5T454-683Zm26 186Z", "M458-144q-11-4-19-12l-53-49Q262-320 171-424.5T80-643q0-90 60.5-150.5T290-854q51 0 101 24.5t89 80.5q44-56 91-80.5t99-24.5q89 0 149.5 60.5T880-643q0 114-91 218.5T574-205l-53 49q-8 8-19 12t-22 4q-11 0-22-4Z"], "download": ["M469-327q-5-2-10-7L308-485q-9-9.27-8.5-21.64.5-12.36 9.11-21.36 9.39-9 21.89-9t21.5 9l98 99v-341q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v341l99-99q8.8-9 20.9-8.5 12.1.5 21.49 9.5 8.61 9 8.61 21.5t-9 21.5L501-334q-5 5-10.13 7-5.14 2-11 2-5.87 0-10.87-2ZM220-160q-24 0-42-18t-18-42v-113q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v113h520v-113q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v113q0 24-18 42t-42 18H220Z", "M469-327q-5-2-10-7L308-485q-9-9.27-8.5-21.64.5-12.36 9.11-21.36 9.39-9 21.89-9t21.5 9l98 99v-341q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v341l99-99q8.8-9 20.9-8.5 12.1.5 21.49 9.5 8.61 9 8.61 21.5t-9 21.5L501-334q-5 5-10.13 7-5.14 2-11 2-5.87 0-10.87-2ZM220-160q-24 0-42-18t-18-42v-113q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v113h520v-113q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v113q0 24-18 42t-42 18H220Z"], "share": ["M686-80q-47.5 0-80.75-33.25T572-194q0-8 5-34L278-403q-16.28 17.34-37.64 27.17Q219-366 194-366q-47.5 0-80.75-33T80-480q0-48 33.25-81T194-594q24 0 45 9.3 21 9.29 37 25.7l301-173q-2-8-3.5-16.5T572-766q0-47.5 33.25-80.75T686-880q47.5 0 80.75 33.25T800-766q0 47.5-33.25 80.75T686-652q-23.27 0-43.64-9Q622-670 606-685L302-516q3 8 4.5 17.5t1.5 18q0 8.5-1 16t-3 15.5l303 173q16-15 36.09-23.5 20.1-8.5 43.07-8.5Q734-308 767-274.75T800-194q0 47.5-33.25 80.75T686-80Zm.04-60q22.96 0 38.46-15.54 15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5Zm-492-286q22.96 0 38.46-15.54 15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5ZM724.5-727.54q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54ZM686-194ZM194-480Zm492-286Z", "M686-80q-47.5 0-80.75-33.25T572-194q0-8 5-34L278-403q-16.28 17.34-37.64 27.17Q219-366 194-366q-47.5 0-80.75-33T80-480q0-48 33.25-81T194-594q24 0 45 9.3 21 9.29 37 25.7l301-173q-2-8-3.5-16.5T572-766q0-47.5 33.25-80.75T686-880q47.5 0 80.75 33.25T800-766q0 47.5-33.25 80.75T686-652q-23.27 0-43.64-9Q622-670 606-685L302-516q3 8 4.5 17.5t1.5 18q0 8.5-1 16t-3 15.5l303 173q16-15 36.09-23.5 20.1-8.5 43.07-8.5Q734-308 767-274.75T800-194q0 47.5-33.25 80.75T686-80Z"], "add": ["M450-450H230q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h220v-220q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v220h220q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H510v220q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-220Z", "M450-450H230q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h220v-220q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v220h220q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H510v220q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-220Z"], "remove": ["M230-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h500q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H230Z", "M230-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h500q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H230Z"], "edit": ["M180-180h44l472-471-44-44-472 471v44Zm-30 60q-13 0-21.5-8.5T120-150v-73q0-12 5-23.5t13-19.5l557-556q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L266-138q-8 8-19.5 13t-23.5 5h-73Zm629-617-41-41 41 41Zm-105 64-22-22 44 44-22-22Z", "M150-120q-13 0-21.5-8.5T120-150v-73q0-12 5-23.5t13-19.5l557-556q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L266-138q-8 8-19.5 13t-23.5 5h-73Zm589-577 40-40-41-41-40 40 41 41Z"], "close": ["M480-438 270-228q-9 9-21 9t-21-9q-9-9-9-21t9-21l210-210-210-210q-9-9-9-21t9-21q9-9 21-9t21 9l210 210 210-210q9-9 21-9t21 9q9 9 9 21t-9 21L522-480l210 210q9 9 9 21t-9 21q-9 9-21 9t-21-9L480-438Z", "M480-438 270-228q-9 9-21 9t-21-9q-9-9-9-21t9-21l210-210-210-210q-9-9-9-21t9-21q9-9 21-9t21 9l210 210 210-210q9-9 21-9t21 9q9 9 9 21t-9 21L522-480l210 210q9 9 9 21t-9 21q-9 9-21 9t-21-9L480-438Z"], "expand": ["M469-358q-5-2-10-7L261-563q-9-9-8.5-21.5T262-606q9-9 21.5-9t21.5 9l175 176 176-176q9-9 21-8.5t21 9.5q9 9 9 21.5t-9 21.5L501-365q-5 5-10 7t-11 2q-6 0-11-2Z", "M469-358q-5-2-10-7L261-563q-9-9-8.5-21.5T262-606q9-9 21.5-9t21.5 9l175 176 176-176q9-9 21-8.5t21 9.5q9 9 9 21.5t-9 21.5L501-365q-5 5-10 7t-11 2q-6 0-11-2Z"], "collapse": ["M480-554 304-378q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l197-197q9-9 21-9t21 9l198 198q9 9 9 21t-9 21q-9 9-21.5 9t-21.5-9L480-554Z", "M480-554 304-378q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l197-197q9-9 21-9t21 9l198 198q9 9 9 21t-9 21q-9 9-21.5 9t-21.5-9L480-554Z"], "sort": ["M150-240q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h180q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h420q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z", "M150-240q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h180q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h420q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"], "filter": ["M430-240q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h100q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H430ZM270-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h420q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H270ZM150-660q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z", "M430-240q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h100q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H430ZM270-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h420q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H270ZM150-660q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"], "grid": ["M180-510q-24.75 0-42.37-17.63Q120-545.25 120-570v-210q0-24.75 17.63-42.38Q155.25-840 180-840h210q24.75 0 42.38 17.62Q450-804.75 450-780v210q0 24.75-17.62 42.37Q414.75-510 390-510H180Zm0 390q-24.75 0-42.37-17.63Q120-155.25 120-180v-210q0-24.75 17.63-42.38Q155.25-450 180-450h210q24.75 0 42.38 17.62Q450-414.75 450-390v210q0 24.75-17.62 42.37Q414.75-120 390-120H180Zm390-390q-24.75 0-42.37-17.63Q510-545.25 510-570v-210q0-24.75 17.63-42.38Q545.25-840 570-840h210q24.75 0 42.38 17.62Q840-804.75 840-780v210q0 24.75-17.62 42.37Q804.75-510 780-510H570Zm0 390q-24.75 0-42.37-17.63Q510-155.25 510-180v-210q0-24.75 17.63-42.38Q545.25-450 570-450h210q24.75 0 42.38 17.62Q840-414.75 840-390v210q0 24.75-17.62 42.37Q804.75-120 780-120H570ZM180-570h210v-210H180v210Zm390 0h210v-210H570v210Zm0 390h210v-210H570v210Zm-390 0h210v-210H180v210Zm390-390Zm0 180Zm-180 0Zm0-180Z", "M180-510q-24.75 0-42.37-17.63Q120-545.25 120-570v-210q0-24.75 17.63-42.38Q155.25-840 180-840h210q24.75 0 42.38 17.62Q450-804.75 450-780v210q0 24.75-17.62 42.37Q414.75-510 390-510H180Zm0 390q-24.75 0-42.37-17.63Q120-155.25 120-180v-210q0-24.75 17.63-42.38Q155.25-450 180-450h210q24.75 0 42.38 17.62Q450-414.75 450-390v210q0 24.75-17.62 42.37Q414.75-120 390-120H180Zm390-390q-24.75 0-42.37-17.63Q510-545.25 510-570v-210q0-24.75 17.63-42.38Q545.25-840 570-840h210q24.75 0 42.38 17.62Q840-804.75 840-780v210q0 24.75-17.62 42.37Q804.75-510 780-510H570Zm0 390q-24.75 0-42.37-17.63Q510-155.25 510-180v-210q0-24.75 17.63-42.38Q545.25-450 570-450h210q24.75 0 42.38 17.62Q840-414.75 840-390v210q0 24.75-17.62 42.37Q804.75-120 780-120H570Z"], "list": ["M350-220h470v-137H350v137ZM140-603h150v-137H140v137Zm0 187h150v-127H140v127Zm0 196h150v-137H140v137Zm210-196h470v-127H350v127Zm0-187h470v-137H350v137ZM140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Z", "M380-160q-12.75 0-21.37-8.63Q350-177.25 350-190v-114q0-12.75 8.63-21.38Q367.25-334 380-334h470q12.75 0 21.38 8.62Q880-316.75 880-304v114q0 12.75-8.62 21.37Q862.75-160 850-160H380ZM110-626q-12.75 0-21.37-8.63Q80-643.25 80-656v-114q0-12.75 8.63-21.38Q97.25-800 110-800h150q12.75 0 21.38 8.62Q290-782.75 290-770v114q0 12.75-8.62 21.37Q272.75-626 260-626H110Zm0 233q-12.75 0-21.37-8.63Q80-410.25 80-423v-113q0-12.75 8.63-21.38Q97.25-566 110-566h150q12.75 0 21.38 8.62Q290-548.75 290-536v113q0 12.75-8.62 21.37Q272.75-393 260-393H110Zm0 233q-12.75 0-21.37-8.63Q80-177.25 80-190v-114q0-12.75 8.63-21.38Q97.25-334 110-334h150q12.75 0 21.38 8.62Q290-316.75 290-304v114q0 12.75-8.62 21.37Q272.75-160 260-160H110Zm270-233q-12.75 0-21.37-8.63Q350-410.25 350-423v-113q0-12.75 8.63-21.38Q367.25-566 380-566h470q12.75 0 21.38 8.62Q880-548.75 880-536v113q0 12.75-8.62 21.37Q862.75-393 850-393H380Zm0-233q-12.75 0-21.37-8.63Q350-643.25 350-656v-114q0-12.75 8.63-21.38Q367.25-800 380-800h470q12.75 0 21.38 8.62Q880-782.75 880-770v114q0 12.75-8.62 21.37Q862.75-626 850-626H380Z"], "stats": ["M128.5-128.63Q120-137.25 120-150v-46q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v46q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q285-137.25 285-150v-206q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v206q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q450-137.25 450-150v-146q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v146q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q615-137.25 615-150v-246q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v246q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q780-137.25 780-150v-366q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v366q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM559.5-499q-11.5 0-22.46-4.7-10.97-4.69-20.04-13.3L400-634 172-407q-9.07 9-21.53 8.5-12.47-.5-21.34-9.5-8.13-9-8.63-21t8.5-21l229-227q9.07-8.87 20.04-12.93Q389-694 400-694t22.34 4.07Q433.68-685.87 442-677l118 118 229-229q9-9 21-9t20.87 9q8.13 9 8.63 21t-8.5 21L602-517q-8 9-19.5 13.5t-23 4.5Z", "M128.5-128.63Q120-137.25 120-150v-46q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v46q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q285-137.25 285-150v-206q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v206q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q450-137.25 450-150v-146q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v146q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q615-137.25 615-150v-246q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v246q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm165 0Q780-137.25 780-150v-366q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v366q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM559.5-499q-11.5 0-22.46-4.7-10.97-4.69-20.04-13.3L400-634 172-407q-9.07 9-21.53 8.5-12.47-.5-21.34-9.5-8.13-9-8.63-21t8.5-21l229-227q9.07-8.87 20.04-12.93Q389-694 400-694t22.34 4.07Q433.68-685.87 442-677l118 118 229-229q9-9 21-9t20.87 9q8.13 9 8.63 21t-8.5 21L602-517q-8 9-19.5 13.5t-23 4.5Z"], "history": ["M477-120q-142 0-243.5-95.5T121-451q-1-12 7.5-21t21.5-9q12 0 20.5 8.5T181-451q11 115 95 193t201 78q127 0 215-89t88-216q0-124-89-209.5T477-780q-68 0-127.5 31T246-667h75q13 0 21.5 8.5T351-637q0 13-8.5 21.5T321-607H172q-13 0-21.5-8.5T142-637v-148q0-13 8.5-21.5T172-815q13 0 21.5 8.5T202-785v76q52-61 123.5-96T477-840q75 0 141 28t115.5 76.5Q783-687 811.5-622T840-482q0 75-28.5 141t-78 115Q684-177 618-148.5T477-120Zm34-374 115 113q9 9 9 21.5t-9 21.5q-9 9-21 9t-21-9L460-460q-5-5-7-10.5t-2-11.5v-171q0-13 8.5-21.5T481-683q13 0 21.5 8.5T511-653v159Z", "M477-120q-142 0-243.5-95.5T121-451q-1-12 7.5-21t21.5-9q12 0 20.5 8.5T181-451q11 115 95 193t201 78q127 0 215-89t88-216q0-124-89-209.5T477-780q-68 0-127.5 31T246-667h75q13 0 21.5 8.5T351-637q0 13-8.5 21.5T321-607H172q-13 0-21.5-8.5T142-637v-148q0-13 8.5-21.5T172-815q13 0 21.5 8.5T202-785v76q52-61 123.5-96T477-840q75 0 141 28t115.5 76.5Q783-687 811.5-622T840-482q0 75-28.5 141t-78 115Q684-177 618-148.5T477-120Zm34-374 115 113q9 9 9 21.5t-9 21.5q-9 9-21 9t-21-9L460-460q-5-5-7-10.5t-2-11.5v-171q0-13 8.5-21.5T481-683q13 0 21.5 8.5T511-653v159Z"], "timer": ["M484-80q-84 0-157.5-32t-128-86.5Q144-253 112-326.5T80-484q0-132 77.5-238T361-868q17-5 31 5t12 27q-7 88 23.5 169.5T521-522q63 63 145 94t170 24q17-2 26.5 13t4.5 32q-40 125-145.5 202T484-80Zm0-60q100 0 182-57t132-145q-90-8-173-41.5T478.5-480Q415-543 382-625.5T341-797q-88 48-144.5 130.5T140-484q0 143.33 100.33 243.67Q340.67-140 484-140Zm-6-340Z", "M484-80q-84 0-157.5-32t-128-86.5Q144-253 112-326.5T80-484q0-132 77.5-238T361-868q17-5 31 5t12 27q-7 88 23.5 169.5T521-522q63 63 145 94t170 24q17-2 26.5 13t4.5 32q-40 125-145.5 202T484-80Z"], "performance": ["M473.5-303.5Q517-305 537-336l179-280q7-11-1.5-19.5T695-637L418-456q-30 20-32 64t21 67q23 23 66.5 21.5ZM478-799q45 0 94.5 12t97.5 39q11 7 15 19.31 4 12.31-4 23.5t-20.5 12.69Q648-691 636-697q-41-22-83.5-32T478-739q-140.48 0-239.24 100.22Q140-538.57 140-396.02 140-351 152.5-305q12.5 46 35.5 85h579q22-36 35-84t13-94q0-35-9-75.5T776-551q-7-11-5.5-24t12.5-20q10.64-8 23.32-4T825-583q23 45 35.5 89.5T875-404q2 60-12 113t-41 98q-12 23-25.5 28t-33.5 5H192q-17 0-33.5-8.5T134-193q-26-48-40-97.5T80-396q0-83 31.5-156.5t85.5-128Q251-735 323.68-767T478-799Zm-9 331Z", "M418-340q25 25 63 23.5t55-27.5l180-271q7-11-1.5-19.5T695-636L424-456q-26 18-28.5 54.5T418-340ZM192-160q-18 0-34-8.5T134-193q-26-48-40-100T80-399q0-83 31.5-156T197-682.5q54-54.5 126.5-86T478-800q83 0 156.5 31.5t128 86Q817-628 848.5-555T880-399q0 54-13 106.5T827-193q-9 16-25 24.5t-34 8.5H192Z"], "privacy": ["M470.12-85q-4.56-1-9.12-3-139-47-220-168.5t-81-266.61V-719q0-19.26 10.88-34.66Q181.75-769.07 199-776l260-97q11-4 21-4t21 4l260 97q17.25 6.93 28.13 22.34Q800-738.26 800-719v195.89Q800-378 719-256.5T499-88q-4.56 2-9.12 3T480-84q-5.32 0-9.88-1Zm9.88-58q115-38 187.5-143.5T740-523v-196l-260-98-260 98v196q0 131 72.5 236.5T480-143Zm0-337Z", "M470.5-85q-4.5-1-9.5-3-139-47-220-168.5T160-523v-196q0-19 11-34.5t28-22.5l260-97q11-4 21-4t21 4l260 97q17 7 28 22.5t11 34.5v196q0 145-81 266.5T499-88q-5 2-9.5 3t-9.5 1q-5 0-9.5-1Z"], "import": ["M452-403v171q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63 8.5-8.62 8.5-21.37v-171l61 61q3 3 15-2t22.5-9q10.5-4 14.5-3.5T615-342q9-9 8.5-21t-9.5-21L501-494q-5-5-10.13-7-5.14-2-11-2-5.87 0-10.87 2-5 2-10 7L347-382q-9 9-9 21t9 21.39q9 8.61 21 8.61t21-9l63-63ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h336q12.44 0 23.72 5T599-862l183 183q8 8 13 19.28 5 11.28 5 23.72v496q0 24-18 42t-42 18H220Zm331-584v-156H220v680h520v-494H581q-12.75 0-21.37-8.63Q551-651.25 551-664ZM220-820v186-186 680-680Z", "M452-403v171q0 13 8.5 21.5T482-202q13 0 21.5-8.5T512-232v-171l61 61q3 3 15-2t22.5-9q10.5-4 14.5-3.5T615-342q9-9 8.5-21t-9.5-21L501-494q-5-5-10-7t-11-2q-6 0-11 2t-10 7L347-382q-9 9-9 21t9 21q9 9 21 9t21-9l63-63ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h336q12 0 23.5 5t19.5 13l183 183q8 8 13 19.5t5 23.5v496q0 24-18 42t-42 18H220Zm331-584q0 13 8.5 21.5T581-634h159L551-820v156Z"], "export": ["m700-238-53-53q-9-9-21-9t-21 9q-9 9-9 21t9 21l104 104q9 9 21 9t21-9l104-104q9-9 9-21t-9-21q-9-9-21-9t-21 9l-53 53v-151q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v151ZM610-60h240q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5Q880-17 871.38-8.5 862.75 0 850 0H610q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32Q597.25-60 610-60ZM220-160q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h281q12.44 0 23.72 5T544-862l198 198q8 8 13 19.28 5 11.28 5 23.72v112q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-111H545q-18.75 0-31.87-13.13Q500-646.25 500-665v-155H220v600h270q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H220Zm0-60v-600 600Z", "M709-145 605-249q-9-9-9-21t9-21q9-9 21-9t21 9l53 53v-151q0-13 8.5-21.5T730-419q13 0 21.5 8.5T760-389v151l53-53q9-9 21-9t21 9q9 9 9 21t-9 21L751-145q-9 9-21 9t-21-9ZM610 0q-13 0-21.5-8.5T580-30q0-13 8.5-21.5T610-60h240q13 0 21.5 8.5T880-30q0 13-8.5 21.5T850 0H610ZM220-160q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h281q12 0 23.5 5t19.5 13l198 198q8 8 13 19.5t5 23.5v112q0 13-8.5 21.5T730-479H580q-25 0-42.5 17.5T520-419v229q0 13-8.5 21.5T490-160H220Zm325-460h155L500-820l200 200-200-200v155q0 19 13 32t32 13Z"], "reset": ["M418-126q-111-21-184.5-109T160-439q0-71 30-134t85-107q8-6 19-5.5t19 8.5q10 10 9 23t-13 23q-42 35-65.5 85.5T220-439q0 94 58 163.5T425-186q11 2 18.5 11t7.5 20q0 14-10 22.5t-23 6.5Zm126 0q-13 2-23-6.5T511-155q0-11 7.5-20t18.5-11q90-20 147-89.5T741-439q0-109-75.5-184.5T481-699h-20l39 39q8 8 8 21t-8 21q-9 9-22 9t-21-9l-91-90q-5-5-7-10t-2-11q0-6 2-11t7-10l91-91q8-8 21-8t22 8q8 9 8 22t-8 21l-39 39h20q134 0 227 93.5T801-439q0 116-73 204T544-126Z", "M418-126q-111-21-184.5-109T160-439q0-71 30-134t85-107q8-6 19-5.5t19 8.5q10 10 9 23t-13 23q-42 35-65.5 85.5T220-439q0 94 58 163.5T425-186q11 2 18.5 11t7.5 20q0 14-10 22.5t-23 6.5Zm126 0q-13 2-23-6.5T511-155q0-11 7.5-20t18.5-11q90-20 147-89.5T741-439q0-109-75.5-184.5T481-699h-20l39 39q8 8 8 21t-8 21q-9 9-22 9t-21-9l-91-90q-5-5-7-10t-2-11q0-6 2-11t7-10l91-91q8-8 21-8t22 8q8 9 8 22t-8 21l-39 39h20q134 0 227 93.5T801-439q0 116-73 204T544-126Z"], "help": ["M511-258.03q11-11.03 11-27T510.97-312q-11.03-11-27-11T457-311.97q-11 11.03-11 27T457.03-258q11.03 11 27 11T511-258.03ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Zm2.77-180Q513-660 536-641.5q23 18.5 23 47.2 0 26.3-15.65 45.73Q527.7-529.14 508-512q-23 19-40 42.38-17 23.39-17 52.62 0 11 8.4 17.5T479-393q12 0 19.88-8 7.87-8 10.12-20 3-21 16-38t30.23-30.78Q580-510 596-537q16-27 16-58.61 0-50.39-37.5-83.89T485.55-713Q450-713 417-698t-54 44q-7 10-6.5 21.5t9.47 18.5q11.41 8 23.65 5 12.23-3 20.38-14 12.75-17.9 31.88-27.45Q461-660 482.77-660Z", "M511-258.03q11-11.03 11-27T510.97-312q-11.03-11-27-11T457-311.97q-11 11.03-11 27T457.03-258q11.03 11 27 11T511-258.03ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm2.5-580Q513-660 536-641.5q23 18.5 23 47.2 0 26.3-15.65 45.73Q527.7-529.14 508-512q-23 19-40 42.38-17 23.39-17 52.62 0 11 8.4 17.5T479-393q12 0 19.88-8 7.87-8 10.12-20 3-21 16-38t30.23-30.78Q580-510 596-537q16-27 16-58.61 0-50.39-37.5-83.89T485.55-713Q450-713 417-698t-54 44q-7 10-6.5 21.5t9.47 18.5q11.41 8 23.65 5 12.23-3 20.38-14 12.75-17.9 31.88-27.45Q461-660 482.77-660Z"], "diagnostics": ["M480-120q-65.37 0-121.18-31Q303-182 276-240h-86q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h62q-7-26-7-52.67V-406h-56q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h56q0-29 .5-57.5T254-580h-64q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h90q14-28 37-49t51-35l-57-56q-8-8-8-19.79 0-11.78 8.42-20.35 7.72-7.86 19.65-7.86t19.93 8l74 74q27.67-10 56.34-10Q510-756 538-746l74-74q8-8 19.79-8 11.78 0 20.35 8.42 7.86 7.72 7.86 19.65T652-780l-56 56q28 14 49.4 35.67Q666.8-666.67 683-640h88q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-65q9 28 8.5 56.67-.5 28.66-.5 57.33h57q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-57q0 27 .5 53.5T708-300h63q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-86q-26 59-82.45 89.5Q546.11-120 480-120Zm.16-60Q552-180 603-230.5T654-353v-167q0-72-51.16-122.5t-123-50.5Q408-693 357-642.5T306-520v167q0 72 51.16 122.5t123 50.5ZM430-320h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H430q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-173h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H430q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm50.5 57h-.5.5-.5.5-.5.5-.5.5Z", "M480-120q-65.37 0-121.18-31Q303-182 276-240h-86q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h62q-7-26-7-52.67V-406h-56q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h56q0-29 .5-57.5T254-580h-64q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h90q14-28 37-49t51-35l-57-56q-8-8-8-19.79 0-11.78 8.42-20.35 7.72-7.86 19.65-7.86t19.93 8l74 74q27.67-10 56.34-10Q510-756 538-746l74-74q8-8 19.79-8 11.78 0 20.35 8.42 7.86 7.72 7.86 19.65T652-780l-56 56q28 14 49.4 35.67Q666.8-666.67 683-640h88q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-65q9 28 8.5 56.67-.5 28.66-.5 57.33h57q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-57q0 27 .5 53.5T708-300h63q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-86q-26 59-82.45 89.5Q546.11-120 480-120Zm-50-200h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H430q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-173h100q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H430q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Z"], "colors": ["M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-85 32-158t87.5-127q55.5-54 130-84.5T489-880q79 0 150 26.5T763.5-780q53.5 47 85 111.5T880-527q0 108-63 170.5T650-294h-75q-18 0-31 14t-13 31q0 27 14.5 46t14.5 44q0 38-21 58.5T480-80Zm0-400Zm-198 11q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm126-170q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm214 0q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm131 170q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15ZM480-140q11 0 15.5-4.5T500-159q0-14-14.5-26T471-238q0-46 30-81t76-35h73q76 0 123-44.5T820-527q0-132-100-212.5T489-820q-146 0-247.5 98.5T140-480q0 141 99.5 240.5T480-140Z", "M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-84 32-157t87.5-127q55.5-54 130-85T489-880q79 0 150 26.5T763.5-780q53.5 47 85 111.5T880-527q0 108-63 170.5T650-294h-75q-18 0-31 14t-13 31q0 20 14.5 38t14.5 43q0 26-24.5 57T480-80ZM282-469q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm126-170q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm214 0q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm131 170q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Z"], "typography": ["M304.5-174.58Q290-189.17 290-210v-490H130q-20.83 0-35.42-14.62Q80-729.24 80-750.12 80-771 94.58-785.5 109.17-800 130-800h420q20.83 0 35.42 14.62Q600-770.76 600-749.88q0 20.88-14.58 35.38Q570.83-700 550-700H390v490q0 20.83-14.62 35.42Q360.76-160 339.88-160q-20.88 0-35.38-14.58Zm360 0Q650-189.17 650-210v-290h-80q-20.83 0-35.42-14.62Q520-529.24 520-550.12q0-20.88 14.58-35.38Q549.17-600 570-600h260q20.83 0 35.42 14.62Q880-570.76 880-549.88q0 20.88-14.58 35.38Q850.83-500 830-500h-80v290q0 20.83-14.62 35.42Q720.76-160 699.88-160q-20.88 0-35.38-14.58Z", "M304.5-174.58Q290-189.17 290-210v-490H130q-20.83 0-35.42-14.62Q80-729.24 80-750.12 80-771 94.58-785.5 109.17-800 130-800h420q20.83 0 35.42 14.62Q600-770.76 600-749.88q0 20.88-14.58 35.38Q570.83-700 550-700H390v490q0 20.83-14.62 35.42Q360.76-160 339.88-160q-20.88 0-35.38-14.58Zm360 0Q650-189.17 650-210v-290h-80q-20.83 0-35.42-14.62Q520-529.24 520-550.12q0-20.88 14.58-35.38Q549.17-600 570-600h260q20.83 0 35.42 14.62Q880-570.76 880-549.88q0 20.88-14.58 35.38Q850.83-500 830-500h-80v290q0 20.83-14.62 35.42Q720.76-160 699.88-160q-20.88 0-35.38-14.58Z"], "navigation": ["m330-311 213-66q14-5 24-15t15-24l66-213q3-8.64-3.5-15.32T629-648l-213 66q-14 5-24 15t-15 24l-66 213q-3 8.64 3.5 15.32T330-311Zm149.76-129q-16.76 0-28.26-11.74-11.5-11.73-11.5-28.5 0-16.76 11.74-28.26 11.73-11.5 28.5-11.5 16.76 0 28.26 11.74 11.5 11.73 11.5 28.5 0 16.76-11.74 28.26-11.73 11.5-28.5 11.5Zm.51 360q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.22-60Q622-140 721-239.49q99-99.48 99-241Q820-622 721-721t-240.51-99q-141.52 0-241 99Q140-622 140-480.49q0 141.52 99.49 241 99.48 99.49 241 99.49ZM480-480Z", "m330-311 213-66q14-5 24-15t15-24l66-213q3-9-3.5-15.5T629-648l-213 66q-14 5-24 15t-15 24l-66 213q-3 9 3.5 15.5T330-311Zm150-129q-17 0-28.5-11.5T440-480q0-17 11.5-28.5T480-520q17 0 28.5 11.5T520-480q0 17-11.5 28.5T480-440Zm0 360q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Z"], "album": ["M480-316q70 0 120-47.5T650-480q0-71-49.5-120.5T480-650q-69 0-116.5 50T316-480q0 69 47.5 116.5T480-316Zm-28.5-135.5Q440-463 440-480t11.5-28.5Q463-520 480-520t28.5 11.5Q520-497 520-480t-11.5 28.5Q497-440 480-440t-28.5-11.5ZM480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm0-60q142 0 241-99.5T820-480q0-142-99-241t-241-99q-141 0-240.5 99T140-480q0 141 99.5 240.5T480-140Zm0-340Z", "M480-316q70 0 120-47.5T650-480q0-71-49.5-120.5T480-650q-69 0-116.5 50T316-480q0 69 47.5 116.5T480-316Zm-28.5-135.5Q440-463 440-480t11.5-28.5Q463-520 480-520t28.5 11.5Q520-497 520-480t-11.5 28.5Q497-440 480-440t-28.5-11.5ZM480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Z"], "artist": ["M616-189q-29-29-29-76t29-76q29-29 76-29 17 0 31 4t25 12v-176q0-12.75 8.63-21.38Q765.25-560 778-560h72q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-53v235q0 47-29 76t-76 29q-47 0-76-29Zm-506 29q-12.75 0-21.37-8.63Q80-177.25 80-190v-64q0-32 17-61.5t51-44.5q75-33 133.39-46.5Q339.78-420 400-420q35 0 68.5 4.5T537-402q16 5 21 15.38t3 21.5Q559-354 550-347q-9 7-22 3-29-8-61.21-12-32.22-4-66.79-4-58 0-109 11t-119 43q-16 8-24 22.5t-8 29.5v34h372q15 0 22.5 9.32t7.5 20.5q0 11.18-7.75 20.68T511-160H110Zm182-363q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42Zm172.5-43.5Q490-592 490-631t-25.5-64.5Q439-721 400-721t-64.5 25.5Q310-670 310-631t25.5 64.5Q361-541 400-541t64.5-25.5ZM400-631Zm0 411Z", "M616-189q-29-29-29-76t29-76q29-29 76-29 17 0 31 4t25 12v-176q0-13 8.5-21.5T778-560h72q13 0 21.5 8.5T880-530q0 13-8.5 21.5T850-500h-53v235q0 47-29 76t-76 29q-47 0-76-29ZM292-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM110-160q-13 0-21.5-8.5T80-190v-64q0-32 17-61.5t51-44.5q75-33 133.5-46.5T400-420q37 0 72 4.5t71 15.5q13 4 16.5 17t-5.5 24q-17 23-25.5 48.5T520-259q0 16 3 32.5t11 30.5q6 13 0 24.5T515-160H110Z"], "playlist": ["M267-454h301q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H267q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-129h301q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H267q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5ZM140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Zm0-60h680v-520H140v520Zm0 0v-520 520Z", "M267-454h301q13 0 21.5-8.5T598-484q0-13-8.5-21.5T568-514H267q-13 0-21.5 8.5T237-484q0 13 8.5 21.5T267-454Zm0-129h301q13 0 21.5-8.5T598-613q0-13-8.5-21.5T568-643H267q-13 0-21.5 8.5T237-613q0 13 8.5 21.5T267-583ZM140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Z"], "homePage": ["M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h270v-600H180v600Zm330 0h270v-301H510v301Zm0-361h270v-239H510v239Z", "M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h210q24.75 0 42.38 17.62Q450-804.75 450-780v600q0 24.75-17.62 42.37Q414.75-120 390-120H180Zm390 0q-24.75 0-42.37-17.63Q510-155.25 510-180v-241q0-24.75 17.63-42.38Q545.25-481 570-481h210q24.75 0 42.38 17.62Q840-445.75 840-421v241q0 24.75-17.62 42.37Q804.75-120 780-120H570Zm0-421q-24.75 0-42.37-17.63Q510-576.25 510-601v-179q0-24.75 17.63-42.38Q545.25-840 570-840h210q24.75 0 42.38 17.62Q840-804.75 840-780v179q0 24.75-17.62 42.37Q804.75-541 780-541H570Z"], "dock": ["M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm0-207v147h600v-147H180Zm0-60h600v-393H180v393Zm0 60v147-147Z", "M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm0-267h600v-393H180v393Z"], "center": ["M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm453-60h147v-600H633v600Zm-60 0v-600H180v600h393Zm60 0h147-147Z", "M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm393-60v-600H180v600h393Z"], "accessibility": ["M428.5-755.5Q407-777 407-807t21.5-51.5Q450-880 480-880t51.5 21.5Q553-837 553-807t-21.5 51.5Q510-734 480-734t-51.5-21.5ZM373-110v-503q-58-5-113.5-11.5T153-642q-14-3-21-14t-4-24q3-13 15-19t26-3q76 16 152 22.5t159 6.5q83 0 159-6.5T791-702q14-3 26 3t15 19q3 13-4 24t-21 14q-51 11-106.5 17.5T587-613v503q0 13-8.5 21.5T557-80q-13 0-21.5-8.5T527-110v-230h-94v230q0 13-8.5 21.5T403-80q-13 0-21.5-8.5T373-110Z", "M428.5-755.5Q407-777 407-807t21.5-51.5Q450-880 480-880t51.5 21.5Q553-837 553-807t-21.5 51.5Q510-734 480-734t-51.5-21.5ZM373-110v-503q-58-5-113.5-11.5T153-642q-14-3-21-14t-4-24q3-13 15-19t26-3q76 16 152 22.5t159 6.5q83 0 159-6.5T791-702q14-3 26 3t15 19q3 13-4 24t-21 14q-51 11-106.5 17.5T587-613v503q0 13-8.5 21.5T557-80q-13 0-21.5-8.5T527-110v-230h-94v230q0 13-8.5 21.5T403-80q-13 0-21.5-8.5T373-110Z"], "keyboard": ["M140-200q-24 0-42-18.5T80-260v-440q0-24 18-42t42-18h680q24 0 42 18t18 42v440q0 23-18 41.5T820-200H140Zm0-60h680v-440H140v440Zm190-65h300q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H330q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm-190 65v-440 440Zm114.5-323.68q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm-494 125q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Z", "M140-200q-24 0-42-18.5T80-260v-440q0-24 18-42t42-18h680q24 0 42 18t18 42v440q0 23-18 41.5T820-200H140Zm190-125h300q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H330q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm-75.5-258.68q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm-494 125q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm124 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Zm123 0q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68Z"], "storage": ["M480-120q-151 0-255.5-46.5T120-280v-400q0-66 105.5-113T480-840q149 0 254.5 47T840-680v400q0 67-104.5 113.5T480-120Zm0-488q86 0 176.5-26.5T773-694q-27-32-117.5-59T480-780q-88 0-177 26t-117 60q28 35 116 60.5T480-608Zm-1 214q42 0 84-4.5t80.5-13.5q38.5-9 73.5-22t63-29v-155q-29 16-64 29t-74 22q-39 9-80 14t-83 5q-42 0-84-5t-80.5-14q-38.5-9-73-22T180-618v155q27 16 61 29t72.5 22q38.5 9 80.5 13.5t85 4.5Zm1 214q48 0 99-8.5t93.5-22.5q42.5-14 72-31t35.5-35v-125q-28 16-63 28.5T643.5-352q-38.5 9-80 13.5T479-334q-43 0-85-4.5T313.5-352q-38.5-9-72.5-21.5T180-402v126q5 17 34 34.5t72 31q43 13.5 94 22t100 8.5Z", "M740.5-569Q840-618 840-680q0-63-99.5-111.5T480-840q-161 0-260.5 48.5T120-680q0 62 99.5 111T480-520q161 0 260.5-49ZM592-428.5q62-8.5 117.5-26.5t93-46.5Q840-530 840-570v100q0 40-37.5 68.5t-93 46.5Q654-337 592-328.5T480.5-320q-49.5 0-112-8.5t-118-27q-55.5-18.5-93-47T120-470v-100q0 39 37.5 67.5t93 47q55.5 18.5 118 27t112 8.5q49.5 0 111.5-8.5Zm0 200q62-8.5 117.5-26.5t93-46.5Q840-330 840-370v100q0 40-37.5 68.5t-93 46.5Q654-137 592-128.5T480.5-120q-49.5 0-112-8.5t-118-27q-55.5-18.5-93-47T120-270v-100q0 39 37.5 67.5t93 47q55.5 18.5 118 27t112 8.5q49.5 0 111.5-8.5Z"], "language": ["m584-197-38 98q-3 8-10.5 13.5T519-80q-16 0-25-13t-3-28l160-415q4-11 13.5-17.5T685-560h29q11 0 20.5 6.5T748-536l160 415q6 15-3 28t-25 13q-10 0-17.5-5.5T852-100l-38-97H584ZM363-401 183-222q-9 8-21 8.5t-21-8.5q-9-9-9-21t9-21l180-180q-51-53-85.5-107.5T183-660h65q16 43 43.5 85t72.5 88q46-48 85-117.5T505-740H70q-13 0-21.5-8.5T40-770q0-13 8.5-21.5T70-800h260v-50q0-13 8.5-21.5T360-880q13 0 21.5 8.5T390-850v50h260q13 0 21.5 8.5T680-770q0 13-8.5 21.5T650-740h-83q-17 78-61.5 159.5T406-443l102 104-24 63-121-125Zm242 149h188l-94-248-94 248Z", "m584-197-38 98q-3 8-10.5 13.5T519-80q-16 0-25-13t-3-28l160-415q4-11 13.5-17.5T685-560h29q11 0 20.5 6.5T748-536l160 415q6 15-3 28t-25 13q-10 0-17.5-5.5T852-100l-38-97H584ZM363-401 183-222q-9 8-21 8.5t-21-8.5q-9-9-9-21t9-21l180-180q-51-53-85.5-107.5T183-660h65q16 43 43.5 85t72.5 88q46-48 85-117.5T505-740H70q-13 0-21.5-8.5T40-770q0-13 8.5-21.5T70-800h260v-50q0-13 8.5-21.5T360-880q13 0 21.5 8.5T390-850v50h260q13 0 21.5 8.5T680-770q0 13-8.5 21.5T650-740h-83q-17 78-61.5 159.5T406-443l102 104-24 63-121-125Zm242 149h188l-94-248-94 248Z"], "info": ["M504.5-288.63q8.5-8.62 8.5-21.37v-180q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v180q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm-1-314.57q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z", "M504.5-288.63q8.5-8.62 8.5-21.37v-180q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v180q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm-1-314.57q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Z"], "focus": ["M180-120q-24 0-42-18t-18-42v-142q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v142h142q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180Zm600 0H638q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h142v-142q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v142q0 24-18 42t-42 18ZM120-638v-142q0-24 18-42t42-18h142q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v142q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37Zm660 0v-142H638q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h142q24 0 42 18t18 42v142q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37ZM347.5-347.5Q293-402 293-480t54.5-132.5Q402-667 480-667t132.5 54.5Q667-558 667-480t-54.5 132.5Q558-293 480-293t-132.5-54.5Zm223-42Q607-426 607-480t-36.5-90.5Q534-607 480-607t-90.5 36.5Q353-534 353-480t36.5 90.5Q426-353 480-353t90.5-36.5ZM480-480Z", "M347.5-347.5Q293-402 293-480t54.5-132.5Q402-667 480-667t132.5 54.5Q667-558 667-480t-54.5 132.5Q558-293 480-293t-132.5-54.5ZM180-120q-24 0-42-18t-18-42v-142q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v142h142q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180Zm600 0H638q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h142v-142q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v142q0 24-18 42t-42 18ZM120-638v-142q0-24 18-42t42-18h142q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v142q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37Zm660 0v-142H638q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h142q24 0 42 18t18 42v142q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37Z"], "goals": ["M260-429v279q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-620q0-12.75 8.63-21.38Q217.25-800 230-800h289q10.5 0 18.75 6.5T548-776l14 62h208q12.75 0 21.38 8.62Q800-696.75 800-684v310q0 12.75-8.62 21.37Q782.75-344 770-344H568q-10.5 0-18.75-6T539-367l-14-62H260Zm335 25h145v-250H535q-10.5 0-18.75-6.5T506-678l-14-62H260v251h292q10.5 0 18.75 6T581-466l14 62Zm-95-168Z", "M260-429v279q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-620q0-12.75 8.63-21.38Q217.25-800 230-800h289q10.5 0 18.75 6.5T548-776l14 62h208q12.75 0 21.38 8.62Q800-696.75 800-684v310q0 12.75-8.62 21.37Q782.75-344 770-344H568q-10.5 0-18.75-6T539-367l-14-62H260Z"], "audio": ["M435.5-128.63Q427-137.25 427-150v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v53h323q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H487v52q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-202q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h187q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm165.5-174.63Q307-385.25 307-398v-52H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h157v-54q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v166q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM457-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H457Zm144.5-173.63Q593-632.25 593-645v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v52h157q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H653v53q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-698q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z", "M435.5-128.63Q427-137.25 427-150v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v53h323q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H487v52q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-202q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h187q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm165.5-174.63Q307-385.25 307-398v-52H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h157v-54q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v166q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM457-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H457Zm144.5-173.63Q593-632.25 593-645v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v52h157q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H653v53q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-698q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"], "check": ["m378-332 363-363q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L399-267q-9 9-21 9t-21-9L175-449q-9-9-8.5-21.5T176-492q9-9 21.5-9t21.5 9l159 160Z", "m378-332 363-363q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L399-267q-9 9-21 9t-21-9L175-449q-9-9-8.5-21.5T176-492q9-9 21.5-9t21.5 9l159 160Z"], "more": ["M207.86-432Q188-432 174-446.14t-14-34Q160-500 174.14-514t34-14Q228-528 242-513.86t14 34Q256-460 241.86-446t-34 14Zm272 0Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm272 0Q732-432 718-446.14t-14-34Q704-500 718.14-514t34-14Q772-528 786-513.86t14 34Q800-460 785.86-446t-34 14Z", "M207.86-432Q188-432 174-446.14t-14-34Q160-500 174.14-514t34-14Q228-528 242-513.86t14 34Q256-460 241.86-446t-34 14Zm272 0Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm272 0Q732-432 718-446.14t-14-34Q704-500 718.14-514t34-14Q772-528 786-513.86t14 34Q800-460 785.86-446t-34 14Z"], "chevronRight": ["M530-481 353-658q-9-9-8.5-21t9.5-21q9-9 21.5-9t21.5 9l198 198q5 5 7 10t2 11q0 6-2 11t-7 10L396-261q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l176-176Z", "M530-481 353-658q-9-9-8.5-21t9.5-21q9-9 21.5-9t21.5 9l198 198q5 5 7 10t2 11q0 6-2 11t-7 10L396-261q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l176-176Z"], "openNew": ["M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h249q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v600h600v-249q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v249q0 24-18 42t-42 18H180Zm600-617L403-360q-9 9-21 8.5t-21-9.5q-9-9-9-21t9-21l377-377H549q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h261q12.75 0 21.38 8.62Q840-822.75 840-810v261q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-188Z", "M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h249q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v600h600v-249q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v249q0 24-18 42t-42 18H180Zm600-617L403-360q-9 9-21 8.5t-21-9.5q-9-9-9-21t9-21l377-377H549q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h261q12.75 0 21.38 8.62Q840-822.75 840-810v261q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-188Z"], "clock": ["M513-492v-171q0-13-8.5-21.5T483-693q-13 0-21.5 8.5T453-663v183q0 6 2 11t6 10l144 149q9 10 22.5 9.5T650-310q9-9 9-22t-9-22L513-492ZM480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-82 31.5-155t86-127.5Q252-817 325-848.5T480-880q82 0 155 31.5t127.5 86Q817-708 848.5-635T880-480q0 82-31.5 155t-86 127.5Q708-143 635-111.5T480-80Zm0-400Zm0 340q140 0 240-100t100-240q0-140-100-240T480-820q-140 0-240 100T140-480q0 140 100 240t240 100Z", "M513-492v-171q0-13-8.5-21.5T483-693q-13 0-21.5 8.5T453-663v183q0 6 2 11t6 10l144 149q9 10 22.5 9.5T650-310q9-9 9-22t-9-22L513-492ZM480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-82 31.5-155t86-127.5Q252-817 325-848.5T480-880q82 0 155 31.5t127.5 86Q817-708 848.5-635T880-480q0 82-31.5 155t-86 127.5Q708-143 635-111.5T480-80Z"], "general": ["M435.5-128.63Q427-137.25 427-150v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v53h323q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H487v52q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-202q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h187q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm165.5-174.63Q307-385.25 307-398v-52H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h157v-54q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v166q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM457-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H457Zm144.5-173.63Q593-632.25 593-645v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v52h157q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H653v53q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-698q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z", "M435.5-128.63Q427-137.25 427-150v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v53h323q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H487v52q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-202q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h187q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm165.5-174.63Q307-385.25 307-398v-52H150q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h157v-54q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v166q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM457-450q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H457Zm144.5-173.63Q593-632.25 593-645v-165q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v52h157q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H653v53q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM150-698q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h353q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"], "appearance": ["M324-111.5Q251-143 197-197t-85.5-127Q80-397 80-480t31.5-156Q143-709 197-763t127-85.5Q397-880 480-880t156 31.5Q709-817 763-763t85.5 127Q880-563 880-480t-31.5 156Q817-251 763-197t-127 85.5Q563-80 480-80t-156-31.5ZM500-140q137-10 228.5-106T820-480q0-138-91.5-234T500-820v680Z", "M324-111.5Q251-143 197-197t-85.5-127Q80-397 80-480t31.5-156Q143-709 197-763t127-85.5Q397-880 480-880t156 31.5Q709-817 763-763t85.5 127Q880-563 880-480t-31.5 156Q817-251 763-197t-127 85.5Q563-80 480-80t-156-31.5ZM500-140q137-10 228.5-106T820-480q0-138-91.5-234T500-820v680Z"], "presets": ["m152-145-23-7q-32-14-43.5-48t6.5-67l60-136v258Zm186 78q-34 0-58-24t-24-58v-207l92 262q2 8 6 14t10 13h-26Zm188-24q-21 9-44-4t-33-36L258-650q-10-23 2-45t37-32l318-115q23-8 45 4t32 36l191 513q7 25-3 49t-35 33L526-91Zm-61-504q9-9 9-21t-9-21q-9-9-21-9t-21 9q-9 9-9 21t9 21q9 9 21 9t21-9Zm42 446 318-116-191-519-318 115 191 520ZM316-669l318-115-318 115Z", "m152-145-23-7q-32-14-43.5-48t6.5-67l60-136v258Zm186 78q-34 0-58-24t-24-58v-207l92 262q2 8 6 14t10 13h-26Zm188-24q-21 9-44-4t-33-36L258-650q-10-23 2-45t37-32l318-115q23-8 45 4t32 36l191 513q7 25-3 49t-35 33L526-91Zm-61-504q9-9 9-21t-9-21q-9-9-21-9t-21 9q-9 9-9 21t9 21q9 9 21 9t21-9Z"], "queueAuto": ["M150-330q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h246q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-165q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-165q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm536 522q-4 3-8 3.5t-8-1.5q-4-2-6-5.6-2-3.6-2-8.4v-262q0-4.8 2-8.4 2-3.6 6-5.6 4-2 8-1.5t8 3.5l178 131q3.33 2 4.67 5 1.33 3 1.33 7t-1.33 7q-1.34 3-4.67 5L686-138Z", "M150-330q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h246q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-165q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-165q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h413q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm536 522q-4 3-8 3.5t-8-1.5q-4-2-6-5.6-2-3.6-2-8.4v-262q0-4.8 2-8.4 2-3.6 6-5.6 4-2 8-1.5t8 3.5l178 131q3.33 2 4.67 5 1.33 3 1.33 7t-1.33 7q-1.34 3-4.67 5L686-138Z"], "warning": ["M92-120q-9 0-15.5-4T66-135q-4-7-4.5-14.5T66-165l388-670q5-8 11.5-11.5T480-850q8 0 14.5 3.5T506-835l388 670q5 8 4.5 15.5T894-135q-4 7-10.5 11t-15.5 4H92Zm52-60h672L480-760 144-180Zm361.5-65.5Q514-254 514-267t-8.5-21.5Q497-297 484-297t-21.5 8.5Q454-280 454-267t8.5 21.5Q471-237 484-237t21.5-8.5Zm0-111Q514-365 514-378v-164q0-13-8.5-21.5T484-572q-13 0-21.5 8.5T454-542v164q0 13 8.5 21.5T484-348q13 0 21.5-8.5ZM480-470Z", "M92-120q-9 0-15.5-4T66-135q-4-7-4.5-14.5T66-165l388-670q5-8 11.5-11.5T480-850q8 0 14.5 3.5T506-835l388 670q5 8 4.5 15.5T894-135q-4 7-10.5 11t-15.5 4H92Zm413.5-125.5Q514-254 514-267t-8.5-21.5Q497-297 484-297t-21.5 8.5Q454-280 454-267t8.5 21.5Q471-237 484-237t21.5-8.5Zm0-111Q514-365 514-378v-164q0-13-8.5-21.5T484-572q-13 0-21.5 8.5T454-542v164q0 13 8.5 21.5T484-348q13 0 21.5-8.5Z"], "error": ["M503.5-289.48q9.5-9.48 9.5-23.5t-9.48-23.52q-9.48-9.5-23.5-9.5t-23.52 9.48q-9.5 9.48-9.5 23.5t9.48 23.52q9.48 9.5 23.5 9.5t23.52-9.48Zm1-152.15q8.5-8.62 8.5-21.37v-193q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v193q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z", "M503.5-289.48q9.5-9.48 9.5-23.5t-9.48-23.52q-9.48-9.5-23.5-9.5t-23.52 9.48q-9.5 9.48-9.5 23.5t9.48 23.52q9.48 9.5 23.5 9.5t23.52-9.48Zm1-152.15q8.5-8.62 8.5-21.37v-193q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v193q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Z"], "refresh": ["M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-99q0-13 8.5-21.5T770-800q13 0 21.5 8.5T800-770v194q0 13-8.5 21.5T770-546H576q-13 0-21.5-8.5T546-576q0-13 8.5-21.5T576-606h138q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q75 0 140-39.5T717-366q5-11 16.5-16.5t22.5-.5q12 5 16 16.5t-1 23.5q-39 84-117.5 133.5T480-160Z", "M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-99q0-13 8.5-21.5T770-800q13 0 21.5 8.5T800-770v194q0 13-8.5 21.5T770-546H576q-13 0-21.5-8.5T546-576q0-13 8.5-21.5T576-606h138q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q75 0 140-39.5T717-366q5-11 16.5-16.5t22.5-.5q12 5 16 16.5t-1 23.5q-39 84-117.5 133.5T480-160Z"], "delete": ["M261-120q-24.75 0-42.37-17.63Q201-155.25 201-180v-570h-11q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h158q0-13 8.63-21.5 8.62-8.5 21.37-8.5h204q12.75 0 21.38 8.62Q612-822.75 612-810h158q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-11v570q0 24.75-17.62 42.37Q723.75-120 699-120H261Zm438-630H261v570h438v-570ZM418.5-274.63q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm166 0q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63ZM261-750v570-570Z", "M261-120q-24.75 0-42.37-17.63Q201-155.25 201-180v-570h-11q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h158q0-13 8.63-21.5 8.62-8.5 21.37-8.5h204q12.75 0 21.38 8.62Q612-822.75 612-810h158q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-11v570q0 24.75-17.62 42.37Q723.75-120 699-120H261Zm157.5-154.63q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm166 0q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Z"], "copy": ["M300-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h440q24 0 42 18t18 42v560q0 24-18 42t-42 18H300Zm0-60h440v-560H300v560ZM180-80q-24 0-42-18t-18-42v-590q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v590h470q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32Q662.75-80 650-80H180Zm120-180v-560 560Z", "M300-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h440q24 0 42 18t18 42v560q0 24-18 42t-42 18H300ZM180-80q-24 0-42-18t-18-42v-590q0-13 8.5-21.5T150-760q13 0 21.5 8.5T180-730v590h470q13 0 21.5 8.5T680-110q0 13-8.5 21.5T650-80H180Z"], "explicit": ["M426-340v-106h137q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H426v-107h137q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H396q-12.75 0-21.37 8.62Q366-655.75 366-643v333q0 12.75 8.63 21.37Q383.25-280 396-280h167q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H426ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm0-600v600-600Z", "M426-340v-106h137q13 0 21.5-8.5T593-476q0-13-8.5-21.5T563-506H426v-107h137q13 0 21.5-8.5T593-643q0-13-8.5-21.5T563-673H396q-13 0-21.5 8.5T366-643v333q0 13 8.5 21.5T396-280h167q13 0 21.5-8.5T593-310q0-13-8.5-21.5T563-340H426ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Z"], "verified": ["m437-433-73-76q-9-10-22-10t-23 9q-10 10-10 23t10 23l97 96q9 9 21 9t21-9l183-182q9-9 9-22t-10-22q-9-8-21.5-7.5T598-593L437-433ZM332-84l-62-106-124-25q-11-2-18.5-12t-5.5-21l14-120-79-92q-8-8-8-20t8-20l79-91-14-120q-2-11 5.5-21t18.5-12l124-25 62-107q6-10 17-14t22 1l109 51 109-51q11-5 22-1.5t17 13.5l63 108 123 25q11 2 18.5 12t5.5 21l-14 120 79 91q8 8 8 20t-8 20l-79 92 14 120q2 11-5.5 21T814-215l-123 25-63 107q-6 10-17 13.5T589-71l-109-51-109 51q-11 5-22 1t-17-14Zm41-55 107-45 110 45 67-100 117-30-12-119 81-92-81-94 12-119-117-28-69-100-108 45-110-45-67 100-117 28 12 119-81 94 81 92-12 121 117 28 70 100Zm107-341Z", "m437-433-73-76q-9-10-22-10t-23 9q-10 10-10 23t10 23l97 96q9 9 21 9t21-9l183-182q9-9 9-22t-10-22q-9-8-21.5-7.5T598-593L437-433ZM332-84l-62-106-124-25q-11-2-18.5-12t-5.5-21l14-120-79-92q-8-8-8-20t8-20l79-91-14-120q-2-11 5.5-21t18.5-12l124-25 62-107q6-10 17-14t22 1l109 51 109-51q11-5 22-1.5t17 13.5l63 108 123 25q11 2 18.5 12t5.5 21l-14 120 79 91q8 8 8 20t-8 20l-79 92 14 120q2 11-5.5 21T814-215l-123 25-63 107q-6 10-17 13.5T589-71l-109-51-109 51q-11 5-22 1t-17-14Z"], "person": ["M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Zm60 0h520v-34q0-16-9.5-30.5T707-306q-64-31-117-42.5T480-360q-57 0-111 11.5T252-306q-14 7-23 21.5t-9 30.5v34Zm324.5-346.5Q570-592 570-631t-25.5-64.5Q519-721 480-721t-64.5 25.5Q390-670 390-631t25.5 64.5Q441-541 480-541t64.5-25.5ZM480-631Zm0 411Z", "M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Z"], "miniplayer": ["M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Zm0-60h680v-520H140v520Zm0 0v-520 520Zm336-45h275q12.75 0 21.38-8.63Q781-282.25 781-295v-197q0-12.75-8.62-21.38Q763.75-522 751-522H476q-12.75 0-21.37 8.62Q446-504.75 446-492v197q0 12.75 8.63 21.37Q463.25-265 476-265Zm30-60v-137h215v137H506Z", "M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Zm336-105h275q13 0 21.5-8.5T781-295v-197q0-13-8.5-21.5T751-522H476q-13 0-21.5 8.5T446-492v197q0 13 8.5 21.5T476-265Zm138-129Z"], "undo": ["M289-200q-13 0-21.5-8.5T259-230q0-13 8.5-21.5T289-260h280q70 0 120.5-46.5T740-422q0-69-50.5-115.5T569-584H274l93 93q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-593q-5-5-7-10t-2-11q0-6 2-11t7-10l144-144q9-9 21-9t21 9q9 9 9 21t-9 21l-93 93h294q95 0 163.5 64T800-422q0 94-68.5 158T568-200H289Z", "M289-200q-13 0-21.5-8.5T259-230q0-13 8.5-21.5T289-260h280q70 0 120.5-46.5T740-422q0-69-50.5-115.5T569-584H274l93 93q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-593q-5-5-7-10t-2-11q0-6 2-11t7-10l144-144q9-9 21-9t21 9q9 9 9 21t-9 21l-93 93h294q95 0 163.5 64T800-422q0 94-68.5 158T568-200H289Z"], "insights": ["M400.06-300Q508-300 584.5-376.13 661-452.25 661-561q0-107.92-76.5-183.46T400.06-820q-107.94 0-183.5 75.54T141-561q0 108.75 75.56 184.87Q292.12-300 400.06-300ZM379.5-456.63Q371-465.25 371-478v-207q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v207q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm-145 0Q226-465.25 226-478v-124q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v124q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm290 0Q516-465.25 516-478v-83q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v83q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM400-240q-133 0-226-93.5T81-560.7q0-133.71 92.8-226.5Q266.59-880 400.3-880q133.7 0 227.2 93T721-561q0 58.51-19.5 110.76Q682-398 647-356l212 212q9 9 8.5 21t-8.75 21q-8.25 9-21 9T816-102L605-314q-42 35-94.24 54.5Q458.51-240 400-240Z", "M400.06-300Q508-300 584.5-376.13 661-452.25 661-561q0-107.92-76.5-183.46T400.06-820q-107.94 0-183.5 75.54T141-561q0 108.75 75.56 184.87Q292.12-300 400.06-300ZM379.5-456.63Q371-465.25 371-478v-207q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v207q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm-145 0Q226-465.25 226-478v-124q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v124q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63Zm290 0Q516-465.25 516-478v-83q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v83q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63ZM400-240q-133 0-226-93.5T81-560.7q0-133.71 92.8-226.5Q266.59-880 400.3-880q133.7 0 227.2 93T721-561q0 58.51-19.5 110.76Q682-398 647-356l212 212q9 9 8.5 21t-8.75 21q-8.25 9-21 9T816-102L605-314q-42 35-94.24 54.5Q458.51-240 400-240Z"], "calendar": ["M180-80q-24 0-42-18t-18-42v-620q0-24 18-42t42-18h65v-28q0-13.6 9-22.8 9-9.2 23.02-9.2t23.5 9.2Q310-861.6 310-848v28h340v-28q0-13.6 9-22.8 9-9.2 23.02-9.2t23.5 9.2Q715-861.6 715-848v28h65q24 0 42 18t18 42v620q0 24-18 42t-42 18H180Zm0-60h600v-430H180v430Zm0-490h600v-130H180v130Zm0 0v-130 130Zm300 230q-17 0-28.5-11.5T440-440q0-17 11.5-28.5T480-480q17 0 28.5 11.5T520-440q0 17-11.5 28.5T480-400Zm-188.5-11.5Q280-423 280-440t11.5-28.5Q303-480 320-480t28.5 11.5Q360-457 360-440t-11.5 28.5Q337-400 320-400t-28.5-11.5ZM640-400q-17 0-28.5-11.5T600-440q0-17 11.5-28.5T640-480q17 0 28.5 11.5T680-440q0 17-11.5 28.5T640-400ZM480-240q-17 0-28.5-11.5T440-280q0-17 11.5-28.5T480-320q17 0 28.5 11.5T520-280q0 17-11.5 28.5T480-240Zm-188.5-11.5Q280-263 280-280t11.5-28.5Q303-320 320-320t28.5 11.5Q360-297 360-280t-11.5 28.5Q337-240 320-240t-28.5-11.5ZM640-240q-17 0-28.5-11.5T600-280q0-17 11.5-28.5T640-320q17 0 28.5 11.5T680-280q0 17-11.5 28.5T640-240Z", "M180-80q-24 0-42-18t-18-42v-620q0-24 18-42t42-18h65v-28q0-13.6 9-22.8 9-9.2 23.02-9.2t23.5 9.2Q310-861.6 310-848v28h340v-28q0-13.6 9-22.8 9-9.2 23.02-9.2t23.5 9.2Q715-861.6 715-848v28h65q24 0 42 18t18 42v620q0 24-18 42t-42 18H180Zm0-60h600v-430H180v430Zm300-260q-17 0-28.5-11.5T440-440q0-17 11.5-28.5T480-480q17 0 28.5 11.5T520-440q0 17-11.5 28.5T480-400Zm-188.5-11.5Q280-423 280-440t11.5-28.5Q303-480 320-480t28.5 11.5Q360-457 360-440t-11.5 28.5Q337-400 320-400t-28.5-11.5ZM640-400q-17 0-28.5-11.5T600-440q0-17 11.5-28.5T640-480q17 0 28.5 11.5T680-440q0 17-11.5 28.5T640-400ZM480-240q-17 0-28.5-11.5T440-280q0-17 11.5-28.5T480-320q17 0 28.5 11.5T520-280q0 17-11.5 28.5T480-240Zm-188.5-11.5Q280-263 280-280t11.5-28.5Q303-320 320-320t28.5 11.5Q360-297 360-280t-11.5 28.5Q337-240 320-240t-28.5-11.5ZM640-240q-17 0-28.5-11.5T600-280q0-17 11.5-28.5T640-320q17 0 28.5 11.5T680-280q0 17-11.5 28.5T640-240Z"], "swap": ["m194-323 100 100q9 9 9 21t-9 21q-9 9-21 9t-21-9L101-332q-5-5-7-10t-2-11q0-6 2-11t7-10l151-151q9-9 21-9t21 9q9 9 9 21t-9 21L194-383h286q13 0 21.5 8.5T510-353q0 13-8.5 21.5T480-323H194Zm572-254H480q-13 0-21.5-8.5T450-607q0-13 8.5-21.5T480-637h286L666-737q-9-9-9-21t9-21q9-9 21-9t21 9l151 151q5 5 7 10t2 11q0 6-2 11t-7 10L708-435q-9 9-21 9t-21-9q-9-9-9-21t9-21l100-100Z", "m194-323 100 100q9 9 9 21t-9 21q-9 9-21 9t-21-9L101-332q-5-5-7-10t-2-11q0-6 2-11t7-10l151-151q9-9 21-9t21 9q9 9 9 21t-9 21L194-383h286q13 0 21.5 8.5T510-353q0 13-8.5 21.5T480-323H194Zm572-254H480q-13 0-21.5-8.5T450-607q0-13 8.5-21.5T480-637h286L666-737q-9-9-9-21t9-21q9-9 21-9t21 9l151 151q5 5 7 10t2 11q0 6-2 11t-7 10L708-435q-9 9-21 9t-21-9q-9-9-9-21t9-21l100-100Z"], "leftClose": ["M663-380v-200q0-9.92-9.5-13.46Q644-597 637-590l-89 89q-9 9-9 21t9 21l89 89q7 7 16.5 3.46T663-380ZM180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm147-60v-600H180v600h147Zm60 0h393v-600H387v600Zm-60 0H180h147Z", "M663-380v-200q0-9.92-9.5-13.46Q644-597 637-590l-89 89q-9 9-9 21t9 21l89 89q7 7 16.5 3.46T663-380ZM180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm207-60h393v-600H387v600Z"], "leftOpen": ["M527-580v200q0 9.92 9.5 13.46Q546-363 553-370l89-89q9-9 9-21t-9-21l-89-89q-7-7-16.5-3.46T527-580ZM180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm147-60v-600H180v600h147Zm60 0h393v-600H387v600Zm-60 0H180h147Z", "M527-580v200q0 9.92 9.5 13.46Q546-363 553-370l89-89q9-9 9-21t-9-21l-89-89q-7-7-16.5-3.46T527-580ZM180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm207-60h393v-600H387v600Z"], "rightClose": ["M297-380q0 9.92 9.5 13.46Q316-363 323-370l89-89q9-9 9-21t-9-21l-89-89q-7-7-16.5-3.46T297-580v200ZM180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm453-60h147v-600H633v600Zm-60 0v-600H180v600h393Zm60 0h147-147Z", "M297-380q0 9.92 9.5 13.46Q316-363 323-370l89-89q9-9 9-21t-9-21l-89-89q-7-7-16.5-3.46T297-580v200ZM180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm393-60v-600H180v600h393Z"], "rightOpen": ["M433-380v-200q0-9.92-9.5-13.46Q414-597 407-590l-89 89q-9 9-9 21t9 21l89 89q7 7 16.5 3.46T433-380ZM180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm453-60h147v-600H633v600Zm-60 0v-600H180v600h393Zm60 0h147-147Z", "M433-380v-200q0-9.92-9.5-13.46Q414-597 407-590l-89 89q-9 9-9 21t9 21l89 89q7 7 16.5 3.46T433-380ZM180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm393-60v-600H180v600h393Z"], "drag": ["M349.91-160q-28.91 0-49.41-20.59-20.5-20.59-20.5-49.5t20.59-49.41q20.59-20.5 49.5-20.5t49.41 20.59q20.5 20.59 20.5 49.5t-20.59 49.41q-20.59 20.5-49.5 20.5Zm260 0q-28.91 0-49.41-20.59-20.5-20.59-20.5-49.5t20.59-49.41q20.59-20.5 49.5-20.5t49.41 20.59q20.5 20.59 20.5 49.5t-20.59 49.41q-20.59 20.5-49.5 20.5Zm-260-250q-28.91 0-49.41-20.59-20.5-20.59-20.5-49.5t20.59-49.41q20.59-20.5 49.5-20.5t49.41 20.59q20.5 20.59 20.5 49.5t-20.59 49.41q-20.59 20.5-49.5 20.5Zm260 0q-28.91 0-49.41-20.59-20.5-20.59-20.5-49.5t20.59-49.41q20.59-20.5 49.5-20.5t49.41 20.59q20.5 20.59 20.5 49.5t-20.59 49.41q-20.59 20.5-49.5 20.5Zm-260-250q-28.91 0-49.41-20.59-20.5-20.59-20.5-49.5t20.59-49.41q20.59-20.5 49.5-20.5t49.41 20.59q20.5 20.59 20.5 49.5t-20.59 49.41q-20.59 20.5-49.5 20.5Zm260 0q-28.91 0-49.41-20.59-20.5-20.59-20.5-49.5t20.59-49.41q20.59-20.5 49.5-20.5t49.41 20.59q20.5 20.59 20.5 49.5t-20.59 49.41q-20.59 20.5-49.5 20.5Z", "M358.41-160Q326-160 303-183.29t-23-56Q280-272 303.23-295t55.86-23q31.91 0 55.41 23.29 23.5 23.29 23.5 56T414.41-183q-23.59 23-56 23Zm241 0Q567-160 544-183.29t-23-56Q521-272 544.23-295t55.86-23q31.91 0 55.41 23.29 23.5 23.29 23.5 56T655.41-183q-23.59 23-56 23Zm-241-241Q326-401 303-423.09t-23-57q0-32.62 23.23-55.77Q326.46-559 359.09-559q31.91 0 55.41 23.23 23.5 23.23 23.5 55.86Q438-445 414.41-423t-56 22Zm241 0Q567-401 544-423.09t-23-57q0-32.62 23.23-55.77Q567.46-559 600.09-559q31.91 0 55.41 23.23 23.5 23.23 23.5 55.86Q679-445 655.41-423t-56 22Zm-241-241Q326-642 303-665.29t-23-56Q280-754 303.23-777t55.86-23q31.91 0 55.41 23.29 23.5 23.29 23.5 56T414.41-665q-23.59 23-56 23Zm241 0Q567-642 544-665.29t-23-56Q521-754 544.23-777t55.86-23q31.91 0 55.41 23.29 23.5 23.29 23.5 56T655.41-665q-23.59 23-56 23Z"] };
 
   // src/icons/index.ts
   var NS = "http://www.w3.org/2000/svg";
@@ -3491,12 +3494,14 @@
   // src/navigation/chrome.ts
   var ChromeController = class {
     scope = new Scope("chrome");
+    platform;
+    layout;
+    actions;
     barEl = null;
     libBarEl = null;
-    platform;
-    actions;
-    constructor(platform, actions) {
+    constructor(platform, layout, actions) {
       this.platform = platform;
+      this.layout = layout;
       this.actions = actions;
     }
     init() {
@@ -3504,22 +3509,33 @@
       this.scope.add(this.platform.events.on("route", () => {
         if (this.actions.activeWorkspace()) this.actions.closeWorkspace();
       }));
-      this.scope.on(document, "input", (e) => {
+      if (typeof window !== "undefined") {
+        this.scope.on(window, "popstate", () => {
+          if (this.actions.activeWorkspace()) this.actions.closeWorkspace();
+        });
+      }
+      const dismissOnSearch = (e) => {
         if (!this.actions.activeWorkspace()) return;
         const target = e.target;
-        if (target?.matches?.('[data-testid="search-input"], form[role="search"] input')) {
+        if (target?.matches?.('[data-testid="search-input"], form[role="search"] input, .Root__globalNav input')) {
           this.actions.closeWorkspace();
         }
-      }, true);
-      this.scope.on(document, "click", (e) => {
+      };
+      this.scope.on(document, "input", dismissOnSearch, true);
+      this.scope.on(document, "focusin", dismissOnSearch, true);
+      const dismissOnNav = (e) => {
         if (!this.actions.activeWorkspace()) return;
         const target = e.target;
         if (!target) return;
-        if (target.closest(".ob-workspace") || target.closest(".ob-chrome-actions") || target.closest(".ob-backdrop")) return;
-        if (target.closest(".Root__globalNav a, .Root__globalNav [data-testid='home-button'], .main-globalNav-historyButtons button, .Root__nav-bar a, .main-yourLibraryX-listItem")) {
+        if (target.closest(".ob-workspace") || target.closest(".ob-chrome-actions") || target.closest(".ob-backdrop") || target.closest(".ob-menu") || target.closest(".ob-lib-shortcuts")) return;
+        const inNav = !!target.closest(".Root__globalNav") && !!target.closest("button, a, [role='button'], input");
+        const inLib = !!target.closest(".Root__nav-bar") && !!target.closest("a, button, [role='listitem'], [role='button'], .main-yourLibraryX-listItem");
+        if (inNav || inLib) {
           this.actions.closeWorkspace();
         }
-      }, true);
+      };
+      this.scope.on(document, "pointerdown", dismissOnNav, true);
+      this.scope.on(document, "click", dismissOnNav, true);
       const syncFs = () => document.documentElement.classList.toggle("ob-fullscreen", !!document.fullscreenElement);
       this.scope.on(document, "fullscreenchange", syncFs);
       syncFs();
@@ -3529,7 +3545,7 @@
           this.mountControls();
           tries++;
           if (this.barEl && this.libBarEl || tries >= 25) stop();
-        }, 400);
+        }, 350);
       }
     }
     mountControls() {
@@ -3542,8 +3558,9 @@
           this.barEl = h(
             "div",
             { class: "ob-chrome-actions", role: "toolbar", "aria-label": t("app_name") },
+            mk("leftClose", t("layout_left_collapse"), () => this.layout.toggleLeft()),
+            mk("rightClose", t("layout_right_collapse"), () => this.layout.toggleRight()),
             mk("palette", t("nav_palette"), () => this.actions.openPalette()),
-            mk("stats", t("nav_analytics"), () => this.actions.openWorkspace("analytics")),
             mk("cinematic", t("nav_cinematic"), () => this.actions.openCinematic()),
             mk("settings", t("nav_settings"), () => this.actions.openWorkspace("settings"), "ob-settings-trigger")
           );
@@ -3559,7 +3576,6 @@
           this.libBarEl = h(
             "div",
             { class: "ob-lib-shortcuts", role: "navigation", "aria-label": t("app_name") },
-            chip("stats", t("nav_analytics"), () => this.actions.openWorkspace("analytics")),
             chip("history", t("nav_history"), () => this.actions.openWorkspace("history")),
             chip("smartShuffle", t("dock_smart_shuffle"), () => this.actions.openShufflePreview())
           );
@@ -3582,6 +3598,50 @@
       this.scope.dispose();
     }
   };
+
+  // src/core/format.ts
+  function formatClock(ms) {
+    const total = Math.max(0, Math.floor((Number(ms) || 0) / 1e3));
+    const hh = Math.floor(total / 3600);
+    const m = Math.floor(total % 3600 / 60);
+    const s = total % 60;
+    return hh > 0 ? `${hh}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+  }
+  function formatDuration(ms, locale2) {
+    const totalMin = Math.round(Math.max(0, ms) / 6e4);
+    const hh = Math.floor(totalMin / 60);
+    const mm = totalMin % 60;
+    const unit = (v, u) => new Intl.NumberFormat(locale2, { style: "unit", unit: u, unitDisplay: "short" }).format(v);
+    if (hh === 0) return unit(mm, "minute");
+    if (mm === 0) return unit(hh, "hour");
+    return `${unit(hh, "hour")} ${unit(mm, "minute")}`;
+  }
+  function formatPercent(ratio, locale2) {
+    if (!Number.isFinite(ratio)) return "—";
+    return new Intl.NumberFormat(locale2, { style: "percent", maximumFractionDigits: 0 }).format(ratio);
+  }
+  function formatDate(ts, locale2, opts = { dateStyle: "medium" }) {
+    return new Intl.DateTimeFormat(locale2, opts).format(new Date(ts));
+  }
+  function formatRelative(ts, now, locale2) {
+    const rtf = new Intl.RelativeTimeFormat(locale2, { numeric: "auto" });
+    const diff = ts - now;
+    const abs = Math.abs(diff);
+    const table = [
+      [6e4, "second"],
+      [36e5, "minute"],
+      [864e5, "hour"],
+      [6048e5, "day"],
+      [26298e5, "week"],
+      [315576e5, "month"],
+      [Infinity, "year"]
+    ];
+    const div = { second: 1e3, minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 26298e5, year: 315576e5 };
+    for (const [limit, unit] of table) {
+      if (abs < limit) return rtf.format(Math.round(diff / div[unit]), unit);
+    }
+    return rtf.format(Math.round(diff / div.year), "year");
+  }
 
   // src/playback/lyricsSync.ts
   function activeLineIndex(lines, progressMs, offsetMs = 0) {
@@ -3623,6 +3683,273 @@
     }
   };
 
+  // src/components/ui.ts
+  function Button(label, onClick, opts = {}) {
+    const cls = ["ob-btn", opts.variant && opts.variant !== "default" ? `is-${opts.variant}` : ""].filter(Boolean).join(" ");
+    return h("button", { type: "button", class: cls, disabled: opts.disabled, title: opts.title, onClick }, opts.iconName ? icon(opts.iconName, { size: 16 }) : null, label);
+  }
+  function IconButton(iconName, label, onClick, opts = {}) {
+    const cls = ["ob-icon-btn", opts.active ? "is-active" : "", opts.className || ""].filter(Boolean).join(" ");
+    return h("button", { type: "button", class: cls, title: label, "aria-label": label, "aria-pressed": opts.active ? "true" : void 0, disabled: opts.disabled, onClick }, icon(iconName, { size: opts.size ?? 20, fill: opts.fill ?? opts.active }));
+  }
+  function Switch(checked, label, onChange) {
+    const btn = h("button", { type: "button", role: "switch", class: "ob-switch", "aria-checked": String(checked), "aria-label": label }, h("span", { class: "ob-switch-thumb" }));
+    btn.addEventListener("click", () => {
+      const next = btn.getAttribute("aria-checked") !== "true";
+      btn.setAttribute("aria-checked", String(next));
+      onChange(next);
+    });
+    return btn;
+  }
+  function Slider(value, min, max, step, unit, label, onChange) {
+    const pct = (v) => `${Math.max(0, Math.min(100, (v - min) / (max - min || 1) * 100))}%`;
+    const valEl = h("span", { class: "ob-slider-val" }, `${value}${unit}`);
+    const inp = h("input", { type: "range", class: "ob-slider", min, max, step, value, "aria-label": label, style: `--ob-pct:${pct(value)}` });
+    inp.addEventListener("input", () => {
+      const n = Number(inp.value);
+      inp.style.setProperty("--ob-pct", pct(n));
+      valEl.textContent = `${n}${unit}`;
+      onChange(n);
+    });
+    return h("div", { class: "ob-slider-wrap" }, inp, valEl);
+  }
+  var activeMenuClose = null;
+  function openPopoverMenu(anchor, items, align = "left", preferUp = false) {
+    activeMenuClose?.();
+    const menu = h("div", { class: "ob-menu", role: "menu" });
+    const btns = [];
+    const close = () => {
+      document.removeEventListener("pointerdown", onOutside, true);
+      document.removeEventListener("keydown", onKey, true);
+      menu.remove();
+      anchor.setAttribute("aria-expanded", "false");
+      if (activeMenuClose === close) activeMenuClose = null;
+    };
+    activeMenuClose = close;
+    items.forEach((it) => {
+      const b = h(
+        "button",
+        {
+          type: "button",
+          role: "menuitem",
+          class: `ob-menu-item${it.active ? " is-active" : ""}`,
+          disabled: it.disabled,
+          onClick: () => {
+            close();
+            it.onSelect();
+          }
+        },
+        it.iconName ? icon(it.iconName, { size: 16 }) : null,
+        h("span", { class: "ob-menu-lbl" }, it.label),
+        it.active ? icon("check", { size: 16 }) : null
+      );
+      btns.push(b);
+      menu.append(b);
+    });
+    document.body.append(menu);
+    anchor.setAttribute("aria-expanded", "true");
+    const rect = anchor.getBoundingClientRect?.() ?? { left: 12, right: 200, top: 40, bottom: 76, width: 180, height: 36 };
+    const vw = typeof window !== "undefined" ? window.innerWidth || 1280 : 1280;
+    const vh = typeof window !== "undefined" ? window.innerHeight || 800 : 800;
+    const mw = Math.min(280, Math.max(rect.width, 190));
+    const estH = Math.min(320, items.length * 38 + 12);
+    let left = align === "right" ? rect.right - mw : rect.left;
+    left = Math.max(8, Math.min(vw - mw - 8, left));
+    const openUp = preferUp || rect.bottom + estH > vh - 12 && rect.top > estH;
+    const top = openUp ? Math.max(8, rect.top - estH - 6) : Math.min(vh - estH - 8, rect.bottom + 6);
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.minWidth = `${Math.round(mw)}px`;
+    let idx = Math.max(0, items.findIndex((i) => i.active));
+    btns[idx]?.focus?.();
+    const onOutside = (e) => {
+      const target = e.target;
+      if (target && !menu.contains(target) && !anchor.contains(target)) close();
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+        anchor.focus?.();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        idx = (idx + 1) % btns.length;
+        btns[idx]?.focus?.();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        idx = (idx - 1 + btns.length) % btns.length;
+        btns[idx]?.focus?.();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        idx = 0;
+        btns[0]?.focus?.();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        idx = btns.length - 1;
+        btns[idx]?.focus?.();
+      }
+    };
+    document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("keydown", onKey, true);
+    return close;
+  }
+  function Select(value, options, label, onChange) {
+    let current2 = value;
+    const lblEl = h("span", { class: "ob-dropdown-lbl" }, options.find(([v]) => v === current2)?.[1] ?? current2);
+    const btn = h("button", {
+      type: "button",
+      class: "ob-dropdown-trigger",
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+      "aria-label": label
+    }, lblEl, icon("expand", { size: 16 }));
+    btn.addEventListener("click", () => {
+      if (btn.getAttribute("aria-expanded") === "true") {
+        activeMenuClose?.();
+        return;
+      }
+      openPopoverMenu(
+        btn,
+        options.map(([v, text]) => ({
+          label: text,
+          active: v === current2,
+          onSelect: () => {
+            current2 = v;
+            lblEl.textContent = text;
+            onChange(v);
+          }
+        }))
+      );
+    });
+    return btn;
+  }
+  function Segmented(value, options, onChange) {
+    const wrap = h("div", { class: "ob-segmented", role: "radiogroup" });
+    const btns = [];
+    for (const [v, text] of options) {
+      const b = h("button", { type: "button", role: "radio", class: v === value ? "is-active" : "", "aria-checked": String(v === value) }, text);
+      b.addEventListener("click", () => {
+        btns.forEach((x) => {
+          const active = x === b;
+          x.classList.toggle("is-active", active);
+          x.setAttribute("aria-checked", String(active));
+        });
+        onChange(v);
+      });
+      btns.push(b);
+      wrap.append(b);
+    }
+    return wrap;
+  }
+  function ColorControl(value, placeholder, onChange) {
+    const picker = h("input", { type: "color", class: "ob-color-swatch", value: normalizeHex(value, "#8ab4ff"), "aria-label": placeholder });
+    const text = h("input", { type: "text", class: "ob-input", value, placeholder, style: "width:108px" });
+    picker.addEventListener("input", () => {
+      text.value = picker.value;
+      onChange(picker.value);
+    });
+    text.addEventListener("change", () => {
+      const raw = text.value.trim();
+      if (!raw) return onChange("");
+      const valid = normalizeHex(raw, "");
+      if (valid) {
+        picker.value = valid;
+        text.value = valid;
+        onChange(valid);
+      }
+    });
+    return h("div", { class: "ob-color-wrap" }, picker, text);
+  }
+  function openModal(opts) {
+    const prevFocus = document.activeElement;
+    const close = () => {
+      document.removeEventListener("keydown", onKey, true);
+      backdrop.remove();
+      prevFocus?.focus?.();
+      opts.onClose?.();
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    };
+    const closeBtn = IconButton("close", t("close"), close, { size: 20 });
+    const dialog = h(
+      "div",
+      { class: "ob-dialog", role: "dialog", "aria-modal": "true", "aria-label": opts.title },
+      h("div", { class: "ob-dialog-head" }, h("h2", null, opts.title), closeBtn),
+      h("div", { class: "ob-dialog-body" }, opts.body),
+      opts.actions?.length ? h("div", { class: "ob-dialog-foot" }, ...opts.actions) : null
+    );
+    const backdrop = h("div", { class: "ob-backdrop" }, dialog);
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) close();
+    });
+    document.addEventListener("keydown", onKey, true);
+    document.body.append(backdrop);
+    closeBtn.focus();
+    return close;
+  }
+  function confirmDialog(title, message, danger = false) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (v) => {
+        if (settled) return;
+        settled = true;
+        close();
+        resolve(v);
+      };
+      const close = openModal({
+        title,
+        body: h("p", { style: "margin:0" }, message),
+        actions: [
+          Button(t("cancel"), () => finish(false)),
+          Button(t("confirm"), () => finish(true), { variant: danger ? "danger" : "primary" })
+        ],
+        onClose: () => {
+          if (!settled) {
+            settled = true;
+            resolve(false);
+          }
+        }
+      });
+    });
+  }
+  function EmptyState(iconName, title, desc, action) {
+    return h("div", { class: "ob-empty" }, icon(iconName, { size: 32 }), h("strong", null, title), desc ? h("span", null, desc) : null, action ?? null);
+  }
+  function PresetThumb(p) {
+    const sidebar = h(
+      "div",
+      { style: `background:${p.surface1};border-radius:4px;padding:4px;display:flex;flex-direction:column;gap:3px` },
+      h("div", { style: `height:4px;width:80%;border-radius:2px;background:${p.accent}` }),
+      h("div", { style: `height:3px;width:65%;border-radius:2px;background:${p.subtext};opacity:0.5` }),
+      h("div", { style: `height:3px;width:72%;border-radius:2px;background:${p.muted};opacity:0.5` })
+    );
+    const main = h(
+      "div",
+      { style: `background:${p.surface1};border-radius:4px;padding:5px;display:flex;flex-direction:column;gap:4px` },
+      h("div", { style: `height:6px;width:55%;border-radius:2px;background:${p.text}` }),
+      h(
+        "div",
+        { style: "display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:1" },
+        h("div", { style: `background:${p.surface2};border-radius:3px` }),
+        h("div", { style: `background:${p.surface2};border-radius:3px` }),
+        h("div", { style: `background:${p.surface3};border-radius:3px` })
+      )
+    );
+    const dock = h(
+      "div",
+      { style: `grid-column:1/-1;background:${p.surface2};border-radius:4px;display:flex;align-items:center;justify-content:center;gap:4px` },
+      h("div", { style: `width:8px;height:8px;border-radius:50%;background:${p.accent}` }),
+      h("div", { style: `height:3px;width:44%;border-radius:2px;background:${p.surface3}` })
+    );
+    return h("div", { class: "ob-preset-thumb", style: `background:${p.bg}` }, sidebar, main, dock);
+  }
+
   // src/playback/dock.ts
   var PlaybackDock = class {
     scope = new Scope("playback-dock");
@@ -3630,11 +3957,14 @@
     clock = new ProgressClock();
     draggingSeek = false;
     raf = 0;
+    platform;
+    store;
+    timer;
+    cb;
     // Cached element refs (updated in place without rebuilding DOM)
     artImg;
     titleBtn;
     artistBtn;
-    albumEl;
     favBtn;
     favIcon;
     shuffleBtn;
@@ -3650,17 +3980,8 @@
     volIcon;
     volInput;
     timerBadge;
-    lyricsBtn;
-    queueBtn;
-    connectBtn;
-    cineBtn;
-    fsBtn;
     lastSnap = null;
     durationMs = 0;
-    platform;
-    store;
-    timer;
-    cb;
     constructor(platform, store, timer, cb) {
       this.platform = platform;
       this.store = store;
@@ -3671,13 +3992,12 @@
       this.syncMount();
       this.scope.add(this.store.events.on("change", ({ keys }) => {
         if (keys.includes("dockEnabled")) this.syncMount();
-        else if (this.root) this.syncVisibility();
+        else if (this.root && keys.includes("shuffleMode")) this.syncShuffleIcon();
       }));
       this.scope.add(this.platform.events.on("song", (s) => this.updateState(s)));
       this.scope.add(this.platform.events.on("playpause", (s) => this.updateState(s)));
       this.scope.add(this.platform.events.on("progress", (ms) => {
-        const paused = this.lastSnap?.isPaused ?? true;
-        this.clock.set(ms, !paused);
+        this.clock.set(ms, !(this.lastSnap?.isPaused ?? true));
         if (!this.draggingSeek) this.paintProgress(ms);
       }));
       this.scope.add(this.timer.events.on("change", () => this.paintTimer()));
@@ -3692,8 +4012,7 @@
       }
     }
     syncMount() {
-      const enabled = this.store.get().dockEnabled;
-      if (!enabled) {
+      if (!this.store.get().dockEnabled) {
         this.unmount();
         return;
       }
@@ -3702,7 +4021,6 @@
       if (!host) return;
       this.build();
       host.append(this.root);
-      this.syncVisibility();
       this.updateState(this.platform.snapshot());
       this.paintTimer();
     }
@@ -3727,30 +4045,30 @@
         const path = uri ? this.platform.uriToPath(uri) : null;
         if (path) this.platform.navigate(path);
       } });
-      this.albumEl = h("span", { class: "ob-dock-album" });
+      const meta = h("div", { class: "ob-dock-meta" }, this.titleBtn, this.artistBtn);
       this.favIcon = icon("favorite", { size: 20 });
-      this.favBtn = h("button", { type: "button", class: "ob-icon-btn", "aria-label": t("dock_favorite_add"), onClick: () => {
+      this.favBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", "aria-label": t("dock_favorite_add"), onClick: () => {
         this.platform.toggleHeart();
         setTimeout(() => this.updateState(this.platform.snapshot()), 120);
       } }, this.favIcon);
-      const left = h("div", { class: "ob-dock-left" }, artBtn, h("div", { class: "ob-dock-meta" }, this.titleBtn, this.artistBtn, this.albumEl), this.favBtn);
       this.shuffleIcon = icon("shuffle", { size: 20 });
-      this.shuffleBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-ctrl", title: t("dock_shuffle"), "aria-label": t("dock_shuffle"), onClick: () => {
+      this.shuffleBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_shuffle"), "aria-label": t("dock_shuffle"), onClick: () => {
         if (this.store.get().shuffleMode !== "native") this.cb.openShufflePreview();
         else {
           this.platform.toggleShuffle();
           setTimeout(() => this.updateState(this.platform.snapshot()), 100);
         }
       } }, this.shuffleIcon);
-      const prevBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-ctrl", title: t("dock_prev"), "aria-label": t("dock_prev"), onClick: () => this.platform.prev() }, icon("prev", { size: 24, fill: true }));
+      const prevBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_prev"), "aria-label": t("dock_prev"), onClick: () => this.platform.prev() }, icon("prev", { size: 24, fill: true }));
       this.playIcon = icon("play", { size: 28, fill: true });
       this.playBtn = h("button", { type: "button", class: "ob-dock-play", title: t("dock_play"), "aria-label": t("dock_play"), onClick: () => this.platform.togglePlay() }, this.playIcon);
-      const nextBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-ctrl", title: t("dock_next"), "aria-label": t("dock_next"), onClick: () => this.platform.next() }, icon("next", { size: 24, fill: true }));
+      const nextBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_next"), "aria-label": t("dock_next"), onClick: () => this.platform.next() }, icon("next", { size: 24, fill: true }));
       this.repeatIcon = icon("repeat", { size: 20 });
-      this.repeatBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-ctrl", title: t("dock_repeat_off"), "aria-label": t("dock_repeat_off"), onClick: () => {
+      this.repeatBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_repeat_off"), "aria-label": t("dock_repeat_off"), onClick: () => {
         this.platform.cycleRepeat();
         setTimeout(() => this.updateState(this.platform.snapshot()), 100);
       } }, this.repeatIcon);
+      const transport = h("div", { class: "ob-dock-transport" }, this.shuffleBtn, prevBtn, this.playBtn, nextBtn, this.repeatBtn);
       this.elapsedEl = h("span", { class: "ob-dock-time" }, "0:00");
       this.seekInput = h("input", { type: "range", class: "ob-seek", min: 0, max: 1e3, value: 0, "aria-label": t("dock_seek") });
       this.seekInput.addEventListener("pointerdown", () => {
@@ -3771,18 +4089,9 @@
         this.store.update({ timeDisplay: next });
         this.paintProgress(this.clock.get());
       } }, "0:00");
-      const center = h(
-        "div",
-        { class: "ob-dock-center" },
-        h("div", { class: "ob-dock-controls" }, this.shuffleBtn, prevBtn, this.playBtn, nextBtn, this.repeatBtn),
-        h("div", { class: "ob-dock-seek-row" }, this.elapsedEl, this.seekInput, this.totalBtn)
-      );
-      this.timerBadge = h("button", { type: "button", class: "ob-dock-timer-badge", style: "display:none", title: t("sleep_title"), onClick: () => this.cb.openSleepSettings() }, icon("timer", { size: 16 }), h("span", null, ""));
-      this.lyricsBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-hide-narrow", title: t("dock_lyrics"), "aria-label": t("dock_lyrics"), onClick: () => this.cb.toggleCenter("lyrics") }, icon("lyrics", { size: 20 }));
-      this.queueBtn = h("button", { type: "button", class: "ob-icon-btn", title: t("dock_queue"), "aria-label": t("dock_queue"), onClick: () => this.cb.toggleCenter("queue") }, icon("queue", { size: 20 }));
-      this.connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-hide-narrow", title: t("dock_connect"), "aria-label": t("dock_connect"), onClick: () => this.platform.clickNative("connectButton") }, icon("connect", { size: 20 }));
+      const timeline = h("div", { class: "ob-dock-timeline" }, this.elapsedEl, this.seekInput, this.totalBtn);
       this.volIcon = icon("volume", { size: 20 });
-      this.volBtn = h("button", { type: "button", class: "ob-icon-btn", title: t("dock_mute"), "aria-label": t("dock_mute"), onClick: () => {
+      this.volBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_mute"), "aria-label": t("dock_mute"), onClick: () => {
         this.platform.toggleMute();
         setTimeout(() => this.updateState(this.platform.snapshot()), 80);
       } }, this.volIcon);
@@ -3793,27 +4102,41 @@
         this.platform.setVolume(v);
         this.paintVolume(v, v === 0);
       });
-      this.cineBtn = h("button", { type: "button", class: "ob-icon-btn", title: t("dock_cinematic"), "aria-label": t("dock_cinematic"), onClick: () => this.cb.openCinematic() }, icon("cinematic", { size: 20 }));
-      this.fsBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-hide-narrow", title: t("dock_fullscreen"), "aria-label": t("dock_fullscreen"), onClick: () => {
-        if (!this.platform.clickNative("fullscreenButton")) {
-          if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {
-          });
-          else document.documentElement.requestFullscreen?.().catch(() => {
-          });
-        }
-      } }, icon("fullscreen", { size: 20 }));
-      const right = h(
-        "div",
-        { class: "ob-dock-right" },
-        this.timerBadge,
-        this.lyricsBtn,
-        this.queueBtn,
-        this.connectBtn,
-        h("div", { class: "ob-dock-vol" }, this.volBtn, this.volInput),
-        this.cineBtn,
-        this.fsBtn
-      );
-      this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, left, center, right);
+      const volGroup = h("div", { class: "ob-dock-vol" }, this.volBtn, this.volInput);
+      this.timerBadge = h("button", { type: "button", class: "ob-dock-timer-badge", style: "display:none", title: t("sleep_title"), onClick: () => this.cb.openSleepSettings() }, icon("timer", { size: 16 }), h("span", null, ""));
+      const lyricsBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_lyrics"), "aria-label": t("dock_lyrics"), onClick: () => this.cb.toggleCenter("lyrics") }, icon("lyrics", { size: 20 }));
+      const queueBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_queue"), "aria-label": t("dock_queue"), onClick: () => this.cb.toggleCenter("queue") }, icon("queue", { size: 20 }));
+      const connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_connect"), "aria-label": t("dock_connect"), onClick: () => this.platform.clickNative("connectButton") }, icon("connect", { size: 20 }));
+      const overflowBtn = h("button", {
+        type: "button",
+        class: "ob-icon-btn ob-dock-btn",
+        title: t("dock_overflow"),
+        "aria-label": t("dock_overflow"),
+        "aria-haspopup": "menu",
+        "aria-expanded": "false"
+      }, icon("more", { size: 20 }));
+      overflowBtn.addEventListener("click", () => {
+        openPopoverMenu(overflowBtn, [
+          { label: t("dock_lyrics"), iconName: "lyrics", onSelect: () => this.cb.toggleCenter("lyrics") },
+          { label: t("dock_queue"), iconName: "queue", onSelect: () => this.cb.toggleCenter("queue") },
+          { label: t("dock_connect"), iconName: "connect", disabled: !this.platform.hasNative("connectButton"), onSelect: () => this.platform.clickNative("connectButton") },
+          { label: t("dock_miniplayer"), iconName: "miniplayer", disabled: !this.platform.hasNative("miniplayerButton"), onSelect: () => this.platform.clickNative("miniplayerButton") },
+          { label: t("dock_cinematic"), iconName: "cinematic", onSelect: () => this.cb.openCinematic() },
+          { label: t("dock_fullscreen"), iconName: "fullscreen", onSelect: () => {
+            if (!this.platform.clickNative("fullscreenButton")) {
+              if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {
+              });
+              else document.documentElement.requestFullscreen?.().catch(() => {
+              });
+            }
+          } },
+          { label: t("sleep_title"), iconName: "timer", onSelect: () => this.cb.openSleepSettings() },
+          { label: t("nav_focus"), iconName: "focus", onSelect: () => this.cb.toggleFocus() }
+        ], "right", true);
+      });
+      const utils = h("div", { class: "ob-dock-utils" }, this.timerBadge, lyricsBtn, queueBtn, connectBtn, overflowBtn);
+      const trackGroup = h("div", { class: "ob-dock-track" }, artBtn, meta, this.favBtn);
+      this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, transport, timeline, volGroup, utils);
     }
     onArtworkClick() {
       const action = this.store.get().artworkClickAction;
@@ -3825,19 +4148,12 @@
         if (path) this.platform.navigate(path);
       }
     }
-    syncVisibility() {
-      if (!this.root) return;
-      const c = this.store.get();
-      this.albumEl.style.display = c.dockShowAlbum ? "" : "none";
-      this.lyricsBtn.style.display = c.dockShowLyrics ? "" : "none";
-      this.queueBtn.style.display = c.dockShowQueue ? "" : "none";
-      this.connectBtn.style.display = c.dockShowConnect ? "" : "none";
-      this.cineBtn.style.display = c.dockShowCinematic ? "" : "none";
-      this.fsBtn.style.display = c.dockShowFullscreen ? "" : "none";
-      const smart = c.shuffleMode !== "native";
-      setIcon(this.shuffleIcon, smart ? "smartShuffle" : "shuffle", smart || !!this.lastSnap?.shuffle);
-      this.shuffleBtn.classList.toggle("is-active", smart || !!this.lastSnap?.shuffle);
-      this.shuffleBtn.title = smart ? `${t("dock_smart_shuffle")}: ${t(`shuffle_mode_${c.shuffleMode}`)}` : t("dock_shuffle");
+    syncShuffleIcon() {
+      const smart = this.store.get().shuffleMode !== "native";
+      const active = smart || !!this.lastSnap?.shuffle;
+      setIcon(this.shuffleIcon, smart ? "smartShuffle" : "shuffle", active);
+      this.shuffleBtn.classList.toggle("is-active", active);
+      this.shuffleBtn.title = smart ? `${t("dock_smart_shuffle")}: ${t(`shuffle_mode_${this.store.get().shuffleMode}`)}` : t("dock_shuffle");
     }
     updateState(s) {
       this.lastSnap = s;
@@ -3847,11 +4163,9 @@
         if (tr.image && this.artImg.src !== tr.image) this.artImg.src = tr.image;
         setText(this.titleBtn, tr.title || t("unknown_track"));
         setText(this.artistBtn, artistLine(tr) || t("unknown_artist"));
-        setText(this.albumEl, tr.album);
       } else {
         setText(this.titleBtn, t("no_track_playing"));
         setText(this.artistBtn, "");
-        setText(this.albumEl, "");
       }
       this.durationMs = tr?.durationMs || this.platform.duration();
       const prog = this.platform.progress();
@@ -3868,9 +4182,7 @@
       } else {
         this.favBtn.style.display = "none";
       }
-      const smart = this.store.get().shuffleMode !== "native";
-      setIcon(this.shuffleIcon, smart ? "smartShuffle" : "shuffle", smart || s.shuffle);
-      this.shuffleBtn.classList.toggle("is-active", smart || s.shuffle);
+      this.syncShuffleIcon();
       setIcon(this.repeatIcon, s.repeat === 2 ? "repeatOne" : "repeat", s.repeat > 0);
       this.repeatBtn.classList.toggle("is-active", s.repeat > 0);
       const repLbl = s.repeat === 2 ? t("dock_repeat_track") : s.repeat === 1 ? t("dock_repeat_context") : t("dock_repeat_off");
@@ -3995,172 +4307,6 @@
     };
   }
 
-  // src/components/ui.ts
-  function Button(label, onClick, opts = {}) {
-    const cls = ["ob-btn", opts.variant && opts.variant !== "default" ? `is-${opts.variant}` : ""].filter(Boolean).join(" ");
-    return h("button", { type: "button", class: cls, disabled: opts.disabled, title: opts.title, onClick }, opts.iconName ? icon(opts.iconName, { size: 16 }) : null, label);
-  }
-  function IconButton(iconName, label, onClick, opts = {}) {
-    const cls = ["ob-icon-btn", opts.active ? "is-active" : "", opts.className || ""].filter(Boolean).join(" ");
-    return h("button", { type: "button", class: cls, title: label, "aria-label": label, "aria-pressed": opts.active ? "true" : void 0, disabled: opts.disabled, onClick }, icon(iconName, { size: opts.size ?? 20, fill: opts.fill ?? opts.active }));
-  }
-  function Switch(checked, label, onChange) {
-    const btn = h("button", { type: "button", role: "switch", class: "ob-switch", "aria-checked": String(checked), "aria-label": label }, h("span", { class: "ob-switch-thumb" }));
-    btn.addEventListener("click", () => {
-      const next = btn.getAttribute("aria-checked") !== "true";
-      btn.setAttribute("aria-checked", String(next));
-      onChange(next);
-    });
-    return btn;
-  }
-  function Slider(value, min, max, step, unit, label, onChange) {
-    const pct = (v) => `${Math.max(0, Math.min(100, (v - min) / (max - min || 1) * 100))}%`;
-    const valEl = h("span", { class: "ob-slider-val" }, `${value}${unit}`);
-    const inp = h("input", { type: "range", class: "ob-slider", min, max, step, value, "aria-label": label, style: `--ob-pct:${pct(value)}` });
-    inp.addEventListener("input", () => {
-      const n = Number(inp.value);
-      inp.style.setProperty("--ob-pct", pct(n));
-      valEl.textContent = `${n}${unit}`;
-      onChange(n);
-    });
-    return h("div", { class: "ob-slider-wrap" }, inp, valEl);
-  }
-  function Select(value, options, label, onChange) {
-    const sel = h("select", { class: "ob-select", "aria-label": label });
-    for (const [v, text] of options) {
-      const o = h("option", { value: v }, text);
-      if (v === value) o.selected = true;
-      sel.append(o);
-    }
-    sel.addEventListener("change", () => onChange(sel.value));
-    return sel;
-  }
-  function Segmented(value, options, onChange) {
-    const wrap = h("div", { class: "ob-segmented", role: "radiogroup" });
-    const btns = [];
-    for (const [v, text] of options) {
-      const b = h("button", { type: "button", role: "radio", class: v === value ? "is-active" : "", "aria-checked": String(v === value) }, text);
-      b.addEventListener("click", () => {
-        btns.forEach((x) => {
-          const active = x === b;
-          x.classList.toggle("is-active", active);
-          x.setAttribute("aria-checked", String(active));
-        });
-        onChange(v);
-      });
-      btns.push(b);
-      wrap.append(b);
-    }
-    return wrap;
-  }
-  function ColorControl(value, placeholder, onChange) {
-    const picker = h("input", { type: "color", class: "ob-color-swatch", value: normalizeHex(value, "#8ab4ff"), "aria-label": placeholder });
-    const text = h("input", { type: "text", class: "ob-input", value, placeholder, style: "width:108px" });
-    picker.addEventListener("input", () => {
-      text.value = picker.value;
-      onChange(picker.value);
-    });
-    text.addEventListener("change", () => {
-      const raw = text.value.trim();
-      if (!raw) return onChange("");
-      const valid = normalizeHex(raw, "");
-      if (valid) {
-        picker.value = valid;
-        text.value = valid;
-        onChange(valid);
-      }
-    });
-    return h("div", { class: "ob-color-wrap" }, picker, text);
-  }
-  function openModal(opts) {
-    const prevFocus = document.activeElement;
-    const close = () => {
-      document.removeEventListener("keydown", onKey, true);
-      backdrop.remove();
-      prevFocus?.focus?.();
-      opts.onClose?.();
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        close();
-      }
-    };
-    const closeBtn = IconButton("close", t("close"), close, { size: 20 });
-    const dialog = h(
-      "div",
-      { class: "ob-dialog", role: "dialog", "aria-modal": "true", "aria-label": opts.title },
-      h("div", { class: "ob-dialog-head" }, h("h2", null, opts.title), closeBtn),
-      h("div", { class: "ob-dialog-body" }, opts.body),
-      opts.actions?.length ? h("div", { class: "ob-dialog-foot" }, ...opts.actions) : null
-    );
-    const backdrop = h("div", { class: "ob-backdrop" }, dialog);
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) close();
-    });
-    document.addEventListener("keydown", onKey, true);
-    document.body.append(backdrop);
-    closeBtn.focus();
-    return close;
-  }
-  function confirmDialog(title, message, danger = false) {
-    return new Promise((resolve) => {
-      let settled = false;
-      const finish = (v) => {
-        if (settled) return;
-        settled = true;
-        close();
-        resolve(v);
-      };
-      const close = openModal({
-        title,
-        body: h("p", { style: "margin:0" }, message),
-        actions: [
-          Button(t("cancel"), () => finish(false)),
-          Button(t("confirm"), () => finish(true), { variant: danger ? "danger" : "primary" })
-        ],
-        onClose: () => {
-          if (!settled) {
-            settled = true;
-            resolve(false);
-          }
-        }
-      });
-    });
-  }
-  function EmptyState(iconName, title, desc) {
-    return h("div", { class: "ob-empty" }, icon(iconName, { size: 32 }), h("strong", null, title), desc ? h("span", null, desc) : null);
-  }
-  function PresetThumb(p) {
-    const sidebar = h(
-      "div",
-      { style: `background:${p.surface1};border:1px solid ${p.border};border-radius:4px;padding:4px;display:flex;flex-direction:column;gap:3px` },
-      h("div", { style: `height:4px;width:80%;border-radius:2px;background:${p.accent}` }),
-      h("div", { style: `height:3px;width:65%;border-radius:2px;background:${p.subtext};opacity:0.5` }),
-      h("div", { style: `height:3px;width:72%;border-radius:2px;background:${p.muted};opacity:0.5` })
-    );
-    const main = h(
-      "div",
-      { style: `background:${p.surface1};border:1px solid ${p.border};border-radius:4px;padding:5px;display:flex;flex-direction:column;gap:4px` },
-      h("div", { style: `height:6px;width:55%;border-radius:2px;background:${p.text}` }),
-      h(
-        "div",
-        { style: "display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:1" },
-        h("div", { style: `background:${p.surface2};border-radius:3px;border:1px solid ${p.border}` }),
-        h("div", { style: `background:${p.surface2};border-radius:3px;border:1px solid ${p.border}` }),
-        h("div", { style: `background:${p.surface3};border-radius:3px;border:1px solid ${p.border}` })
-      )
-    );
-    const dock = h(
-      "div",
-      { style: `grid-column:1/-1;background:${p.surface2};border:1px solid ${p.border};border-radius:4px;display:flex;align-items:center;justify-content:center;gap:4px` },
-      h("div", { style: `width:8px;height:8px;border-radius:50%;background:${p.accent}` }),
-      h("div", { style: `height:3px;width:44%;border-radius:2px;background:${p.surface3}` })
-    );
-    return h("div", { class: "ob-preset-thumb", style: `background:${p.bg};border:1px solid ${p.border}` }, sidebar, main, dock);
-  }
-
   // src/queue/center.ts
   var PlaybackCenter = class {
     scope = new Scope("playback-center");
@@ -4169,7 +4315,8 @@
     tabBtns = /* @__PURE__ */ new Map();
     activeTab;
     nativeMode = false;
-    // Lyrics runtime state
+    mounting = false;
+    sidebarObserver = null;
     clock = new ProgressClock();
     lyricsTrackUri = "";
     lyricsData = null;
@@ -4181,11 +4328,13 @@
     platform;
     store;
     history;
+    layout;
     cb;
-    constructor(platform, store, history, cb) {
+    constructor(platform, store, history, layout, cb) {
       this.platform = platform;
       this.store = store;
       this.history = history;
+      this.layout = layout;
       this.cb = cb;
       this.activeTab = store.get().centerDefaultTab;
     }
@@ -4202,6 +4351,7 @@
       }));
       this.scope.add(this.platform.events.on("playpause", (snap) => {
         this.clock.set(this.platform.progress(), !snap.isPaused);
+        if (this.activeTab === "now" && !this.platform.snapshot().track) this.renderActive();
       }));
       this.scope.add(this.platform.events.on("progress", (ms) => {
         this.clock.set(ms, !this.platform.snapshot().isPaused);
@@ -4216,67 +4366,122 @@
           this.syncMount();
           tries++;
           if (this.root || tries >= 25) stop();
-        }, 400);
+        }, 350);
       }
+      this.scope.timeout(() => {
+        if (this.root && !this.nativeMode) {
+          this.platform.refreshQueue().catch(() => {
+          });
+          if (this.platform.snapshot().track) this.renderActive();
+        }
+      }, 800);
     }
     openTab(tab) {
       if (tab) this.activeTab = tab;
       this.nativeMode = false;
-      const sidebar = q("rightSidebar");
-      if (!sidebar || sidebar.getBoundingClientRect().width < 40) {
-        this.platform.clickNative("nativeNpvButton");
-      }
+      if (this.store.get().rightCollapsed) this.store.update({ rightCollapsed: false });
       this.syncMount();
+      this.root?.classList.remove("is-native-mode");
+      if (this.bodyEl) this.bodyEl.style.display = "";
       this.updateTabButtons();
       this.renderActive();
+    }
+    setCenterActiveAttr(active) {
+      if (typeof document !== "undefined") {
+        document.documentElement.setAttribute("data-ob-center-active", active ? "true" : "false");
+      }
+    }
+    toggleNativeMode(force) {
+      this.nativeMode = force !== void 0 ? force : !this.nativeMode;
+      this.root?.classList.toggle("is-native-mode", this.nativeMode);
+      this.setCenterActiveAttr(!this.nativeMode && !!this.root?.isConnected);
+      if (this.bodyEl) this.bodyEl.style.display = this.nativeMode ? "none" : "";
+      if (this.nativeMode) {
+        this.stopLyricsSync();
+        if (this.activeTab === "queue") this.platform.clickNative("nativeQueueButton");
+        else this.platform.clickNative("nativeNpvButton");
+      } else {
+        this.renderActive();
+      }
+      this.updateTabButtons();
     }
     syncMount() {
       if (!this.store.get().centerEnabled) {
         this.unmount();
         return;
       }
-      if (this.root?.isConnected) return;
       const host = q("rightSidebar");
-      if (!host) return;
-      this.tabBtns.clear();
-      const mkTab = (id, ic, label) => {
-        const b = h("button", { type: "button", role: "tab", class: "ob-center-tab", "aria-selected": "false", onClick: () => {
-          this.nativeMode = false;
-          this.activeTab = id;
-          this.root?.classList.remove("is-native-mode");
-          this.updateTabButtons();
-          this.renderActive();
-        } }, icon(ic, { size: 16 }), label);
-        this.tabBtns.set(id, b);
-        return b;
-      };
-      const tabs = h(
-        "div",
-        { class: "ob-center-tabs", role: "tablist" },
-        mkTab("now", "album", t("center_tab_now")),
-        mkTab("lyrics", "lyrics", t("center_tab_lyrics")),
-        mkTab("queue", "queue", t("center_tab_queue"))
-      );
-      const nativeToggle = IconButton("openNew", t("center_native_fallback"), () => {
-        this.nativeMode = !this.nativeMode;
-        this.root?.classList.toggle("is-native-mode", this.nativeMode);
-        if (this.bodyEl) this.bodyEl.style.display = this.nativeMode ? "none" : "";
-        if (this.nativeMode) this.stopLyricsSync();
-        else this.renderActive();
-      }, { size: 16 });
-      this.bodyEl = h("div", { class: "ob-center-body", role: "tabpanel" });
-      this.root = h(
-        "aside",
-        { class: "ob-center", "aria-label": t("center_title") },
-        h("div", { class: "ob-center-head" }, tabs, nativeToggle),
-        this.bodyEl
-      );
-      host.prepend(this.root);
-      this.updateTabButtons();
-      this.renderActive();
+      if (!host) {
+        this.setCenterActiveAttr(false);
+        return;
+      }
+      if (this.root?.isConnected && this.root.parentNode === host) {
+        this.setCenterActiveAttr(!this.nativeMode);
+        return;
+      }
+      if (this.mounting) return;
+      this.mounting = true;
+      try {
+        this.tabBtns.clear();
+        const mkTab = (id, ic, label) => {
+          const b = h("button", { type: "button", role: "tab", class: "ob-center-tab", "aria-selected": "false", onClick: () => {
+            this.nativeMode = false;
+            this.activeTab = id;
+            this.root?.classList.remove("is-native-mode");
+            this.setCenterActiveAttr(true);
+            if (this.bodyEl) this.bodyEl.style.display = "";
+            this.updateTabButtons();
+            this.renderActive();
+          } }, icon(ic, { size: 16 }), label);
+          this.tabBtns.set(id, b);
+          return b;
+        };
+        const tabs = h(
+          "div",
+          { class: "ob-center-tabs", role: "tablist" },
+          mkTab("now", "album", t("center_tab_now")),
+          mkTab("lyrics", "lyrics", t("center_tab_lyrics")),
+          mkTab("queue", "queue", t("center_tab_queue"))
+        );
+        const actions = h(
+          "div",
+          { class: "ob-center-head-actions" },
+          IconButton("cinematic", t("center_open_cinematic"), () => this.cb.openCinematic(), { size: 16 }),
+          IconButton("swap", t("layout_swap"), () => this.layout.swapSidebars(), { size: 16 }),
+          IconButton("fullscreen", t("layout_right_expand"), () => this.layout.toggleMaximize("right"), { size: 16 }),
+          IconButton("openNew", t("center_native_fallback"), () => this.toggleNativeMode(), { size: 16 }),
+          IconButton("rightClose", t("layout_right_collapse"), () => this.layout.toggleRight(), { size: 16 })
+        );
+        const head = h("div", { class: "ob-center-head", title: t("layout_swap") }, tabs, actions);
+        head.addEventListener("pointerdown", (e) => this.layout.startHeaderDockDrag("right", e));
+        this.bodyEl = h("div", { class: "ob-center-body", role: "tabpanel" });
+        this.root = h(
+          "aside",
+          { class: `ob-center${this.nativeMode ? " is-native-mode" : ""}`, "aria-label": t("center_title") },
+          head,
+          this.bodyEl
+        );
+        host.prepend(this.root);
+        this.setCenterActiveAttr(!this.nativeMode);
+        this.updateTabButtons();
+        this.renderActive();
+        if (!this.sidebarObserver && typeof MutationObserver !== "undefined") {
+          this.sidebarObserver = this.scope.observe(host, { childList: true }, () => {
+            if (!this.mounting && this.store.get().centerEnabled && (!this.root || !this.root.isConnected)) {
+              this.syncMount();
+            }
+          });
+        }
+      } catch (err) {
+        console.warn("[Obsidian] PlaybackCenter mount failed, restoring native panel", err);
+        this.toggleNativeMode(true);
+      } finally {
+        this.mounting = false;
+      }
     }
     unmount() {
       this.stopLyricsSync();
+      this.setCenterActiveAttr(false);
       this.root?.remove();
       this.root = null;
       this.bodyEl = null;
@@ -4291,16 +4496,21 @@
     renderActive() {
       if (!this.bodyEl || this.nativeMode) return;
       this.stopLyricsSync();
-      if (this.activeTab === "now") this.renderNowPlaying(this.platform.snapshot(), this.platform.queue());
-      else if (this.activeTab === "lyrics") this.renderLyrics(this.platform.snapshot());
-      else this.renderQueue(this.platform.queue());
+      try {
+        if (this.activeTab === "now") this.renderNowPlaying(this.platform.snapshot(), this.platform.queue());
+        else if (this.activeTab === "lyrics") this.renderLyrics(this.platform.snapshot());
+        else this.renderQueue();
+      } catch (err) {
+        console.warn("[Obsidian] PlaybackCenter render failed, restoring native panel", err);
+        this.toggleNativeMode(true);
+      }
     }
     async renderNowPlaying(snap, queue2) {
       if (!this.bodyEl) return;
       clear(this.bodyEl);
       const tr = snap.track;
       if (!tr) {
-        this.bodyEl.append(EmptyState("album", t("no_track_playing"), t("select_track_hint")));
+        this.bodyEl.append(EmptyState("album", t("no_track_playing"), t("select_track_hint"), Button(t("center_native_fallback"), () => this.toggleNativeMode(true))));
         return;
       }
       const art = h("div", { class: "ob-np-art" }, tr.image ? h("img", { src: tr.image, alt: tr.album || tr.title }) : null);
@@ -4434,12 +4644,14 @@
       this.syncTimer?.();
       this.syncTimer = null;
     }
-    async renderQueue(qSnap) {
+    async renderQueue() {
       if (!this.bodyEl) return;
       clear(this.bodyEl);
+      this.bodyEl.append(EmptyState("queue", t("loading")));
+      const [qSnap, signals] = await Promise.all([this.platform.refreshQueue(), this.history.getSignals()]);
+      if (!this.bodyEl || this.activeTab !== "queue" || this.nativeMode) return;
+      clear(this.bodyEl);
       const caps = this.platform.capabilities();
-      const signals = await this.history.getSignals();
-      if (!this.bodyEl || this.activeTab !== "queue") return;
       const analysis = analyzeQueue(qSnap.next, signals, Date.now(), this.store.get().shuffleWeights.recentExclusionHours);
       const userQueued = qSnap.next.filter((x) => x.provider === "queue");
       const contextNext = qSnap.next.filter((x) => x.provider !== "queue");
@@ -4449,7 +4661,7 @@
         h(
           "div",
           { style: "display:flex;flex-wrap:wrap;gap:6px;align-items:center" },
-          h("span", { class: "ob-badge" }, `${t("center_queue_duration")}: ${formatDuration(analysis.totalMs, locale())}`),
+          qSnap.next.length > 0 ? h("span", { class: "ob-badge" }, `${t("center_queue_duration")}: ${formatDuration(analysis.totalMs, locale())}`) : null,
           analysis.duplicates.length ? h("span", { class: "ob-badge is-warn" }, t("center_queue_duplicates_warn", { n: analysis.duplicates.length })) : null,
           analysis.recentlyPlayed.length ? h("span", { class: "ob-badge is-warn" }, t("center_queue_recent_warn", { n: analysis.recentlyPlayed.length })) : null
         ),
@@ -4469,7 +4681,12 @@
         this.bodyEl.append(h("div", { class: "ob-card-title" }, t("center_queue_now")), this.renderQueueRow(qSnap.current, false, -1, []));
       }
       if (qSnap.next.length === 0) {
-        this.bodyEl.append(EmptyState("queue", t("center_queue_empty"), !caps.queueRead ? t("center_queue_unsupported") : void 0));
+        this.bodyEl.append(EmptyState(
+          "queue",
+          t("center_queue_empty"),
+          !caps.queueRead ? t("center_queue_unsupported") : void 0,
+          Button(t("center_native_fallback"), () => this.toggleNativeMode(true))
+        ));
         return;
       }
       if (userQueued.length > 0) {
@@ -4787,33 +5004,33 @@
       else this.open();
     }
     buildCommands() {
-      const { store, platform } = this.deps;
+      const { store, platform, layout } = this.deps;
       const cfg = store.get();
       const sc = cfg.shortcuts;
       const cmds = [
-        // Intelligence & Tools
         { id: "open-settings", label: t("palette_cmd_settings"), category: t("palette_cat_intelligence"), icon: "settings", shortcut: sc.settings, run: () => this.deps.openSettings() },
-        { id: "open-analytics", label: t("palette_cmd_analytics"), category: t("palette_cat_intelligence"), icon: "stats", shortcut: sc.analytics, run: () => this.deps.openAnalytics() },
         { id: "open-history", label: t("palette_cmd_history"), category: t("palette_cat_intelligence"), icon: "history", shortcut: sc.history, run: () => this.deps.openHistory() },
         { id: "open-cinematic", label: t("palette_cmd_cinematic"), category: t("palette_cat_intelligence"), icon: "cinematic", shortcut: sc.cinematic, run: () => this.deps.openCinematic() },
         { id: "toggle-center", label: t("palette_cmd_center"), category: t("palette_cat_intelligence"), icon: "center", shortcut: sc.center, run: () => this.deps.toggleCenter() },
+        { id: "swap-sidebars", label: t("palette_cmd_swap"), category: t("palette_cat_appearance"), icon: "swap", run: () => layout.swapSidebars() },
+        { id: "reset-layout", label: t("palette_cmd_reset_layout"), category: t("palette_cat_appearance"), icon: "reset", run: () => {
+          layout.resetLayout();
+          platform.notify(t("layout_reset_done"));
+        } },
         { id: "toggle-focus", label: t("palette_cmd_focus"), category: t("palette_cat_intelligence"), icon: "focus", shortcut: sc.focus, run: () => this.deps.toggleFocus() },
         { id: "shuffle-preview", label: t("palette_cmd_shuffle_preview"), category: t("palette_cat_intelligence"), icon: "smartShuffle", shortcut: sc.shuffle, run: () => this.deps.openShufflePreview() },
         { id: "playlist-intel", label: t("palette_cmd_playlist_intel"), category: t("palette_cat_intelligence"), icon: "insights", run: () => this.deps.openPlaylistIntel() },
         { id: "open-sleep", label: t("palette_cmd_sleep"), category: t("palette_cat_intelligence"), icon: "timer", run: () => this.deps.openSettings("sleep") },
         { id: "open-privacy", label: t("palette_cmd_privacy"), category: t("palette_cat_intelligence"), icon: "privacy", run: () => this.deps.openSettings("privacy") },
         { id: "open-diag", label: t("palette_cmd_diagnostics"), category: t("palette_cat_intelligence"), icon: "diagnostics", run: () => this.deps.openSettings("diagnostics") },
-        // Navigation
         { id: "nav-home", label: t("palette_cmd_home"), category: t("palette_cat_nav"), icon: "home", run: () => platform.navigate("/") },
         { id: "nav-search", label: t("palette_cmd_search"), category: t("palette_cat_nav"), icon: "search", run: () => platform.navigate("/search") },
         { id: "nav-library", label: t("palette_cmd_library"), category: t("palette_cat_nav"), icon: "library", run: () => platform.navigate("/collection/tracks") },
         { id: "nav-queue", label: t("palette_cmd_queue"), category: t("palette_cat_nav"), icon: "queue", run: () => platform.navigate("/queue") },
-        // Playback
         { id: "pb-toggle", label: t("palette_cmd_playpause"), category: t("palette_cat_playback"), icon: "play", run: () => platform.togglePlay() },
         { id: "pb-next", label: t("palette_cmd_next"), category: t("palette_cat_playback"), icon: "next", run: () => platform.next() },
         { id: "pb-prev", label: t("palette_cmd_prev"), category: t("palette_cat_playback"), icon: "prev", run: () => platform.prev() },
         { id: "pb-mute", label: t("palette_cmd_mute"), category: t("palette_cat_playback"), icon: "mute", run: () => platform.toggleMute() },
-        // Performance
         { id: "perf-cycle", label: t("palette_cmd_perf_toggle"), category: t("palette_cat_appearance"), icon: "performance", run: () => {
           const modes = ENUMS.performanceMode;
           const next = modes[(modes.indexOf(store.get().performanceMode) + 1) % modes.length];
@@ -4828,15 +5045,6 @@
           category: t("palette_cat_appearance"),
           icon: "presets",
           run: () => store.update({ preset: name, appearanceMode: "manual" })
-        });
-      }
-      for (const layout of ENUMS.dockLayout) {
-        cmds.push({
-          id: `dock-${layout}`,
-          label: t("palette_cmd_dock", { name: t(`dock_layout_${layout}`) }),
-          category: t("palette_cat_appearance"),
-          icon: "dock",
-          run: () => store.update({ dockEnabled: true, dockLayout: layout })
         });
       }
       for (const mode of ENUMS.shuffleMode) {
@@ -4973,471 +5181,6 @@
     }
   };
 
-  // src/analytics/importer.ts
-  function detectFormat(arr) {
-    if (!Array.isArray(arr) || arr.length === 0) return "unknown";
-    const s = arr.find((x) => x && typeof x === "object");
-    if (!s) return "unknown";
-    if ("ts" in s && "ms_played" in s) return "extended";
-    if ("endTime" in s && "msPlayed" in s) return "basic";
-    return "unknown";
-  }
-  var MIN_TS = Date.UTC(2006, 0, 1);
-  function parseBasicTime(v) {
-    if (typeof v !== "string") return NaN;
-    const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(v.trim());
-    if (!m) return Date.parse(v);
-    return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
-  }
-  var str2 = (v, max = 300) => typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, "").slice(0, max) : "";
-  function convertRecord(r, fmt, now) {
-    if (!r || typeof r !== "object") return "invalid";
-    const o = r;
-    let endTs, ms, title, artist, album, uri, skipped;
-    if (fmt === "extended") {
-      endTs = Date.parse(String(o.ts));
-      ms = Number(o.ms_played);
-      title = str2(o.master_metadata_track_name);
-      artist = str2(o.master_metadata_album_artist_name);
-      album = str2(o.master_metadata_album_album_name);
-      uri = str2(o.spotify_track_uri, 200);
-      skipped = o.skipped === true || o.reason_end === "fwdbtn";
-      if (!title && (o.episode_name || o.spotify_episode_uri)) return "nonmusic";
-    } else if (fmt === "basic") {
-      endTs = parseBasicTime(o.endTime);
-      ms = Number(o.msPlayed);
-      title = str2(o.trackName);
-      artist = str2(o.artistName);
-      album = "";
-      uri = "";
-      skipped = false;
-    } else return "invalid";
-    if (!Number.isFinite(endTs) || endTs < MIN_TS || endTs > now + 864e5) return "invalid";
-    if (!Number.isFinite(ms) || ms < 0 || ms > 24 * 36e5) return "invalid";
-    if (!title || !artist) return "invalid";
-    if (uri && !/^spotify:track:[A-Za-z0-9]{22}$/.test(uri)) uri = "";
-    const key = uri || `import:${artist.toLowerCase()}|${title.toLowerCase()}`;
-    const startTs = endTs - ms;
-    return {
-      id: `imp:${key}@${Math.round(endTs / 1e3)}`,
-      uri: key,
-      trackId: uri ? uri.split(":")[2] : "",
-      title,
-      artists: [{ name: artist, uri: "" }],
-      album,
-      albumUri: "",
-      contextUri: "",
-      durationMs: 0,
-      sessionId: `imp-${Math.floor(startTs / 18e5)}`,
-      startTs,
-      endTs,
-      listenedMs: Math.round(ms),
-      completed: !skipped && ms >= 3e4 && (o.reason_end === void 0 || o.reason_end === "trackdone"),
-      skipped: skipped || ms < 3e4,
-      replay: false,
-      seeks: 0,
-      pauses: 0,
-      endReason: "trackchange",
-      source: "imported",
-      kind: "music",
-      schema: HISTORY_SCHEMA
-    };
-  }
-  async function convertAll(arr, fmt, opts) {
-    const stats = { total: arr.length, valid: 0, invalid: 0, skippedNonMusic: 0, duplicatesInFile: 0 };
-    const seen = /* @__PURE__ */ new Set();
-    const events = [];
-    const chunk = opts.chunk ?? 2e3;
-    const yieldFn = opts.yieldFn ?? (() => new Promise((r) => setTimeout(r, 0)));
-    for (let i = 0; i < arr.length; i += chunk) {
-      if (opts.signal?.aborted) throw new DOMException("Import cancelled", "AbortError");
-      const end = Math.min(arr.length, i + chunk);
-      for (let j = i; j < end; j++) {
-        const r = convertRecord(arr[j], fmt, opts.now);
-        if (r === "invalid") stats.invalid++;
-        else if (r === "nonmusic") stats.skippedNonMusic++;
-        else if (seen.has(r.id)) stats.duplicatesInFile++;
-        else {
-          seen.add(r.id);
-          events.push(r);
-          stats.valid++;
-        }
-      }
-      opts.onProgress?.(end, arr.length);
-      if (end < arr.length) await yieldFn();
-    }
-    return { events, stats };
-  }
-  function dropOverlaps(imported, observed) {
-    const byUri = /* @__PURE__ */ new Map();
-    const byName = /* @__PURE__ */ new Map();
-    for (const o of observed) {
-      (byUri.get(o.uri) ?? byUri.set(o.uri, []).get(o.uri)).push(o.endTs);
-      const nk = `${o.artists[0]?.name.toLowerCase()}|${o.title.toLowerCase()}`;
-      (byName.get(nk) ?? byName.set(nk, []).get(nk)).push(o.endTs);
-    }
-    let overlaps = 0;
-    const kept = imported.filter((e) => {
-      const cand = (e.trackId ? byUri.get(`spotify:track:${e.trackId}`) : void 0) ?? byName.get(`${e.artists[0]?.name.toLowerCase()}|${e.title.toLowerCase()}`);
-      if (cand && cand.some((t2) => Math.abs(t2 - e.endTs) <= 9e4)) {
-        overlaps++;
-        return false;
-      }
-      return true;
-    });
-    return { kept, overlaps };
-  }
-
-  // src/analytics/workspace.ts
-  var RANGES = ["today", "yesterday", "7d", "30d", "90d", "month", "prevMonth", "year", "all"];
-  function downloadText(filename, text, mime) {
-    const blob = new Blob([text], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = h("a", { href: url, download: filename });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1e3);
-  }
-  function mountAnalyticsWorkspace(host, deps) {
-    let activeRange = "30d";
-    let chartUnit = "day";
-    let drill = null;
-    let cachedEvents = [];
-    const body = h("div", { class: "ob-ws-container" });
-    const rangeSelect = Select(
-      activeRange,
-      RANGES.map((r) => [r, t(`an_range_${r}`)]),
-      t("an_title"),
-      (r) => {
-        activeRange = r;
-        drill = null;
-        render();
-      }
-    );
-    const header = h(
-      "header",
-      { class: "ob-ws-header" },
-      h("div", null, h("h1", null, t("an_title")), h("div", { style: "font-size:12.5px;color:var(--ob-subtext);margin-top:2px" }, t("an_subtitle"))),
-      h(
-        "div",
-        { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" },
-        rangeSelect,
-        Button(t("an_import_btn"), () => openImporterModal(deps.history, deps.platform, () => loadAndRender()), { iconName: "import" }),
-        Button(t("an_export_csv"), () => downloadText("obsidian-analytics.csv", toCSV(cachedEvents), "text/csv;charset=utf-8"), { iconName: "export" }),
-        Button(t("an_export_json"), () => downloadText("obsidian-analytics.json", JSON.stringify(cachedEvents, null, 2), "application/json"), { iconName: "export" }),
-        IconButton("close", t("close"), deps.onClose, { size: 20 })
-      )
-    );
-    const ws = h(
-      "section",
-      { class: "ob-workspace", role: "region", "aria-label": t("an_title") },
-      h("div", { class: "ob-ws-main" }, header, h("div", { class: "ob-ws-scroll" }, body))
-    );
-    let allEvents = [];
-    let earliestTs = null;
-    const loadAndRender = async () => {
-      clear(body);
-      body.append(h("div", { class: "ob-empty" }, t("loading")));
-      if (deps.history.db.supported) {
-        [allEvents, earliestTs] = await Promise.all([deps.history.db.query(), deps.history.db.earliest()]);
-      }
-      render();
-    };
-    const render = () => {
-      clear(body);
-      const now = Date.now();
-      const loc = locale();
-      const { from, to } = resolveRange(activeRange, now);
-      const inRange = allEvents.filter((e) => e.endTs >= from && e.endTs <= to);
-      cachedEvents = inRange;
-      const priorArtists = /* @__PURE__ */ new Set();
-      for (const e of allEvents) if (e.endTs < from) for (const a of e.artists) priorArtists.add(a.uri || a.name);
-      const agg = aggregate(inRange, priorArtists, 10);
-      body.append(h(
-        "div",
-        { class: "ob-card", style: "display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12.5px;color:var(--ob-subtext)" },
-        h("span", null, t("an_coverage", {
-          observed: formatNumber(agg.observedEvents, loc),
-          imported: formatNumber(agg.importedEvents, loc),
-          since: earliestTs ? formatDate(earliestTs, loc) : "—"
-        })),
-        h("span", { class: "ob-badge is-accent" }, t("local_data_badge"))
-      ));
-      if (inRange.length === 0) {
-        body.append(EmptyState("stats", t("an_empty_title"), t("an_empty_desc")));
-        return;
-      }
-      if (drill) {
-        const sub = inRange.filter(
-          (e) => drill.kind === "artist" ? e.artists.some((a) => (a.uri || a.name) === drill.item.key) : drill.kind === "track" ? e.uri === drill.item.key : (e.albumUri || `${e.album}|${e.artists[0]?.name ?? ""}`) === drill.item.key
-        );
-        const subAgg = aggregate(sub, /* @__PURE__ */ new Set(), 10);
-        body.append(
-          h(
-            "div",
-            { style: "display:flex;align-items:center;justify-content:space-between" },
-            h("h2", { style: "margin:0;font-size:18px" }, t("an_drill_title", { name: drill.item.label })),
-            Button(t("an_drill_close"), () => {
-              drill = null;
-              render();
-            }, { iconName: "back" })
-          ),
-          h(
-            "div",
-            { class: "ob-kpi-grid" },
-            kpi(formatDuration(subAgg.totalMs, loc), t("an_m_time")),
-            kpi(formatNumber(subAgg.starts, loc), t("an_m_starts")),
-            kpi(formatPercent(subAgg.completionRate, loc), t("an_m_completion")),
-            kpi(formatPercent(subAgg.skipRate, loc), t("an_m_skip"))
-          )
-        );
-        return;
-      }
-      const span = to - from;
-      const prevEvents = activeRange !== "all" && span > 0 ? allEvents.filter((e) => e.endTs >= from - span && e.endTs < from) : [];
-      const prevAgg = prevEvents.length ? aggregate(prevEvents) : null;
-      const delta = (cur, prev) => {
-        if (!prev || prev <= 0) return "";
-        const d = Math.round((cur - prev) / prev * 100);
-        return `${d >= 0 ? "+" : ""}${d}% ${t("an_compare_prev")}`;
-      };
-      const weekdayNames = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(loc, { weekday: "short" }).format(new Date(2024, 0, 1 + i)));
-      body.append(h(
-        "div",
-        { class: "ob-kpi-grid" },
-        kpi(formatDuration(agg.totalMs, loc), t("an_m_time"), delta(agg.totalMs, prevAgg?.totalMs)),
-        kpi(formatNumber(agg.starts, loc), t("an_m_starts"), delta(agg.starts, prevAgg?.starts)),
-        kpi(formatNumber(agg.completed, loc), t("an_m_completed")),
-        kpi(formatNumber(agg.partial, loc), t("an_m_partial")),
-        kpi(formatNumber(agg.uniqueTracks, loc), t("an_m_tracks")),
-        kpi(formatNumber(agg.uniqueArtists, loc), t("an_m_artists")),
-        kpi(formatNumber(agg.uniqueAlbums, loc), t("an_m_albums")),
-        kpi(formatDuration(agg.avgSessionMs, loc), t("an_m_avg_session")),
-        kpi(formatDuration(agg.longestSessionMs, loc), t("an_m_longest_session")),
-        kpi(formatPercent(agg.completionRate, loc), t("an_m_completion")),
-        kpi(formatPercent(agg.skipRate, loc), t("an_m_skip")),
-        kpi(formatPercent(agg.repeatRate, loc), t("an_m_repeat")),
-        kpi(formatPercent(agg.diversity, loc), t("an_m_diversity")),
-        kpi(formatNumber(agg.newArtists, loc), t("an_m_new_artists")),
-        kpi(agg.peakHour !== null ? `${String(agg.peakHour).padStart(2, "0")}:00` : "—", t("an_m_peak_hour")),
-        kpi(agg.peakWeekday !== null ? weekdayNames[agg.peakWeekday] : "—", t("an_m_peak_day"))
-      ));
-      const cfg = deps.store.get();
-      if (cfg.goalsEnabled) {
-        const todayMs = allEvents.filter((e) => e.endTs >= startOfDay(now)).reduce((s, e) => s + e.listenedMs, 0);
-        const weekMs = allEvents.filter((e) => e.endTs >= startOfDay(now - 6 * 864e5)).reduce((s, e) => s + e.listenedMs, 0);
-        const bar = (label, cur, goal) => {
-          const pct = Math.min(100, Math.round(cur / Math.max(1, goal) * 100));
-          return h(
-            "div",
-            { style: "display:flex;flex-direction:column;gap:4px" },
-            h("div", { style: "display:flex;justify-content:space-between;font-size:12.5px" }, h("span", null, label), h("span", null, `${Math.round(cur)} / ${goal} (${pct}%)`)),
-            h(
-              "div",
-              { style: "height:6px;border-radius:99px;background:var(--ob-surface-3);overflow:hidden" },
-              h("div", { style: `height:100%;width:${pct}%;background:var(--ob-accent)` })
-            )
-          );
-        };
-        body.append(h(
-          "div",
-          { class: "ob-card", style: "display:flex;flex-direction:column;gap:10px" },
-          h("div", { class: "ob-card-title" }, t("an_goals_title")),
-          bar(t("an_goal_daily"), todayMs / 6e4, cfg.goalDailyMin),
-          bar(t("an_goal_weekly"), weekMs / 6e4, cfg.goalWeeklyMin)
-        ));
-      }
-      const sFrom = activeRange === "all" ? earliestTs ?? now - 30 * 864e5 : from;
-      const pts = series(agg.byDay, sFrom, to, chartUnit).slice(-40);
-      const maxMs = Math.max(1, ...pts.map((p) => p.ms));
-      body.append(h(
-        "div",
-        { class: "ob-card" },
-        h(
-          "div",
-          { class: "ob-card-title" },
-          t("an_chart_activity"),
-          Segmented(chartUnit, [["day", t("an_unit_day")], ["week", t("an_unit_week")], ["month", t("an_unit_month")]], (u) => {
-            chartUnit = u;
-            render();
-          })
-        ),
-        h("div", { class: "ob-bars" }, ...pts.map(
-          (p) => h(
-            "div",
-            { class: "ob-bar-col", title: `${p.label}: ${formatDuration(p.ms, loc)}` },
-            h("div", { class: "ob-bar-fill", style: `height:${Math.round(p.ms / maxMs * 100)}%` })
-          )
-        ))
-      ));
-      const maxH = Math.max(1, ...agg.byHour);
-      const maxW = Math.max(1, ...agg.byWeekday);
-      body.append(h(
-        "div",
-        { class: "ob-chart-grid" },
-        h(
-          "div",
-          { class: "ob-card" },
-          h("div", { class: "ob-card-title" }, t("an_chart_hourly")),
-          h("div", { class: "ob-bars" }, ...agg.byHour.map(
-            (v, hr) => h(
-              "div",
-              { class: "ob-bar-col", title: `${hr}:00 — ${formatDuration(v, loc)}` },
-              h("div", { class: "ob-bar-fill", style: `height:${Math.round(v / maxH * 100)}%` }),
-              hr % 4 === 0 ? h("span", { class: "ob-bar-lbl" }, String(hr)) : h("span", { class: "ob-bar-lbl" }, "")
-            )
-          ))
-        ),
-        h(
-          "div",
-          { class: "ob-card" },
-          h("div", { class: "ob-card-title" }, t("an_chart_weekday")),
-          h("div", { class: "ob-bars" }, ...agg.byWeekday.map(
-            (v, idx) => h(
-              "div",
-              { class: "ob-bar-col", title: `${weekdayNames[idx]} — ${formatDuration(v, loc)}` },
-              h("div", { class: "ob-bar-fill", style: `height:${Math.round(v / maxW * 100)}%` }),
-              h("span", { class: "ob-bar-lbl" }, weekdayNames[idx])
-            )
-          ))
-        )
-      ));
-      const hmCols = [];
-      const todayStart = startOfDay(now);
-      const hmMax = Math.max(1, ...agg.byDay.values());
-      for (let w = 15; w >= 0; w--) {
-        const cells = [];
-        for (let d = 0; d < 7; d++) {
-          const ts = todayStart - (w * 7 + (6 - d)) * 864e5;
-          const k = dayKey(ts);
-          const ms = agg.byDay.get(k) ?? 0;
-          const alpha = ms > 0 ? Math.max(0.18, Math.min(1, ms / hmMax)) : 0;
-          cells.push(h("div", {
-            class: "ob-hm-cell",
-            title: `${k}: ${formatDuration(ms, loc)}`,
-            style: alpha > 0 ? `background:rgba(var(--ob-accent-rgb), ${alpha.toFixed(2)})` : void 0
-          }));
-        }
-        hmCols.push(h("div", { class: "ob-hm-col" }, ...cells));
-      }
-      body.append(h("div", { class: "ob-card" }, h("div", { class: "ob-card-title" }, t("an_chart_heatmap")), h("div", { class: "ob-heatmap" }, ...hmCols)));
-      const rankCard = (title, items, kind) => h(
-        "div",
-        { class: "ob-card" },
-        h("div", { class: "ob-card-title" }, title),
-        h("div", { class: "ob-rank-list" }, ...items.map(
-          (it, i) => h(
-            "button",
-            { type: "button", class: "ob-rank-row", onClick: () => {
-              drill = { kind, item: it };
-              render();
-            } },
-            h("span", { class: "ob-rank-num" }, String(i + 1)),
-            h("div", { class: "ob-queue-meta" }, h("div", { class: "ob-queue-title" }, it.label), it.sub ? h("div", { class: "ob-queue-artist" }, it.sub) : null),
-            h("span", { class: "ob-queue-dur" }, `${formatDuration(it.ms, loc)} · ${tp("plays", it.plays)}`)
-          )
-        ))
-      );
-      body.append(h(
-        "div",
-        { class: "ob-chart-grid" },
-        rankCard(t("an_top_artists"), agg.topArtists, "artist"),
-        rankCard(t("an_top_tracks"), agg.topTracks, "track"),
-        rankCard(t("an_top_albums"), agg.topAlbums, "album")
-      ));
-    };
-    function kpi(val, lbl, deltaText) {
-      return h(
-        "div",
-        { class: "ob-kpi" },
-        h("span", { class: "ob-kpi-val" }, val),
-        h("span", { class: "ob-kpi-lbl" }, lbl),
-        deltaText ? h("span", { class: "ob-kpi-delta" }, deltaText) : null
-      );
-    }
-    host.append(ws);
-    loadAndRender();
-    return ws;
-  }
-  function openImporterModal(history, platform, onDone) {
-    let controller = null;
-    let readyEvents = [];
-    const statusEl = h("div", { style: "font-size:13px;color:var(--ob-text)" }, "");
-    const fileInp = h("input", { type: "file", accept: ".json,application/json", multiple: true });
-    let importBtn;
-    let closeFn = null;
-    fileInp.addEventListener("change", async () => {
-      const files = Array.from(fileInp.files ?? []);
-      if (!files.length) return;
-      controller?.abort();
-      controller = new AbortController();
-      readyEvents = [];
-      importBtn.disabled = true;
-      let totalValid = 0, totalInvalid = 0, totalNonMusic = 0, totalDupes = 0;
-      const allParsed = [];
-      try {
-        for (const f of files) {
-          const text = await f.text();
-          const json = JSON.parse(text);
-          const fmt = detectFormat(json);
-          if (fmt === "unknown") {
-            statusEl.textContent = `${f.name}: ${t("imp_invalid_file")}`;
-            return;
-          }
-          const { events, stats } = await convertAll(json, fmt, {
-            now: Date.now(),
-            signal: controller.signal,
-            onProgress: (done, total) => {
-              statusEl.textContent = t("imp_parsing", { done, total });
-            }
-          });
-          totalValid += stats.valid;
-          totalInvalid += stats.invalid;
-          totalNonMusic += stats.skippedNonMusic;
-          totalDupes += stats.duplicatesInFile;
-          allParsed.push(...events);
-        }
-        const observed = history.db.supported ? await history.db.query({ source: "observed" }) : [];
-        const { kept, overlaps } = dropOverlaps(allParsed, observed);
-        readyEvents = kept;
-        statusEl.textContent = t("imp_preview", { valid: kept.length, invalid: totalInvalid, nonmusic: totalNonMusic, dupes: totalDupes, overlaps });
-        importBtn.disabled = kept.length === 0;
-      } catch (e) {
-        statusEl.textContent = e?.name === "AbortError" ? t("imp_cancelled") : t("imp_invalid_file");
-      }
-    });
-    importBtn = Button(t("imp_start"), async () => {
-      if (!readyEvents.length || !history.db.supported) return;
-      importBtn.disabled = true;
-      const existing = await history.db.existing(readyEvents.map((e) => e.id));
-      const fresh = readyEvents.filter((e) => !existing.has(e.id));
-      await history.db.put(fresh);
-      history.invalidateSignals();
-      platform.notify(t("imp_done", { n: fresh.length }));
-      closeFn?.();
-      onDone();
-    }, { variant: "primary", iconName: "import", disabled: true });
-    closeFn = openModal({
-      title: t("imp_title"),
-      body: h(
-        "div",
-        { style: "display:flex;flex-direction:column;gap:12px" },
-        h("p", { style: "margin:0" }, t("imp_desc")),
-        fileInp,
-        statusEl
-      ),
-      actions: [
-        Button(t("cancel"), () => {
-          controller?.abort();
-          closeFn?.();
-        }),
-        importBtn
-      ],
-      onClose: () => controller?.abort()
-    });
-  }
-
   // src/diagnostics/view.ts
   async function buildSanitizedReport(d) {
     const vers = d.platform.versions();
@@ -5551,14 +5294,14 @@
 
   // src/settings/workspace.ts
   var CATEGORIES = [
-    ["general", "general"],
+    ["layout", "homePage"],
     ["appearance", "appearance"],
     ["presets", "presets"],
     ["colors", "colors"],
     ["typography", "typography"],
-    ["navigation", "navigation"],
+    ["general", "general"],
     ["library", "library"],
-    ["home", "homePage"],
+    ["home", "grid"],
     ["artists", "artist"],
     ["albums", "album"],
     ["playlists", "playlist"],
@@ -5566,8 +5309,6 @@
     ["center", "center"],
     ["cinematic", "cinematic"],
     ["shuffle", "smartShuffle"],
-    ["queue", "queue"],
-    ["analytics", "stats"],
     ["history", "history"],
     ["audio", "audio"],
     ["sleep", "timer"],
@@ -5582,7 +5323,7 @@
     ["about", "info"]
   ];
   function mountSettingsWorkspace(host, deps) {
-    let activeCat = deps.initialCategory && CATEGORIES.some(([c]) => c === deps.initialCategory) ? deps.initialCategory : "appearance";
+    let activeCat = deps.initialCategory && CATEGORIES.some(([c]) => c === deps.initialCategory) ? deps.initialCategory : "layout";
     let searchQuery = "";
     const searchInp = h("input", { type: "search", class: "ob-input", placeholder: t("settings_search"), "aria-label": t("settings_search") });
     const navEl = h("nav", { class: "ob-ws-nav", "aria-label": t("settings_title") });
@@ -5617,6 +5358,12 @@
       const allPresets = [...Object.keys(BUILTIN_PRESETS), ...Object.keys(c.customPresets)].map((k) => [k, BUILTIN_PRESETS[k] ? t(`preset_${k}`) : k]);
       const hdrOpts = ENUMS.headerStyle.map((x) => [x, t(`opt_hdr_${x}`)]);
       return [
+        // Layout & Sidebars
+        { cat: "layout", label: t("layout_swap"), desc: t("layout_swap_desc"), render: () => Switch(c.sidebarSwap, t("layout_swap"), (v) => u({ sidebarSwap: v })) },
+        { cat: "layout", label: t("layout_left_collapse"), render: () => Switch(c.leftCollapsed, t("layout_left_collapse"), (v) => u({ leftCollapsed: v })) },
+        { cat: "layout", label: t("layout_right_collapse"), render: () => Switch(c.rightCollapsed, t("layout_right_collapse"), (v) => u({ rightCollapsed: v })) },
+        { cat: "layout", label: t("layout_left_width"), render: () => Slider(c.leftWidth, 220, 460, 10, "px", t("layout_left_width"), (v) => u({ leftWidth: v })) },
+        { cat: "layout", label: t("layout_right_width"), render: () => Slider(c.rightWidth, 280, 480, 10, "px", t("layout_right_width"), (v) => u({ rightWidth: v })) },
         // General
         { cat: "general", label: t("s_artworkClick"), desc: t("s_artworkClick_desc"), render: () => Select(c.artworkClickAction, [["navigate", t("opt_navigate")], ["cinematic", t("opt_cinematic")], ["center", t("opt_center")]], t("s_artworkClick"), (v) => u({ artworkClickAction: v })) },
         // Appearance
@@ -5625,7 +5372,7 @@
         { cat: "appearance", label: t("s_nightPreset"), render: () => Select(c.nightPreset, allPresets, t("s_nightPreset"), (v) => u({ nightPreset: v })) },
         { cat: "appearance", label: t("s_dayStart"), render: () => Slider(c.dayStartHour, 0, 23, 1, ":00", t("s_dayStart"), (v) => u({ dayStartHour: v })) },
         { cat: "appearance", label: t("s_nightStart"), render: () => Slider(c.nightStartHour, 0, 23, 1, ":00", t("s_nightStart"), (v) => u({ nightStartHour: v })) },
-        { cat: "appearance", label: t("s_radius"), desc: t("s_radius_desc"), render: () => Slider(c.radius, 0, 24, 1, "px", t("s_radius"), (v) => u({ radius: v })) },
+        { cat: "appearance", label: t("s_radius"), desc: t("s_radius_desc"), render: () => Slider(c.radius, 0, 20, 1, "px", t("s_radius"), (v) => u({ radius: v })) },
         { cat: "appearance", label: t("s_borders"), desc: t("s_borders_desc"), render: () => Switch(c.borders, t("s_borders"), (v) => u({ borders: v })) },
         { cat: "appearance", label: t("s_ambientArtwork"), desc: t("s_ambientArtwork_desc"), render: () => Switch(c.ambientArtwork, t("s_ambientArtwork"), (v) => u({ ambientArtwork: v })) },
         // Colors
@@ -5638,11 +5385,9 @@
         { cat: "library", label: t("s_density"), render: () => Segmented(c.density, [["compact", t("opt_compact")], ["comfortable", t("opt_comfortable")], ["spacious", t("opt_spacious")]], (v) => u({ density: v })) },
         { cat: "library", label: t("s_libraryMode"), render: () => Segmented(c.libraryMode, [["expanded", t("opt_expanded")], ["compact", t("opt_compact")], ["artwork", t("opt_artwork")]], (v) => u({ libraryMode: v })) },
         { cat: "library", label: t("s_libraryArtwork"), render: () => Slider(c.libraryArtwork, 32, 64, 4, "px", t("s_libraryArtwork"), (v) => u({ libraryArtwork: v })) },
-        { cat: "library", label: t("s_sidebarWidth"), render: () => Slider(c.sidebarWidth, 0, 480, 10, "px", t("s_sidebarWidth"), (v) => u({ sidebarWidth: v > 0 && v < 220 ? 220 : v })) },
         { cat: "library", label: t("s_hidePodcasts"), render: () => Switch(c.hidePodcasts, t("s_hidePodcasts"), (v) => u({ hidePodcasts: v })) },
         // Home
-        { cat: "home", label: t("s_gridGap"), desc: t("s_gridGap_desc"), render: () => Slider(c.gridGap, 12, 32, 2, "px", t("s_gridGap"), (v) => u({ gridGap: v })) },
-        { cat: "home", label: t("s_hideHomeRecs"), desc: t("s_hideHomeRecs_desc"), render: () => Switch(c.hideHomeRecommendations, t("s_hideHomeRecs"), (v) => u({ hideHomeRecommendations: v })) },
+        { cat: "home", label: t("s_gridGap"), desc: t("s_gridGap_desc"), render: () => Slider(c.gridGap, 12, 24, 2, "px", t("s_gridGap"), (v) => u({ gridGap: v })) },
         // Artists / Albums / Playlists
         { cat: "artists", label: t("s_artistHeader"), render: () => Select(c.artistHeader, hdrOpts, t("s_artistHeader"), (v) => u({ artistHeader: v })) },
         { cat: "albums", label: t("s_albumHeader"), render: () => Select(c.albumHeader, hdrOpts, t("s_albumHeader"), (v) => u({ albumHeader: v })) },
@@ -5652,25 +5397,15 @@
         { cat: "playlists", label: t("s_showDateCol"), render: () => Switch(c.showDateAddedColumn, t("s_showDateCol"), (v) => u({ showDateAddedColumn: v })) },
         // Playback Dock
         { cat: "dock", label: t("s_dockEnabled"), desc: t("s_dockEnabled_desc"), render: () => Switch(c.dockEnabled, t("s_dockEnabled"), (v) => u({ dockEnabled: v })) },
-        { cat: "dock", label: t("s_dockLayout"), render: () => Select(c.dockLayout, ENUMS.dockLayout.map((l) => [l, t(`dock_layout_${l}`)]), t("s_dockLayout"), (v) => u({ dockLayout: v })) },
-        { cat: "dock", label: t("s_dockHeight"), render: () => Slider(c.dockHeight, 64, 128, 4, "px", t("s_dockHeight"), (v) => u({ dockHeight: v })) },
-        { cat: "dock", label: t("s_dockArtwork"), render: () => Slider(c.dockArtwork, 40, 96, 4, "px", t("s_dockArtwork"), (v) => u({ dockArtwork: v })) },
-        { cat: "dock", label: t("s_dockScale"), render: () => Slider(c.dockControlScale, 80, 130, 5, "%", t("s_dockScale"), (v) => u({ dockControlScale: v })) },
-        { cat: "dock", label: t("s_dockRadius"), render: () => Slider(c.dockRadius, 0, 28, 2, "px", t("s_dockRadius"), (v) => u({ dockRadius: v })) },
+        { cat: "dock", label: t("s_dockLayout"), render: () => Segmented(c.dockLayout, [["standard", t("dock_layout_standard")], ["compact", t("dock_layout_compact")]], (v) => u({ dockLayout: v })) },
+        { cat: "dock", label: t("s_dockHeight"), render: () => Slider(c.dockHeight, 64, 92, 2, "px", t("s_dockHeight"), (v) => u({ dockHeight: v })) },
+        { cat: "dock", label: t("s_dockArtwork"), render: () => Slider(c.dockArtwork, 40, 64, 2, "px", t("s_dockArtwork"), (v) => u({ dockArtwork: v })) },
         { cat: "dock", label: t("s_progressStyle"), render: () => Segmented(c.progressStyle, [["line", t("opt_line")], ["thick", t("opt_thick")], ["pill", t("opt_pill")]], (v) => u({ progressStyle: v })) },
         { cat: "dock", label: t("s_timeDisplay"), render: () => Segmented(c.timeDisplay, [["total", t("opt_total")], ["remaining", t("opt_remaining")]], (v) => u({ timeDisplay: v })) },
-        { cat: "dock", label: t("s_dockBg"), render: () => Select(c.dockBackground, [["solid", t("opt_solid")], ["elevated", t("opt_elevated")], ["ambient", t("opt_ambient")], ["transparent", t("opt_transparent")]], t("s_dockBg"), (v) => u({ dockBackground: v })) },
-        { cat: "dock", label: t("s_dockShowAlbum"), render: () => Switch(c.dockShowAlbum, t("s_dockShowAlbum"), (v) => u({ dockShowAlbum: v })) },
-        { cat: "dock", label: t("s_dockShowLyrics"), render: () => Switch(c.dockShowLyrics, t("s_dockShowLyrics"), (v) => u({ dockShowLyrics: v })) },
-        { cat: "dock", label: t("s_dockShowQueue"), render: () => Switch(c.dockShowQueue, t("s_dockShowQueue"), (v) => u({ dockShowQueue: v })) },
-        { cat: "dock", label: t("s_dockShowConnect"), render: () => Switch(c.dockShowConnect, t("s_dockShowConnect"), (v) => u({ dockShowConnect: v })) },
-        { cat: "dock", label: t("s_dockShowCinematic"), render: () => Switch(c.dockShowCinematic, t("s_dockShowCinematic"), (v) => u({ dockShowCinematic: v })) },
-        { cat: "dock", label: t("s_dockShowFullscreen"), render: () => Switch(c.dockShowFullscreen, t("s_dockShowFullscreen"), (v) => u({ dockShowFullscreen: v })) },
         // Playback Center
         { cat: "center", label: t("s_centerEnabled"), desc: t("s_centerEnabled_desc"), render: () => Switch(c.centerEnabled, t("s_centerEnabled"), (v) => u({ centerEnabled: v })) },
-        { cat: "center", label: t("s_centerWidth"), render: () => Slider(c.centerWidth, 300, 520, 10, "px", t("s_centerWidth"), (v) => u({ centerWidth: v })) },
         { cat: "center", label: t("s_centerDefaultTab"), render: () => Segmented(c.centerDefaultTab, [["now", t("center_tab_now")], ["lyrics", t("center_tab_lyrics")], ["queue", t("center_tab_queue")]], (v) => u({ centerDefaultTab: v })) },
-        { cat: "center", label: t("s_centerLyricsSize"), render: () => Slider(c.centerLyricsSize, 14, 32, 1, "px", t("s_centerLyricsSize"), (v) => u({ centerLyricsSize: v })) },
+        { cat: "center", label: t("s_centerLyricsSize"), render: () => Slider(c.centerLyricsSize, 14, 30, 1, "px", t("s_centerLyricsSize"), (v) => u({ centerLyricsSize: v })) },
         // Cinematic
         { cat: "cinematic", label: t("s_cineMode"), render: () => Select(c.cinematicMode, ENUMS.cinematicMode.map((m) => [m, t(`cine_mode_${m}`)]), t("s_cineMode"), (v) => u({ cinematicMode: v })) },
         { cat: "cinematic", label: t("s_cineBg"), render: () => Select(c.cinematicBg, ENUMS.cinematicBg.map((b) => [b, t(`cine_bg_${b}`)]), t("s_cineBg"), (v) => u({ cinematicBg: v })) },
@@ -5697,12 +5432,9 @@
         { cat: "shuffle", label: t("s_shuffleFavPref"), render: () => Slider(c.shuffleWeights.favoritePreference, 0, 1, 0.05, "", t("s_shuffleFavPref"), (v) => u({ shuffleWeights: { ...deps.store.get().shuffleWeights, favoritePreference: v } })) },
         { cat: "shuffle", label: t("s_shuffleRediscPref"), render: () => Slider(c.shuffleWeights.rediscoveryPreference, 0, 1, 0.05, "", t("s_shuffleRediscPref"), (v) => u({ shuffleWeights: { ...deps.store.get().shuffleWeights, rediscoveryPreference: v } })) },
         { cat: "shuffle", label: t("s_shuffleQueueLen"), render: () => Slider(c.shuffleWeights.queueLength, 5, 100, 5, "", t("s_shuffleQueueLen"), (v) => u({ shuffleWeights: { ...deps.store.get().shuffleWeights, queueLength: v } })) },
-        // History & Goals
+        // History
         { cat: "history", label: t("s_historyEnabled"), desc: t("s_historyEnabled_desc"), render: () => Switch(c.historyEnabled, t("s_historyEnabled"), (v) => u({ historyEnabled: v })) },
         { cat: "history", label: t("s_historyRetention"), render: () => Slider(c.historyRetentionDays, 0, 365, 15, "d", t("s_historyRetention"), (v) => u({ historyRetentionDays: v })) },
-        { cat: "analytics", label: t("s_goalsEnabled"), render: () => Switch(c.goalsEnabled, t("s_goalsEnabled"), (v) => u({ goalsEnabled: v })) },
-        { cat: "analytics", label: t("s_goalDaily"), render: () => Slider(c.goalDailyMin, 10, 360, 10, "m", t("s_goalDaily"), (v) => u({ goalDailyMin: v })) },
-        { cat: "analytics", label: t("s_goalWeekly"), render: () => Slider(c.goalWeeklyMin, 60, 2520, 30, "m", t("s_goalWeekly"), (v) => u({ goalWeeklyMin: v })) },
         // Accessibility
         { cat: "accessibility", label: t("s_textContrast"), render: () => Segmented(c.textContrast, [["soft", t("opt_soft")], ["standard", t("opt_standard")], ["high", t("opt_high")]], (v) => u({ textContrast: v })) },
         { cat: "accessibility", label: t("s_focusRing"), render: () => Segmented(c.focusRing, [["normal", t("opt_standard")], ["high", t("opt_high")]], (v) => u({ focusRing: v })) },
@@ -5956,7 +5688,7 @@
           h(
             "div",
             { style: "display:flex;flex-wrap:wrap;gap:10px" },
-            Button(t("io_export_cfg"), () => downloadText("obsidian-config-v6.json", JSON.stringify(deps.store.get(), null, 2), "application/json"), { variant: "primary", iconName: "export" }),
+            Button(t("io_export_cfg"), () => downloadText("obsidian-config-v7.json", JSON.stringify(deps.store.get(), null, 2), "application/json"), { variant: "primary", iconName: "export" }),
             Button(t("io_import_cfg"), () => {
               const f = h("input", { type: "file", accept: ".json" });
               f.onchange = async () => {
@@ -6003,9 +5735,13 @@
       }
       const rows = buildRows().filter((r) => r.cat === activeCat);
       if (rows.length) contentEl.append(h("div", { class: "ob-section" }, ...rows.map(renderRow)));
-      if (activeCat === "analytics") contentEl.append(Button(t("nav_analytics"), deps.openAnalytics, { variant: "primary", iconName: "stats" }));
+      if (activeCat === "layout") contentEl.append(Button(t("layout_reset"), () => {
+        deps.layout.resetLayout();
+        deps.platform.notify(t("layout_reset_done"));
+        renderBody();
+      }, { iconName: "reset" }));
       if (activeCat === "history") contentEl.append(Button(t("nav_history"), deps.openHistory, { variant: "primary", iconName: "history" }));
-      if (activeCat === "shuffle" || activeCat === "queue") contentEl.append(Button(t("shuffle_preview_title"), deps.openShufflePreview, { variant: "primary", iconName: "smartShuffle" }));
+      if (activeCat === "shuffle") contentEl.append(Button(t("shuffle_preview_title"), deps.openShufflePreview, { variant: "primary", iconName: "smartShuffle" }));
     };
     const ws = h(
       "section",
@@ -6062,8 +5798,8 @@
         { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" },
         searchInp,
         sourceSel,
-        Button(t("an_export_csv"), () => downloadText("obsidian-history.csv", toCSV(filtered()), "text/csv;charset=utf-8"), { iconName: "export" }),
-        Button(t("an_export_json"), () => downloadText("obsidian-history.json", JSON.stringify(filtered(), null, 2), "application/json"), { iconName: "export" }),
+        Button(t("export_csv"), () => downloadText("obsidian-history.csv", toCSV(filtered()), "text/csv;charset=utf-8"), { iconName: "export" }),
+        Button(t("export_json"), () => downloadText("obsidian-history.json", JSON.stringify(filtered(), null, 2), "application/json"), { iconName: "export" }),
         Button(t("hist_delete_all"), async () => {
           if (await confirmDialog(t("hist_delete_all"), t("hist_delete_confirm"), true)) {
             await deps.history.db.deleteSource("all");
@@ -6451,6 +6187,7 @@
     store;
     platform;
     theme;
+    layout;
     profiler;
     history;
     timer;
@@ -6468,21 +6205,21 @@
       this.store = new ConfigStore(loaded.config, kv);
       this.platform = opts.platform ?? new SpotifyPlatform();
       this.theme = new ThemeEngine();
+      this.layout = new LayoutEngine(this.store);
       this.profiler = new Profiler();
       this.history = new HistoryService(this.platform, this.store, opts.db);
       this.timer = new SleepTimer(this.platform);
       this.focus = new FocusMode();
       this.cinematic = new CinematicView(this.platform, this.store);
-      this.chrome = new ChromeController(this.platform, {
+      this.chrome = new ChromeController(this.platform, this.layout, {
         openWorkspace: (id, o) => this.openWorkspace(id, o?.category),
         closeWorkspace: () => this.closeWorkspace(),
         activeWorkspace: () => this.activeWs,
         openPalette: () => this.palette.open(),
         openCinematic: () => this.cinematic.open(),
-        openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
-        toggleFocus: () => this.focus.toggle()
+        openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history)
       });
-      this.center = new PlaybackCenter(this.platform, this.store, this.history, {
+      this.center = new PlaybackCenter(this.platform, this.store, this.history, this.layout, {
         openCinematic: () => this.cinematic.open(),
         openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history)
       });
@@ -6490,14 +6227,15 @@
         openCinematic: () => this.cinematic.open(),
         toggleCenter: (tab) => this.center.openTab(tab),
         openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
-        openSleepSettings: () => this.openWorkspace("settings", "sleep")
+        openSleepSettings: () => this.openWorkspace("settings", "sleep"),
+        toggleFocus: () => this.focus.toggle()
       });
       this.palette = new CommandPalette({
         store: this.store,
         platform: this.platform,
         history: this.history,
+        layout: this.layout,
         openSettings: (cat) => this.openWorkspace("settings", cat),
-        openAnalytics: () => this.openWorkspace("analytics"),
         openHistory: () => this.openWorkspace("history"),
         openCinematic: () => this.cinematic.open(),
         toggleCenter: () => this.center.openTab(),
@@ -6530,6 +6268,7 @@
         this.scope.add(() => mq.removeEventListener?.("change", onMq));
       }
       this.bootModule("theme", () => this.theme.applyNow(cfg));
+      this.bootModule("layout", () => this.layout.init());
       this.bootModule("platform", () => this.platform.connect());
       this.bootModule("history", () => this.history.init());
       this.bootModule("chrome", () => this.chrome.init());
@@ -6576,9 +6315,6 @@
         } else if (matches(e, sc.cinematic)) {
           e.preventDefault();
           this.cinematic.toggle();
-        } else if (matches(e, sc.analytics)) {
-          e.preventDefault();
-          this.toggleWorkspace("analytics");
         } else if (matches(e, sc.history)) {
           e.preventDefault();
           this.toggleWorkspace("history");
@@ -6614,18 +6350,11 @@
             theme: this.theme,
             profiler: this.profiler,
             timer: this.timer,
+            layout: this.layout,
             initialCategory: category,
             onClose: () => this.closeWorkspace(),
-            openAnalytics: () => this.openWorkspace("analytics"),
             openHistory: () => this.openWorkspace("history"),
             openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history)
-          });
-        } else if (id === "analytics") {
-          this.wsEl = mountAnalyticsWorkspace(host, {
-            history: this.history,
-            store: this.store,
-            platform: this.platform,
-            onClose: () => this.closeWorkspace()
           });
         } else {
           this.wsEl = mountHistoryWorkspace(host, {
@@ -6654,6 +6383,7 @@
       this.center.dispose();
       this.dock.dispose();
       this.chrome.dispose();
+      this.layout.dispose();
       this.focus.dispose();
       this.timer.dispose();
       this.history.dispose();
@@ -6680,10 +6410,11 @@
         version: VERSION,
         releaseName: RELEASE_NAME,
         openSettings: (cat) => app.openWorkspace("settings", cat),
-        openAnalytics: () => app.openWorkspace("analytics"),
         openHistory: () => app.openWorkspace("history"),
         openCinematic: () => app.cinematic.open(),
         openPalette: () => app.palette.open(),
+        swapSidebars: () => app.layout.swapSidebars(),
+        resetLayout: () => app.layout.resetLayout(),
         diagnostics: () => app.diagnostics(),
         dispose: () => app.dispose()
       };

@@ -90,6 +90,12 @@ export const ICON_MAP = {
   undo: "undo",
   insights: "search_insights",
   calendar: "calendar_month",
+  swap: "swap_horiz",
+  leftClose: "left_panel_close",
+  leftOpen: "left_panel_open",
+  rightClose: "right_panel_close",
+  rightOpen: "right_panel_open",
+  drag: "drag_indicator",
 } as const;
 
 export type IconName = keyof typeof ICON_MAP;

@@ -130,17 +130,23 @@ html.ob-fullscreen .ob-cine-top {
 .ob-cine-left {
   display: flex;
   flex-direction: column;
-  gap: var(--ob-s5);
+  align-items: flex-start;
+  gap: var(--ob-s4);
   min-width: 0;
 }
+.ob-cine[data-mode="artwork"] .ob-cine-left,
+.ob-cine[data-mode="nowplaying"] .ob-cine-left,
+.ob-cine[data-mode="ambient"] .ob-cine-left,
+.ob-cine[data-mode="clock"] .ob-cine-left {
+  align-items: center;
+}
 .ob-cine-art {
-  width: min(440px, 100%, 52vh);
+  width: min(400px, 100%, 48vh);
   aspect-ratio: 1;
   border-radius: var(--ob-radius-lg);
   overflow: hidden;
   box-shadow: var(--ob-shadow-lg);
   background-color: rgba(255, 255, 255, 0.06);
-  margin-inline: auto;
 }
 .ob-cine-art img {
   width: 100%;
@@ -230,8 +236,10 @@ html.ob-fullscreen .ob-cine-top {
   flex-direction: column;
   gap: var(--ob-s3);
   padding: var(--ob-s4) clamp(24px, 5vw, 80px) var(--ob-s6);
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), transparent);
   transition: opacity var(--ob-dur-norm) var(--ob-ease);
+}
+.ob-cine:not([data-bg="amoled"]) .ob-cine-foot {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.65), transparent);
 }
 .ob-cine-foot-row {
   display: grid;

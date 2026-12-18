@@ -35,7 +35,6 @@ export class ThemeEngine {
     this.colorCache.clear();
   }
 
-  /** Extracts dominant accent from an album cover (cached, bounded, race-free). */
   extractArtworkColor(url: string, cfg: Config, onDone: (hex: string | null) => void): void {
     const needed = cfg.preset === "Dynamic" || cfg.dynamicAccent || cfg.ambientArtwork || cfg.cinematicBg === "ambient";
     if (!url || !needed || cfg.performanceMode === "maximum") {
@@ -84,7 +83,6 @@ export class ThemeEngine {
     img.src = url;
   }
 
-  /** Applies tokens on the next animation frame (or immediately on boot). */
   apply(cfg: Config, immediate = false): void {
     const run = () => this.applyNow(cfg);
     if (immediate) run();
@@ -115,8 +113,8 @@ export class ThemeEngine {
     const subtext = cfg.textContrast === "high" ? mix(p.subtext, text, 0.35) : p.subtext;
 
     const durFast = reduced ? "0ms" : cfg.performanceMode === "full" ? "140ms" : "100ms";
-    const durNorm = reduced ? "0ms" : cfg.performanceMode === "full" ? "220ms" : "160ms";
-    const durSlow = reduced ? "0ms" : cfg.performanceMode === "full" ? "320ms" : "240ms";
+    const durNorm = reduced ? "0ms" : cfg.performanceMode === "full" ? "200ms" : "150ms";
+    const durSlow = reduced ? "0ms" : cfg.performanceMode === "full" ? "300ms" : "220ms";
 
     const vars: Record<string, string> = {
       "--ob-bg": p.bg,
@@ -135,19 +133,17 @@ export class ThemeEngine {
       "--ob-accent-soft": `rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, 0.14)`,
       "--ob-ambient-rgb": `${ambientRgb.r}, ${ambientRgb.g}, ${ambientRgb.b}`,
       "--ob-border": cfg.borders ? p.border : "transparent",
-      "--ob-border-strong": cfg.borders ? mix(p.border, text, 0.14) : "transparent",
+      "--ob-border-subtle": p.border,
+      "--ob-border-strong": mix(p.border, text, 0.14),
       "--ob-radius": `${cfg.radius}px`,
       "--ob-radius-sm": `${Math.max(4, Math.round(cfg.radius * 0.6))}px`,
-      "--ob-radius-lg": `${Math.min(28, Math.round(cfg.radius * 1.4))}px`,
+      "--ob-radius-lg": `${Math.min(20, Math.round(cfg.radius * 1.4))}px`,
       "--ob-font": FONT_STACKS[cfg.typography],
       "--ob-font-scale": `${cfg.fontScale / 100}`,
       "--ob-grid-gap": `${cfg.gridGap}px`,
       "--ob-lib-art": `${cfg.libraryArtwork}px`,
       "--ob-dock-height": `${cfg.dockHeight}px`,
       "--ob-dock-art": `${cfg.dockArtwork}px`,
-      "--ob-dock-scale": `${cfg.dockControlScale / 100}`,
-      "--ob-dock-radius": `${cfg.dockRadius}px`,
-      "--ob-center-width": `${cfg.centerWidth}px`,
       "--ob-center-lyrics-size": `${cfg.centerLyricsSize}px`,
       "--ob-cine-font": `${cfg.cinematicFontSize}px`,
       "--ob-cine-lh": `${cfg.cinematicLineHeight}`,
@@ -158,7 +154,7 @@ export class ThemeEngine {
       "--ob-dur-fast": durFast,
       "--ob-dur-norm": durNorm,
       "--ob-dur-slow": durSlow,
-      // Keep Spotify native spice tokens synchronized so native surfaces match live preset switches
+      // Synchronize Spotify native spice tokens
       "--spice-main": p.bg,
       "--spice-main-elevated": p.surface1,
       "--spice-sidebar": isAmoled ? "#000000" : p.surface1,
@@ -173,12 +169,6 @@ export class ThemeEngine {
       "--spice-misc": p.muted,
     };
 
-    if (cfg.sidebarWidth > 0) vars["--ob-sidebar-width"] = `${cfg.sidebarWidth}px`;
-    else if (this.lastVars.has("--ob-sidebar-width")) {
-      root.style.removeProperty("--ob-sidebar-width");
-      this.lastVars.delete("--ob-sidebar-width");
-    }
-
     for (const [k, v] of Object.entries(vars)) {
       if (this.lastVars.get(k) !== v) {
         root.style.setProperty(k, v);
@@ -192,7 +182,6 @@ export class ThemeEngine {
     setAttr(root, "data-ob-density", cfg.density);
     setAttr(root, "data-ob-library", cfg.libraryMode);
     setAttr(root, "data-ob-hide-podcasts", cfg.hidePodcasts ? "true" : "false");
-    setAttr(root, "data-ob-hide-recs", cfg.hideHomeRecommendations ? "true" : "false");
     setAttr(root, "data-ob-artist-hdr", cfg.artistHeader);
     setAttr(root, "data-ob-album-hdr", cfg.albumHeader);
     setAttr(root, "data-ob-playlist-hdr", cfg.playlistHeader);
@@ -200,7 +189,6 @@ export class ThemeEngine {
     setAttr(root, "data-ob-col-album", cfg.showAlbumColumn ? "true" : "false");
     setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
     setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
-    setAttr(root, "data-ob-dock-bg", cfg.dockBackground);
     setAttr(root, "data-ob-progress", cfg.progressStyle);
     setAttr(root, "data-ob-center", cfg.centerEnabled ? "true" : "false");
     setAttr(root, "data-ob-focus-ring", cfg.focusRing);

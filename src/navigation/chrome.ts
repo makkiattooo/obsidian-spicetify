@@ -1,10 +1,10 @@
 /**
- * Window Chrome, Global Navigation & Workspace Lifecycle Controller.
+ * Window Chrome, Global Navigation & Authoritative Workspace Lifecycle Controller.
  * Guarantees:
- *  - Settings / Analytics / History workspaces close immediately on any
- *    Spotify route change, topbar nav click, library click, or search input.
- *  - Obsidian chrome buttons sit cleanly in the topbar with no-drag and
- *    never collide with native Windows window controls.
+ *  - Every custom workspace closes IMMEDIATELY when clicking Home (even if already
+ *    on '/'), Back, Forward, Search, Library items, or on Spotify route changes.
+ *  - Topbar controls are explicitly excluded from -webkit-app-region: drag and
+ *    clear native Windows window controls.
  */
 import { h } from "../core/dom.ts";
 import { Scope } from "../core/lifecycle.ts";
@@ -12,8 +12,9 @@ import { icon } from "../icons/index.ts";
 import { t } from "../i18n/index.ts";
 import { q } from "../platform/selectors.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
+import type { LayoutEngine } from "../layout/engine.ts";
 
-export type WorkspaceId = "settings" | "analytics" | "history";
+export type WorkspaceId = "settings" | "history";
 
 export interface ChromeActions {
   openWorkspace: (id: WorkspaceId, opts?: { category?: string }) => void;
@@ -22,61 +23,77 @@ export interface ChromeActions {
   openPalette: () => void;
   openCinematic: () => void;
   openShufflePreview: () => void;
-  toggleFocus: () => void;
 }
 
 export class ChromeController {
   private scope = new Scope("chrome");
+  private platform: SpotifyPlatform;
+  private layout: LayoutEngine;
+  private actions: ChromeActions;
   private barEl: HTMLElement | null = null;
   private libBarEl: HTMLElement | null = null;
 
-  private platform: SpotifyPlatform;
-  private actions: ChromeActions;
-  constructor(platform: SpotifyPlatform, actions: ChromeActions) {
+  constructor(platform: SpotifyPlatform, layout: LayoutEngine, actions: ChromeActions) {
     this.platform = platform;
+    this.layout = layout;
     this.actions = actions;
   }
 
   init(): void {
     this.mountControls();
 
-    // Close any open Obsidian workspace whenever Spotify navigates
+    // 1. Close workspace on any Spotify History route change
     this.scope.add(this.platform.events.on("route", () => {
       if (this.actions.activeWorkspace()) this.actions.closeWorkspace();
     }));
 
-    // Close workspace when user types in or focuses Spotify search, or clicks nav/library links
-    this.scope.on(document, "input", (e) => {
+    // 2. Close workspace on browser popstate (native Back/Forward)
+    if (typeof window !== "undefined") {
+      this.scope.on(window, "popstate", () => {
+        if (this.actions.activeWorkspace()) this.actions.closeWorkspace();
+      });
+    }
+
+    // 3. Close workspace immediately when user focuses or types in Search bar
+    const dismissOnSearch = (e: Event) => {
       if (!this.actions.activeWorkspace()) return;
       const target = e.target as HTMLElement | null;
-      if (target?.matches?.('[data-testid="search-input"], form[role="search"] input')) {
+      if (target?.matches?.('[data-testid="search-input"], form[role="search"] input, .Root__globalNav input')) {
         this.actions.closeWorkspace();
       }
-    }, true);
+    };
+    this.scope.on(document, "input", dismissOnSearch, true);
+    this.scope.on(document, "focusin", dismissOnSearch, true);
 
-    this.scope.on(document, "click", (e) => {
+    // 4. Close workspace immediately on pointerdown/click on ANY native nav or library target
+    //    (fires even when already on '/' Home or clicking the currently open playlist)
+    const dismissOnNav = (e: Event) => {
       if (!this.actions.activeWorkspace()) return;
       const target = e.target as HTMLElement | null;
       if (!target) return;
-      if (target.closest(".ob-workspace") || target.closest(".ob-chrome-actions") || target.closest(".ob-backdrop")) return;
-      if (target.closest(".Root__globalNav a, .Root__globalNav [data-testid='home-button'], .main-globalNav-historyButtons button, .Root__nav-bar a, .main-yourLibraryX-listItem")) {
+      if (target.closest(".ob-workspace") || target.closest(".ob-chrome-actions") || target.closest(".ob-backdrop") || target.closest(".ob-menu") || target.closest(".ob-lib-shortcuts")) return;
+      const inNav = !!target.closest(".Root__globalNav") && !!target.closest("button, a, [role='button'], input");
+      const inLib = !!target.closest(".Root__nav-bar") && !!target.closest("a, button, [role='listitem'], [role='button'], .main-yourLibraryX-listItem");
+      if (inNav || inLib) {
         this.actions.closeWorkspace();
       }
-    }, true);
+    };
+    this.scope.on(document, "pointerdown", dismissOnNav, true);
+    this.scope.on(document, "click", dismissOnNav, true);
 
-    // Fullscreen class sync for safe topbar padding
+    // Fullscreen class sync for Windows titlebar clearance
     const syncFs = () => document.documentElement.classList.toggle("ob-fullscreen", !!document.fullscreenElement);
     this.scope.on(document, "fullscreenchange", syncFs);
     syncFs();
 
-    // Narrow mount retry if Spotify hasn't rendered topbar/sidebar yet (bounded, stops immediately once mounted)
+    // Bounded startup mount check
     if (!this.barEl || !this.libBarEl) {
       let tries = 0;
       const stop = this.scope.interval(() => {
         this.mountControls();
         tries++;
         if ((this.barEl && this.libBarEl) || tries >= 25) stop();
-      }, 400);
+      }, 350);
     }
   }
 
@@ -92,8 +109,9 @@ export class ChromeController {
         this.barEl = h(
           "div",
           { class: "ob-chrome-actions", role: "toolbar", "aria-label": t("app_name") },
+          mk("leftClose", t("layout_left_collapse"), () => this.layout.toggleLeft()),
+          mk("rightClose", t("layout_right_collapse"), () => this.layout.toggleRight()),
           mk("palette", t("nav_palette"), () => this.actions.openPalette()),
-          mk("stats", t("nav_analytics"), () => this.actions.openWorkspace("analytics")),
           mk("cinematic", t("nav_cinematic"), () => this.actions.openCinematic()),
           mk("settings", t("nav_settings"), () => this.actions.openWorkspace("settings"), "ob-settings-trigger"),
         );
@@ -111,7 +129,6 @@ export class ChromeController {
         this.libBarEl = h(
           "div",
           { class: "ob-lib-shortcuts", role: "navigation", "aria-label": t("app_name") },
-          chip("stats", t("nav_analytics"), () => this.actions.openWorkspace("analytics")),
           chip("history", t("nav_history"), () => this.actions.openWorkspace("history")),
           chip("smartShuffle", t("dock_smart_shuffle"), () => this.actions.openShufflePreview()),
         );

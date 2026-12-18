@@ -2,10 +2,10 @@
   /* Core palette (synchronized by ThemeEngine) */
   --ob-bg: #09090b;
   --ob-bg-rgb: 9, 9, 11;
-  --ob-surface-1: #0f0f12;
-  --ob-surface-1-rgb: 15, 15, 18;
-  --ob-surface-2: #16161b;
-  --ob-surface-3: #1f1f26;
+  --ob-surface-1: #101014;
+  --ob-surface-1-rgb: 16, 16, 20;
+  --ob-surface-2: #17171c;
+  --ob-surface-3: #202027;
   --ob-text: #f4f4f6;
   --ob-subtext: #a6a6b0;
   --ob-muted: #6e6e78;
@@ -15,8 +15,9 @@
   --ob-accent-fg: #0a0a0c;
   --ob-accent-soft: rgba(138, 180, 255, 0.14);
   --ob-ambient-rgb: 138, 180, 255;
-  --ob-border: #24242c;
-  --ob-border-strong: #343440;
+  --ob-border: transparent;
+  --ob-border-subtle: #222229;
+  --ob-border-strong: #32323c;
   --ob-danger: #ef4444;
   --ob-warning: #f59e0b;
   --ob-success: #22c55e;
@@ -29,19 +30,18 @@
   --ob-s5: 20px;
   --ob-s6: 24px;
   --ob-s8: 32px;
-  --ob-s10: 40px;
 
   /* Radii & typography */
-  --ob-radius: 12px;
-  --ob-radius-sm: 8px;
-  --ob-radius-lg: 18px;
+  --ob-radius: 10px;
+  --ob-radius-sm: 6px;
+  --ob-radius-lg: 14px;
   --ob-radius-pill: 999px;
   --ob-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
   --ob-font-scale: 1;
   --ob-ease: cubic-bezier(0.2, 0, 0, 1);
   --ob-dur-fast: 100ms;
-  --ob-dur-norm: 160ms;
-  --ob-dur-slow: 240ms;
+  --ob-dur-norm: 150ms;
+  --ob-dur-slow: 220ms;
 
   /* Elevation & z-index layers */
   --ob-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
@@ -51,29 +51,29 @@
   --ob-z-dock: 70;
   --ob-z-chrome: 80;
   --ob-z-popover: 120;
+  --ob-z-menu: 960;
   --ob-z-palette: 900;
-  --ob-z-cinematic: 950;
+  --ob-z-cinematic: 940;
   --ob-z-dialog: 1000;
-  --ob-z-toast: 1100;
 
-  /* Layout tokens */
-  --ob-grid-gap: 20px;
+  /* Authoritative Responsive Layout variables */
+  --ob-left-w: 280px;
+  --ob-right-w: 340px;
+  --ob-left-gap: 8px;
+  --ob-right-gap: 8px;
+  --ob-grid-gap: 16px;
   --ob-lib-art: 48px;
-  --ob-dock-height: 88px;
-  --ob-dock-art: 56px;
-  --ob-dock-scale: 1;
-  --ob-dock-radius: 16px;
-  --ob-center-width: 360px;
-  --ob-center-lyrics-size: 20px;
+  --ob-dock-height: 76px;
+  --ob-dock-art: 48px;
+  --ob-center-lyrics-size: 19px;
   --ob-cine-font: 52px;
   --ob-cine-lh: 1.35;
   --ob-cine-inactive: 0.32;
   --ob-cine-static: #09090b;
-  --ob-cine-brightness: 0.55;
-  --ob-cine-blur: 60px;
+  --ob-cine-brightness: 0.5;
+  --ob-cine-blur: 48px;
 }
 
-/* Global typography & surface baseline */
 html, body {
   background-color: var(--ob-bg);
   color: var(--ob-text);
@@ -81,19 +81,162 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Single authoritative application grid layout — zero overlap, zero unexplained gaps */
 .Root__top-container {
   background-color: var(--ob-bg);
-  gap: var(--ob-s2);
-  padding: 0 var(--ob-s2) var(--ob-s2);
+  column-gap: 0 !important;
+  row-gap: var(--ob-s2);
+  padding: 0 var(--ob-s2) 0;
   box-sizing: border-box;
+  grid-template-columns: calc(var(--ob-left-w) + var(--ob-left-gap)) minmax(0, 1fr) calc(var(--ob-right-w) + var(--ob-right-gap)) !important;
+  grid-template-areas:
+    "global-nav global-nav global-nav"
+    "left-sidebar main-view right-sidebar"
+    "now-playing-bar now-playing-bar now-playing-bar";
+}
+
+/* Swapped sidebars: Playback Center on left, Library on right */
+html[data-ob-swap="true"] .Root__top-container {
+  grid-template-columns: calc(var(--ob-right-w) + var(--ob-right-gap)) minmax(0, 1fr) calc(var(--ob-left-w) + var(--ob-left-gap)) !important;
+  grid-template-areas:
+    "global-nav global-nav global-nav"
+    "right-sidebar main-view left-sidebar"
+    "now-playing-bar now-playing-bar now-playing-bar";
+}
+
+/* Lock panel widths strictly to their grid tracks so native Spotify children never overflow into main-view */
+.Root__nav-bar {
+  width: var(--ob-left-w) !important;
+  max-width: var(--ob-left-w) !important;
+  min-width: 0 !important;
+  margin-inline-end: var(--ob-left-gap) !important;
+  margin-inline-start: 0 !important;
+  box-sizing: border-box;
+}
+html[data-ob-swap="true"] .Root__nav-bar {
+  margin-inline-start: var(--ob-left-gap) !important;
+  margin-inline-end: 0 !important;
+}
+
+.Root__right-sidebar {
+  width: var(--ob-right-w) !important;
+  max-width: var(--ob-right-w) !important;
+  min-width: 0 !important;
+  margin-inline-start: var(--ob-right-gap) !important;
+  margin-inline-end: 0 !important;
+  box-sizing: border-box;
+}
+html[data-ob-swap="true"] .Root__right-sidebar {
+  margin-inline-end: var(--ob-right-gap) !important;
+  margin-inline-start: 0 !important;
+}
+
+/* Hide Spotify's native resize bar so it never fights Obsidian's VS Code separators */
+.LayoutResizer__resize-bar {
+  display: none !important;
+}
+
+/* Collapsed sidebar states (0px track + 0px gap + zero pointer interception) */
+html[data-ob-left-collapsed="true"] .Root__nav-bar {
+  overflow: hidden;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-ob-right-collapsed="true"] .Root__right-sidebar {
+  overflow: hidden;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .Root__main-view {
   position: relative;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
   background-color: var(--ob-surface-1);
   border: 1px solid var(--ob-border);
   border-radius: var(--ob-radius);
   overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* VS Code-style full-height resize separators: 10px invisible hit target, 2px centered hover/drag indicator */
+.ob-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  z-index: 40;
+  cursor: col-resize;
+  background: transparent;
+  -webkit-app-region: no-drag;
+}
+.ob-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: transparent;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-resize-handle.is-left {
+  right: -5px;
+}
+.ob-resize-handle.is-right {
+  left: -5px;
+}
+html[data-ob-swap="true"] .ob-resize-handle.is-left {
+  right: auto;
+  left: -5px;
+}
+html[data-ob-swap="true"] .ob-resize-handle.is-right {
+  left: auto;
+  right: -5px;
+}
+.ob-resize-handle:hover::after,
+.ob-resize-handle:focus-visible::after,
+.ob-resize-handle.is-dragging::after {
+  background-color: var(--ob-accent);
+}
+html.ob-is-resizing,
+html.ob-is-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* Drag-to-dock visual drop zones & preview */
+.ob-dock-overlay {
+  position: fixed;
+  inset: 56px 12px 84px 12px;
+  z-index: var(--ob-z-popover);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.ob-dock-zone {
+  width: min(320px, 34vw);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ob-radius-lg);
+  border: 2px dashed rgba(var(--ob-accent-rgb), 0.35);
+  background-color: rgba(var(--ob-accent-rgb), 0.06);
+  color: var(--ob-subtext);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease), border-color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-dock-zone.is-hot {
+  border-style: solid;
+  border-color: var(--ob-accent);
+  background-color: rgba(var(--ob-accent-rgb), 0.18);
+  color: var(--ob-text);
 }
 
 /* True AMOLED pure black */
@@ -117,17 +260,17 @@ html[data-ob-focus-ring="high"] :focus-visible {
   outline-offset: 3px;
 }
 
-/* Scrollbar styles (never hide overflow to mask layout bugs) */
+/* Scrollbar styles */
 html[data-ob-scrollbar="thin"] ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 html[data-ob-scrollbar="thin"] ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 4px;
 }
 html[data-ob-scrollbar="thin"] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.26);
 }
 html[data-ob-scrollbar="minimal"] ::-webkit-scrollbar {
   width: 5px;
@@ -138,7 +281,6 @@ html[data-ob-scrollbar="minimal"] ::-webkit-scrollbar-thumb {
   border-radius: 3px;
 }
 
-/* Reduced motion & Maximum Performance */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --ob-dur-fast: 0ms;
@@ -152,7 +294,6 @@ html[data-ob-perf="reduced"] * {
   transition-duration: 0.01ms !important;
 }
 
-/* Material Symbols icon baseline */
 .ob-icon {
   display: inline-block;
   flex-shrink: 0;

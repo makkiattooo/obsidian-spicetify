@@ -8,19 +8,23 @@ function memKV(init: Record<string, string> = {}): KV & { map: Map<string, strin
   return { map, get: (k) => map.get(k) ?? null, set: (k, v) => { map.set(k, v); }, remove: (k) => { map.delete(k); } };
 }
 
-describe("Config validation & migrations", () => {
+describe("Config validation & migrations (v3/v4/v5/v6 -> v7)", () => {
   it("clamps invalid numbers and rejects invalid enums", () => {
     const cfg = validateConfig({
       schemaVersion: SCHEMA_VERSION,
       radius: 999,
       gridGap: -5,
+      leftWidth: 50,
+      rightWidth: 999,
       dockLayout: "nonsense",
       preset: "DoesNotExist",
       accentOverride: "not-a-hex",
       shuffleWeights: { randomness: 5, artistSeparation: -2, queueLength: 500 },
     });
-    assert.equal(cfg.radius, 24);
+    assert.equal(cfg.radius, 20);
     assert.equal(cfg.gridGap, 12);
+    assert.equal(cfg.leftWidth, 220);
+    assert.equal(cfg.rightWidth, 480);
     assert.equal(cfg.dockLayout, DEFAULT_CONFIG.dockLayout);
     assert.equal(cfg.preset, "Obsidian");
     assert.equal(cfg.accentOverride, "");
@@ -29,12 +33,12 @@ describe("Config validation & migrations", () => {
     assert.equal(cfg.shuffleWeights.queueLength, 100);
   });
 
-  it("migrates v3 -> v4 -> v5 -> v6 preserving user preferences", () => {
+  it("migrates v3 -> v7 preserving user preferences", () => {
     const v3 = {
       schemaVersion: 3,
       language: "pl-PL",
       preset: "TokyoNight",
-      playerLayout: "docked",
+      playerLayout: "compact",
       cinematicShortcut: "Alt+C",
       cinematicAmoled: true,
       animationSpeed: "smooth",
@@ -46,10 +50,10 @@ describe("Config validation & migrations", () => {
     const { from } = migrate(v3);
     assert.equal(from, 3);
     const cfg = validateConfig(v3);
-    assert.equal(cfg.schemaVersion, 6);
+    assert.equal(cfg.schemaVersion, 7);
     assert.equal(cfg.language, "pl-PL");
     assert.equal(cfg.preset, "TokyoNight");
-    assert.equal(cfg.dockLayout, "integrated");
+    assert.equal(cfg.dockLayout, "compact");
     assert.equal(cfg.shortcuts.cinematic, "Alt+C");
     assert.equal(cfg.cinematicBg, "amoled");
     assert.equal(cfg.performanceMode, "maximum");
@@ -59,23 +63,33 @@ describe("Config validation & migrations", () => {
     assert.equal(cfg.unknown.futureCustomFlag, "keep-me");
   });
 
-  it("migrates v5 from legacy storage key and writes recoverable backup", () => {
-    const legacy = JSON.stringify({ schemaVersion: 5, preset: "AMOLED", borderRadius: 10, language: "pl-PL", accentColor: "#22d3ee" });
-    const kv = memKV({ "obsidian:config:v5": legacy });
+  it("migrates v6 -> v7 mapping sidebar/center widths and removing statistics fields", () => {
+    const v6 = JSON.stringify({
+      schemaVersion: 6,
+      preset: "AMOLED",
+      sidebarWidth: 320,
+      centerWidth: 400,
+      dockLayout: "floating",
+      goalsEnabled: true,
+      shortcuts: { palette: "Ctrl+K", analytics: "Alt+A", settings: "Alt+O" },
+    });
+    const kv = memKV({ "obsidian:config:v6": v6 });
     const res = loadConfig(kv);
     assert.equal(res.source, "legacy");
-    assert.equal(res.migratedFrom, 5);
-    assert.equal(res.config.preset, "AMOLED");
-    assert.equal(res.config.radius, 10);
-    assert.equal(res.config.accentOverride, "#22d3ee");
-    assert.equal(kv.get(BACKUP_KEY), legacy);
+    assert.equal(res.migratedFrom, 6);
+    assert.equal(res.config.schemaVersion, 7);
+    assert.equal(res.config.leftWidth, 320);
+    assert.equal(res.config.rightWidth, 400);
+    assert.equal(res.config.dockLayout, "standard");
+    assert.equal((res.config.shortcuts as any).analytics, undefined);
+    assert.equal(kv.get(BACKUP_KEY), v6);
     assert.ok(kv.get(STORAGE_KEY));
   });
 
   it("recovers from corrupted current config using backup", () => {
     const kv = memKV({
       [STORAGE_KEY]: "{broken json",
-      [BACKUP_KEY]: JSON.stringify({ schemaVersion: 6, preset: "Aurora", language: "pl-PL" }),
+      [BACKUP_KEY]: JSON.stringify({ schemaVersion: 7, preset: "Aurora", language: "pl-PL" }),
     });
     const res = loadConfig(kv);
     assert.equal(res.source, "recovered");
@@ -92,12 +106,13 @@ describe("Config validation & migrations", () => {
     assert.equal(effectivePresetName(sys, 12, false), "Obsidian");
   });
 
-  it("resets single category without disturbing other categories", () => {
-    const cfg = validateConfig({ preset: "Aurora", dockHeight: 112, cinematicFontSize: 72 });
-    const next = resetCategory(cfg, "dock");
-    assert.equal(next.dockHeight, DEFAULT_CONFIG.dockHeight);
+  it("resets layout category cleanly without disturbing appearance", () => {
+    const cfg = validateConfig({ preset: "Aurora", sidebarSwap: true, leftWidth: 400, rightCollapsed: true });
+    const next = resetCategory(cfg, "layout");
+    assert.equal(next.sidebarSwap, false);
+    assert.equal(next.leftWidth, DEFAULT_CONFIG.leftWidth);
+    assert.equal(next.rightCollapsed, false);
     assert.equal(next.preset, "Aurora");
-    assert.equal(next.cinematicFontSize, 72);
   });
 
   it("ConfigStore emits diffed keys and flushes cleanly", () => {
@@ -106,7 +121,7 @@ describe("Config validation & migrations", () => {
     const seen: string[][] = [];
     store.events.on("change", ({ keys }) => seen.push(keys));
     store.update({ preset: "AMOLED" });
-    store.update({ preset: "AMOLED" }); // no-op
+    store.update({ preset: "AMOLED" });
     assert.deepEqual(seen, [["preset"]]);
     store.flush();
     assert.equal(JSON.parse(kv.get(STORAGE_KEY)!).preset, "AMOLED");

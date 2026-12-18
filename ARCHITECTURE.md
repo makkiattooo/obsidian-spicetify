@@ -1,4 +1,4 @@
-# Obsidian 5.0.0 Architecture
+# Obsidian 5.1.0 Architecture
 
 ## Directory Layout
 
@@ -6,21 +6,21 @@
 Obsidian/
 ├── src/
 │   ├── core/          # lifecycle.ts (Scope/Emitter), dom.ts (safe builder), color.ts, format.ts, keys.ts
-│   ├── state/         # config.ts (schema v6 + v3/v4/v5 migrations), store.ts (ConfigStore + KV)
+│   ├── state/         # config.ts (schema v7 + v3-v6 migrations), store.ts (ConfigStore + KV)
 │   ├── platform/      # selectors.ts (fallback registry), track.ts (normalizer), spotify.ts (adapter)
+│   ├── layout/        # engine.ts (authoritative responsive grid, resize handles, collapse, sidebar swap)
 │   ├── design-system/ # theme.ts (diffed CSS token engine + bounded artwork color cache)
-│   ├── icons/         # map.ts, generated.ts (build-time Material Symbols SVG paths), index.ts
-│   ├── components/    # ui.ts (Switch, Slider, Select, Segmented, Modal, Confirm, PresetThumb)
+│   ├── icons/         # map.ts, generated.ts (91 build-time Material Symbols SVG paths), index.ts
+│   ├── components/    # ui.ts (Button, Switch, Slider, Custom Dropdown, PopoverMenu, Modal, Confirm)
 │   ├── i18n/          # index.ts, en.ts, pl.ts (100% key parity, Intl plural/date/number)
 │   ├── navigation/    # chrome.ts (topbar + workspace lifecycle), palette.ts (Command Palette)
-│   ├── playback/      # dock.ts, lyricsSync.ts, sleepTimer.ts, focusMode.ts
-│   ├── queue/         # center.ts (Playback Center: Now Playing, Lyrics, Queue)
-│   ├── cinematic/     # cinematic.ts (Cinematic Experience 3.0)
+│   ├── playback/      # dock.ts (single-row dock), lyricsSync.ts, sleepTimer.ts, focusMode.ts
+│   ├── queue/         # center.ts (repaired Playback Center: Now Playing, Lyrics, Queue)
+│   ├── cinematic/     # cinematic.ts (refined Cinematic mode)
 │   ├── shuffle/       # engine.ts (pure Intelligent Shuffle + seeded PRNG)
 │   ├── playlists/     # intelligence.ts (pure analyzer), panel.ts (Shuffle & Playlist modals)
-│   ├── history/       # tracker.ts (pure state machine), db.ts (IndexedDB), service.ts, workspace.ts
-│   ├── analytics/     # aggregate.ts (single-pass metrics + CSV), importer.ts, workspace.ts
-│   ├── settings/      # workspace.ts (29-category searchable Settings Workspace)
+│   ├── history/       # tracker.ts, db.ts (IndexedDB), service.ts, utils.ts, workspace.ts
+│   ├── settings/      # workspace.ts (searchable Settings Workspace with Layout controls)
 │   ├── performance/   # profiler.ts (opt-in PerformanceObserver, timings, sanitized errors)
 │   ├── diagnostics/   # view.ts (Diagnostics panel + redacted JSON report)
 │   └── main.ts        # ObsidianApp orchestrator + Spicetify bootstrap

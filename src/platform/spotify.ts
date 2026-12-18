@@ -151,17 +151,20 @@ export class SpotifyPlatform {
 
   /* ---------------- player ---------------- */
   snapshot(): PlayerSnapshot {
-    const P = S()?.Player;
+    const s = S();
+    const P = s?.Player;
     const data = P?.data ?? {};
+    const apiState = s?.Platform?.PlayerAPI?._state ?? {};
+    const rawTrack = data.item ?? data.track ?? s?.Queue?.track ?? apiState.item;
     return {
-      track: normalizeTrack(data.item ?? data.track),
+      track: normalizeTrack(rawTrack),
       isPaused: data.isPaused ?? (P?.isPlaying ? !P.isPlaying() : true),
       shuffle: !!P?.getShuffle?.(),
       repeat: (Number(P?.getRepeat?.()) || 0) as RepeatMode,
       volume: Number(P?.getVolume?.() ?? 1),
       muted: !!P?.getMute?.(),
       heart: typeof P?.getHeart === "function" ? !!P.getHeart() : null,
-      contextUri: String(data.context?.uri ?? data.context_uri ?? ""),
+      contextUri: String(data.context?.uri ?? data.context_uri ?? apiState.context?.uri ?? ""),
     };
   }
   progress(): number {
@@ -239,16 +242,18 @@ export class SpotifyPlatform {
     return { current: this.snapshot().track, next: [], prev: [] };
   }
 
-  /** Re-reads the queue (async API when available) and emits only on real change. */
+  /** Re-reads the queue (preferring whichever of Spicetify.Queue or PlayerAPI.getQueue actually has tracks). */
   async refreshQueue(): Promise<QueueSnapshot> {
     const s = S();
     let snap = this.queue();
     const api = s?.Platform?.PlayerAPI;
-    if (!s?.Queue && typeof api?.getQueue === "function") {
+    if (snap.next.length === 0 && typeof api?.getQueue === "function") {
       try {
         const r = await api.getQueue();
-        const map = (arr: any[]) => (Array.isArray(arr) ? arr : []).map(normalizeTrack).filter((t): t is Track => !!t);
-        snap = { current: normalizeTrack(r?.current) ?? snap.current, next: [...map(r?.queued), ...map(r?.nextUp)], prev: map(r?.prevTracks) };
+        const map = (arr: any[]) => (Array.isArray(arr) ? arr : []).map(normalizeTrack).filter((t): t is Track => !!t && !t.uri.startsWith("spotify:delimiter"));
+        const next = [...map(r?.queued), ...map(r?.nextUp)];
+        const current = normalizeTrack(r?.current) ?? snap.current;
+        if (next.length > 0 || current) snap = { current, next, prev: map(r?.prevTracks) };
       } catch {
         /* keep sync snapshot */
       }

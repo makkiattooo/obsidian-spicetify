@@ -1,7 +1,7 @@
 /**
- * Obsidian 5.0.0 — Main Application Orchestrator.
- * Handles delayed Spicetify initialization, fault-isolated module startup,
- * duplicate-init cleanup, global shortcuts, workspace routing, and disposal.
+ * Obsidian 5.1.0 — Main Application Orchestrator.
+ * Connects ThemeEngine, LayoutEngine, ChromeController, PlaybackDock,
+ * PlaybackCenter, CinematicView, CommandPalette, HistoryService, and Settings.
  */
 import { Scope } from "./core/lifecycle.ts";
 import { matches } from "./core/keys.ts";
@@ -11,6 +11,7 @@ import { SpotifyPlatform } from "./platform/spotify.ts";
 import { RELEASE_NAME, VERSION } from "./state/config.ts";
 import { ConfigStore, defaultKV, loadConfig, type KV } from "./state/store.ts";
 import { ThemeEngine } from "./design-system/theme.ts";
+import { LayoutEngine } from "./layout/engine.ts";
 import { Profiler } from "./performance/profiler.ts";
 import { HistoryService } from "./history/service.ts";
 import { HistoryDB } from "./history/db.ts";
@@ -22,7 +23,6 @@ import { PlaybackCenter, type CenterTab } from "./queue/center.ts";
 import { CinematicView } from "./cinematic/cinematic.ts";
 import { CommandPalette } from "./navigation/palette.ts";
 import { mountSettingsWorkspace } from "./settings/workspace.ts";
-import { mountAnalyticsWorkspace } from "./analytics/workspace.ts";
 import { mountHistoryWorkspace } from "./history/workspace.ts";
 import { openPlaylistIntelligenceModal, openShufflePreviewModal } from "./playlists/panel.ts";
 import { buildSanitizedReport } from "./diagnostics/view.ts";
@@ -32,6 +32,7 @@ export class ObsidianApp {
   readonly store: ConfigStore;
   readonly platform: SpotifyPlatform;
   readonly theme: ThemeEngine;
+  readonly layout: LayoutEngine;
   readonly profiler: Profiler;
   readonly history: HistoryService;
   readonly timer: SleepTimer;
@@ -51,23 +52,23 @@ export class ObsidianApp {
     this.store = new ConfigStore(loaded.config, kv);
     this.platform = opts.platform ?? new SpotifyPlatform();
     this.theme = new ThemeEngine();
+    this.layout = new LayoutEngine(this.store);
     this.profiler = new Profiler();
     this.history = new HistoryService(this.platform, this.store, opts.db);
     this.timer = new SleepTimer(this.platform);
     this.focus = new FocusMode();
     this.cinematic = new CinematicView(this.platform, this.store);
 
-    this.chrome = new ChromeController(this.platform, {
+    this.chrome = new ChromeController(this.platform, this.layout, {
       openWorkspace: (id, o) => this.openWorkspace(id, o?.category),
       closeWorkspace: () => this.closeWorkspace(),
       activeWorkspace: () => this.activeWs,
       openPalette: () => this.palette.open(),
       openCinematic: () => this.cinematic.open(),
       openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
-      toggleFocus: () => this.focus.toggle(),
     });
 
-    this.center = new PlaybackCenter(this.platform, this.store, this.history, {
+    this.center = new PlaybackCenter(this.platform, this.store, this.history, this.layout, {
       openCinematic: () => this.cinematic.open(),
       openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
     });
@@ -77,14 +78,15 @@ export class ObsidianApp {
       toggleCenter: (tab) => this.center.openTab(tab),
       openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
       openSleepSettings: () => this.openWorkspace("settings", "sleep"),
+      toggleFocus: () => this.focus.toggle(),
     });
 
     this.palette = new CommandPalette({
       store: this.store,
       platform: this.platform,
       history: this.history,
+      layout: this.layout,
       openSettings: (cat) => this.openWorkspace("settings", cat),
-      openAnalytics: () => this.openWorkspace("analytics"),
       openHistory: () => this.openWorkspace("history"),
       openCinematic: () => this.cinematic.open(),
       toggleCenter: () => this.center.openTab(),
@@ -109,7 +111,6 @@ export class ObsidianApp {
     setLocale(detectLocale(cfg.language, this.platform.spotifyLocale(), typeof navigator !== "undefined" ? navigator.language : null));
     this.profiler.setEnabled(cfg.profiling);
 
-    // Follow system color scheme when appearanceMode === "system"
     if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
       const mq = window.matchMedia("(prefers-color-scheme: light)");
       this.theme.setSystemLight(mq.matches);
@@ -122,13 +123,13 @@ export class ObsidianApp {
     }
 
     this.bootModule("theme", () => this.theme.applyNow(cfg));
+    this.bootModule("layout", () => this.layout.init());
     this.bootModule("platform", () => this.platform.connect());
     this.bootModule("history", () => this.history.init());
     this.bootModule("chrome", () => this.chrome.init());
     this.bootModule("dock", () => this.dock.init());
     this.bootModule("center", () => this.center.init());
 
-    // Reactive config updates
     this.scope.add(this.store.events.on("change", ({ next, keys }) => {
       if (keys.includes("language")) {
         setLocale(detectLocale(next.language, this.platform.spotifyLocale(), typeof navigator !== "undefined" ? navigator.language : null));
@@ -143,7 +144,6 @@ export class ObsidianApp {
       this.profiler.measure("theme.apply", () => this.theme.apply(next));
     }));
 
-    // Dynamic artwork color extraction on track change
     const syncColor = (img?: string) => {
       if (!img) return;
       this.theme.extractArtworkColor(img, this.store.get(), () => this.theme.apply(this.store.get()));
@@ -151,12 +151,10 @@ export class ObsidianApp {
     this.scope.add(this.platform.events.on("song", (s) => syncColor(s.track?.image)));
     syncColor(this.platform.snapshot().track?.image);
 
-    // Day/night schedule check (once per minute, only does work if daynight is active)
     this.scope.interval(() => {
       if (this.store.get().appearanceMode === "daynight") this.theme.apply(this.store.get());
     }, 60_000);
 
-    // Global keyboard shortcuts
     this.scope.on(document, "keydown", (e) => {
       if (e.key === "Escape") {
         if (this.palette.isOpen) return this.palette.close();
@@ -171,7 +169,6 @@ export class ObsidianApp {
       if (matches(e, sc.palette)) { e.preventDefault(); this.palette.toggle(); }
       else if (matches(e, sc.settings)) { e.preventDefault(); this.toggleWorkspace("settings"); }
       else if (matches(e, sc.cinematic)) { e.preventDefault(); this.cinematic.toggle(); }
-      else if (matches(e, sc.analytics)) { e.preventDefault(); this.toggleWorkspace("analytics"); }
       else if (matches(e, sc.history)) { e.preventDefault(); this.toggleWorkspace("history"); }
       else if (matches(e, sc.center)) { e.preventDefault(); this.center.openTab(); }
       else if (matches(e, sc.focus)) { e.preventDefault(); this.focus.toggle(); }
@@ -201,18 +198,11 @@ export class ObsidianApp {
           theme: this.theme,
           profiler: this.profiler,
           timer: this.timer,
+          layout: this.layout,
           initialCategory: category,
           onClose: () => this.closeWorkspace(),
-          openAnalytics: () => this.openWorkspace("analytics"),
           openHistory: () => this.openWorkspace("history"),
           openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
-        });
-      } else if (id === "analytics") {
-        this.wsEl = mountAnalyticsWorkspace(host, {
-          history: this.history,
-          store: this.store,
-          platform: this.platform,
-          onClose: () => this.closeWorkspace(),
         });
       } else {
         this.wsEl = mountHistoryWorkspace(host, {
@@ -245,6 +235,7 @@ export class ObsidianApp {
     this.center.dispose();
     this.dock.dispose();
     this.chrome.dispose();
+    this.layout.dispose();
     this.focus.dispose();
     this.timer.dispose();
     this.history.dispose();
@@ -255,17 +246,11 @@ export class ObsidianApp {
   }
 }
 
-/** Browser/Spicetify bootstrap: waits cleanly for Spicetify without tight polling. */
 function bootstrap(): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
-  // Prevent duplicate initialization on theme reload
   const prev = (window as any).__OBSIDIAN__;
   if (prev?.dispose) {
-    try {
-      prev.dispose();
-    } catch {
-      /* ignore */
-    }
+    try { prev.dispose(); } catch { /* ignore */ }
   }
   let tries = 0;
   const startNow = () => {
@@ -275,10 +260,11 @@ function bootstrap(): void {
       version: VERSION,
       releaseName: RELEASE_NAME,
       openSettings: (cat?: string) => app.openWorkspace("settings", cat),
-      openAnalytics: () => app.openWorkspace("analytics"),
       openHistory: () => app.openWorkspace("history"),
       openCinematic: () => app.cinematic.open(),
       openPalette: () => app.palette.open(),
+      swapSidebars: () => app.layout.swapSidebars(),
+      resetLayout: () => app.layout.resetLayout(),
       diagnostics: () => app.diagnostics(),
       dispose: () => app.dispose(),
     };
@@ -291,7 +277,6 @@ function bootstrap(): void {
   wait();
 }
 
-// Auto-boot only in browser/Electron runtime (not when imported by Node tests)
 if (typeof window !== "undefined" && typeof (globalThis as any).process === "undefined") {
   bootstrap();
 }

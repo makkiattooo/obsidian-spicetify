@@ -2,8 +2,7 @@
 import { clear, h } from "../core/dom.ts";
 import { formatClock, formatDate, formatRelative } from "../core/format.ts";
 import { locale, t, tp } from "../i18n/index.ts";
-import { toCSV } from "../analytics/aggregate.ts";
-import { downloadText } from "../analytics/workspace.ts";
+import { downloadText, toCSV } from "./utils.ts";
 import type { HistoryService } from "./service.ts";
 import type { ListenEvent } from "./tracker.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
@@ -32,8 +31,8 @@ export function mountHistoryWorkspace(
     h("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" },
       searchInp,
       sourceSel,
-      Button(t("an_export_csv"), () => downloadText("obsidian-history.csv", toCSV(filtered()), "text/csv;charset=utf-8"), { iconName: "export" }),
-      Button(t("an_export_json"), () => downloadText("obsidian-history.json", JSON.stringify(filtered(), null, 2), "application/json"), { iconName: "export" }),
+      Button(t("export_csv"), () => downloadText("obsidian-history.csv", toCSV(filtered()), "text/csv;charset=utf-8"), { iconName: "export" }),
+      Button(t("export_json"), () => downloadText("obsidian-history.json", JSON.stringify(filtered(), null, 2), "application/json"), { iconName: "export" }),
       Button(t("hist_delete_all"), async () => {
         if (await confirmDialog(t("hist_delete_all"), t("hist_delete_confirm"), true)) {
           await deps.history.db.deleteSource("all");

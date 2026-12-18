@@ -1,0 +1,352 @@
+/**
+ * Authoritative Responsive Layout Engine — Obsidian 5.1.1.
+ *
+ * - Synchronizes BOTH Obsidian CSS variables (--ob-left-w, --ob-right-w, --ob-left-gap,
+ *   --ob-right-gap) AND Spotify's native variables (--left-sidebar-width,
+ *   --right-sidebar-width) on <html> and .Root__top-container.
+ * - Full-height VS Code-style resize separators (10px hit area, 2px hover/drag indicator,
+ *   pointer capture, rAF updates, double-click to reset default width).
+ * - Panel states: collapsed, expanded (remembers previous width), maximized.
+ * - Drag-to-dock panel headers with visual left/right drop zone preview.
+ */
+import { h, setAttr } from "../core/dom.ts";
+import { Emitter, Scope } from "../core/lifecycle.ts";
+import { t } from "../i18n/index.ts";
+import { q } from "../platform/selectors.ts";
+import { DEFAULT_CONFIG, clamp } from "../state/config.ts";
+import type { ConfigStore } from "../state/store.ts";
+import { computeLayoutGeometry, LAYOUT_BOUNDS, type LayoutGeometry, type PanelState } from "./geometry.ts";
+
+export class LayoutEngine {
+  readonly events = new Emitter<{ change: LayoutGeometry }>();
+  private scope = new Scope("layout-engine");
+  private store: ConfigStore;
+  private leftHandle: HTMLElement | null = null;
+  private rightHandle: HTMLElement | null = null;
+  private viewportWidth = 1280;
+  private leftMax = false;
+  private rightMax = false;
+  private lastGeom: LayoutGeometry | null = null;
+
+  constructor(store: ConfigStore) {
+    this.store = store;
+  }
+
+  init(): void {
+    this.viewportWidth = typeof window !== "undefined" ? window.innerWidth || 1280 : 1280;
+    this.apply();
+    this.mountHandles();
+
+    this.scope.add(this.store.events.on("change", ({ keys }) => {
+      if (keys.some((k) => k === "sidebarSwap" || k === "leftCollapsed" || k === "rightCollapsed" || k === "leftWidth" || k === "rightWidth")) {
+        this.apply();
+      }
+    }));
+
+    if (typeof window !== "undefined") {
+      let raf = 0;
+      const onResize = () => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const w = window.innerWidth || 1280;
+          if (w !== this.viewportWidth) {
+            this.viewportWidth = w;
+            this.apply();
+          }
+        });
+      };
+      this.scope.on(window, "resize", onResize);
+      this.scope.add(() => { if (raf) cancelAnimationFrame(raf); });
+    }
+
+    // Observe .Root__top-container for native ResizeObserver changes (DPI/window snap)
+    const top = typeof document !== "undefined" ? document.querySelector(".Root__top-container") : null;
+    if (top) {
+      this.scope.resize(top, (entries) => {
+        const w = Math.round(entries[0]?.contentRect?.width ?? 0);
+        if (w > 0 && Math.abs(w - this.viewportWidth) >= 2) {
+          this.viewportWidth = w;
+          this.apply();
+        }
+      });
+    }
+
+    if (!this.leftHandle || !this.rightHandle) {
+      let tries = 0;
+      const stop = this.scope.interval(() => {
+        this.mountHandles();
+        tries++;
+        if ((this.leftHandle && this.rightHandle) || tries >= 20) stop();
+      }, 400);
+    }
+  }
+
+  effective(): LayoutGeometry {
+    const c = this.store.get();
+    const leftState: PanelState = c.leftCollapsed ? "collapsed" : this.leftMax ? "maximized" : "expanded";
+    const rightState: PanelState = c.rightCollapsed ? "collapsed" : this.rightMax ? "maximized" : "expanded";
+    return computeLayoutGeometry({
+      viewportWidth: this.viewportWidth,
+      swap: c.sidebarSwap,
+      leftState,
+      rightState,
+      leftWidth: c.leftWidth,
+      rightWidth: c.rightWidth,
+    });
+  }
+
+  apply(override?: Partial<{ leftWidth: number; rightWidth: number }>): LayoutGeometry {
+    const c = this.store.get();
+    const leftState: PanelState = c.leftCollapsed ? "collapsed" : this.leftMax ? "maximized" : "expanded";
+    const rightState: PanelState = c.rightCollapsed ? "collapsed" : this.rightMax ? "maximized" : "expanded";
+    const g = computeLayoutGeometry({
+      viewportWidth: this.viewportWidth,
+      swap: c.sidebarSwap,
+      leftState,
+      rightState,
+      leftWidth: override?.leftWidth ?? c.leftWidth,
+      rightWidth: override?.rightWidth ?? c.rightWidth,
+    });
+    this.lastGeom = g;
+
+    if (typeof document !== "undefined") {
+      const root = document.documentElement;
+      const top = document.querySelector<HTMLElement>(".Root__top-container");
+      const setVar = (k: string, v: string) => {
+        root.style.setProperty(k, v);
+        top?.style.setProperty(k, v);
+      };
+      setVar("--ob-left-w", `${g.leftWidth}px`);
+      setVar("--ob-right-w", `${g.rightWidth}px`);
+      setVar("--ob-left-gap", `${g.leftGap}px`);
+      setVar("--ob-right-gap", `${g.rightGap}px`);
+      // Keep Spotify's own native layout variables in exact lockstep so native children NEVER overflow their grid tracks
+      setVar("--left-sidebar-width", `${g.leftWidth}px`);
+      setVar("--right-sidebar-width", `${g.rightWidth}px`);
+
+      setAttr(root, "data-ob-swap", g.swap ? "true" : "false");
+      setAttr(root, "data-ob-left-collapsed", g.leftState === "collapsed" ? "true" : "false");
+      setAttr(root, "data-ob-right-collapsed", g.rightState === "collapsed" ? "true" : "false");
+      setAttr(root, "data-ob-left-max", g.leftState === "maximized" ? "true" : "false");
+      setAttr(root, "data-ob-right-max", g.rightState === "maximized" ? "true" : "false");
+    }
+
+    this.events.emit("change", g);
+    return g;
+  }
+
+  get geometry(): LayoutGeometry {
+    return this.lastGeom ?? this.effective();
+  }
+
+  toggleLeft(): void {
+    this.leftMax = false;
+    this.store.update({ leftCollapsed: !this.store.get().leftCollapsed });
+  }
+
+  toggleRight(): void {
+    this.rightMax = false;
+    this.store.update({ rightCollapsed: !this.store.get().rightCollapsed });
+  }
+
+  toggleMaximize(side: "left" | "right"): void {
+    if (side === "left") {
+      this.leftMax = !this.leftMax;
+      if (this.store.get().leftCollapsed) this.store.update({ leftCollapsed: false });
+      else this.apply();
+    } else {
+      this.rightMax = !this.rightMax;
+      if (this.store.get().rightCollapsed) this.store.update({ rightCollapsed: false });
+      else this.apply();
+    }
+  }
+
+  swapSidebars(): void {
+    this.store.update({ sidebarSwap: !this.store.get().sidebarSwap });
+  }
+
+  setSide(panel: "left" | "right", targetSide: "left" | "right"): void {
+    const wantSwap = panel !== targetSide;
+    if (this.store.get().sidebarSwap !== wantSwap) this.store.update({ sidebarSwap: wantSwap });
+  }
+
+  resetLayout(): void {
+    this.leftMax = false;
+    this.rightMax = false;
+    this.store.update({
+      sidebarSwap: DEFAULT_CONFIG.sidebarSwap,
+      leftCollapsed: DEFAULT_CONFIG.leftCollapsed,
+      rightCollapsed: DEFAULT_CONFIG.rightCollapsed,
+      leftWidth: DEFAULT_CONFIG.leftWidth,
+      rightWidth: DEFAULT_CONFIG.rightWidth,
+    });
+  }
+
+  /**
+   * Starts a drag-to-dock gesture from a panel header (e.g. Playback Center header).
+   * Displays visual Left/Right docking targets and drop preview; updates swap on drop.
+   */
+  startHeaderDockDrag(panel: "left" | "right", startEv: PointerEvent): void {
+    if (startEv.button !== 0) return;
+    const target = startEv.target as HTMLElement | null;
+    if (target?.closest("button, input, a, [role='tab']")) return;
+    startEv.preventDefault();
+
+    const startX = startEv.clientX;
+    let active = false;
+    let chosenSide: "left" | "right" | null = null;
+    let overlay: HTMLElement | null = null;
+    let leftZone: HTMLElement | null = null;
+    let rightZone: HTMLElement | null = null;
+
+    const showOverlay = () => {
+      leftZone = h("div", { class: "ob-dock-zone is-left" }, h("span", null, t("opt_left")));
+      rightZone = h("div", { class: "ob-dock-zone is-right" }, h("span", null, t("layout_swap")));
+      overlay = h("div", { class: "ob-dock-overlay", "aria-hidden": "true" }, leftZone, rightZone);
+      document.body.append(overlay);
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      if (!active && Math.abs(ev.clientX - startX) > 14) {
+        active = true;
+        showOverlay();
+      }
+      if (!active) return;
+      const vw = window.innerWidth || 1280;
+      chosenSide = ev.clientX < vw * 0.4 ? "left" : ev.clientX > vw * 0.6 ? "right" : null;
+      leftZone?.classList.toggle("is-hot", chosenSide === "left");
+      rightZone?.classList.toggle("is-hot", chosenSide === "right");
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      overlay?.remove();
+      if (active && chosenSide) this.setSide(panel, chosenSide);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  }
+
+  private mountHandles(): void {
+    if (typeof document === "undefined") return;
+    const leftHost = q("leftSidebar");
+    if (leftHost && (!this.leftHandle || !this.leftHandle.isConnected)) {
+      this.leftHandle?.remove();
+      this.leftHandle = this.makeHandle("left");
+      leftHost.append(this.leftHandle);
+    }
+    const rightHost = q("rightSidebar");
+    if (rightHost && (!this.rightHandle || !this.rightHandle.isConnected)) {
+      this.rightHandle?.remove();
+      this.rightHandle = this.makeHandle("right");
+      rightHost.append(this.rightHandle);
+    }
+  }
+
+  private makeHandle(side: "left" | "right"): HTMLElement {
+    const el = h("div", {
+      class: `ob-resize-handle is-${side}`,
+      role: "separator",
+      "aria-orientation": "vertical",
+      "aria-label": t("layout_resize"),
+      tabindex: "0",
+    });
+
+    // Double-click separator restores default width
+    el.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (side === "left") {
+        this.leftMax = false;
+        this.store.update({ leftWidth: LAYOUT_BOUNDS.LEFT_DEFAULT, leftCollapsed: false });
+      } else {
+        this.rightMax = false;
+        this.store.update({ rightWidth: LAYOUT_BOUNDS.RIGHT_DEFAULT, rightCollapsed: false });
+      }
+    });
+
+    // Keyboard resize support
+    el.addEventListener("keydown", (e) => {
+      const step = e.shiftKey ? 32 : 16;
+      const swap = this.store.get().sidebarSwap;
+      const isOnLeft = (side === "left") !== swap;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        const delta = (e.key === "ArrowRight" ? 1 : -1) * (isOnLeft ? step : -step);
+        if (side === "left") {
+          this.leftMax = false;
+          this.store.update({ leftWidth: clamp(this.store.get().leftWidth + delta, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX, LAYOUT_BOUNDS.LEFT_DEFAULT), leftCollapsed: false });
+        } else {
+          this.rightMax = false;
+          this.store.update({ rightWidth: clamp(this.store.get().rightWidth + delta, LAYOUT_BOUNDS.RIGHT_MIN, LAYOUT_BOUNDS.RIGHT_MAX, LAYOUT_BOUNDS.RIGHT_DEFAULT), rightCollapsed: false });
+        }
+      }
+    });
+
+    // Smooth rAF pointer-capture resizing with guaranteed cleanup
+    el.addEventListener("pointerdown", (startEv) => {
+      if (startEv.button !== 0) return;
+      startEv.preventDefault();
+      startEv.stopPropagation();
+      el.setPointerCapture?.(startEv.pointerId);
+      el.classList.add("is-dragging");
+      document.documentElement.classList.add("ob-is-resizing");
+
+      const startX = startEv.clientX;
+      const startW = side === "left" ? this.geometry.leftWidth || this.store.get().leftWidth : this.geometry.rightWidth || this.store.get().rightWidth;
+      const swap = this.store.get().sidebarSwap;
+      const dir = (side === "left") !== swap ? 1 : -1;
+      let latestW = startW;
+      let raf = 0;
+
+      const onMove = (ev: PointerEvent) => {
+        const dx = (ev.clientX - startX) * dir;
+        latestW = side === "left"
+          ? clamp(startW + dx, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX, LAYOUT_BOUNDS.LEFT_DEFAULT)
+          : clamp(startW + dx, LAYOUT_BOUNDS.RIGHT_MIN, LAYOUT_BOUNDS.RIGHT_MAX, LAYOUT_BOUNDS.RIGHT_DEFAULT);
+        if (!raf) {
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            this.apply(side === "left" ? { leftWidth: latestW } : { rightWidth: latestW });
+          });
+        }
+      };
+
+      const finish = () => {
+        if (raf) cancelAnimationFrame(raf);
+        el.classList.remove("is-dragging");
+        document.documentElement.classList.remove("ob-is-resizing");
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", finish);
+        window.removeEventListener("pointercancel", finish);
+        if (side === "left") {
+          this.leftMax = false;
+          this.store.update({ leftWidth: Math.round(latestW), leftCollapsed: false });
+        } else {
+          this.rightMax = false;
+          this.store.update({ rightWidth: Math.round(latestW), rightCollapsed: false });
+        }
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+    });
+
+    return el;
+  }
+
+  dispose(): void {
+    this.leftHandle?.remove();
+    this.rightHandle?.remove();
+    this.leftHandle = null;
+    this.rightHandle = null;
+    document.documentElement.classList.remove("ob-is-resizing");
+    this.scope.dispose();
+  }
+}

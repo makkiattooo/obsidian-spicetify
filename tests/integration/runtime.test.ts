@@ -162,9 +162,10 @@ function installHarness() {
 
   // Representative Spotify Desktop shell
   const nav = new FakeElement("div"); nav.className = "Root__globalNav";
+  const homeBtn = new FakeElement("button"); homeBtn.setAttribute("data-testid", "home-button");
   const topRight = new FakeElement("div"); topRight.className = "main-globalNav-rightSection";
   const searchInp = new FakeElement("input"); searchInp.setAttribute("data-testid", "search-input");
-  nav.append(searchInp, topRight);
+  nav.append(homeBtn, searchInp, topRight);
 
   const left = new FakeElement("div"); left.className = "Root__nav-bar";
   const main = new FakeElement("div"); main.className = "Root__main-view";
@@ -252,7 +253,7 @@ function installHarness() {
     },
   };
 
-  return { doc, main, searchInp, right, footer, emitRoute: (p: string) => (globalThis as any).Spicetify.Platform.History.push(p) };
+  return { doc, main, homeBtn, searchInp, right, footer, emitRoute: (p: string) => (globalThis as any).Spicetify.Platform.History.push(p) };
 }
 
 function memKV(): KV {
@@ -294,11 +295,16 @@ describe("ObsidianApp integration", () => {
     assert.ok(lyricLines.some((l: string) => l.includes("night call")));
   });
 
-  it("dismisses Settings immediately on Spotify route change and Search input", () => {
+  it("dismisses Settings immediately on Home click (even on '/'), route change, and Search input", () => {
     app.openWorkspace("settings");
     assert.ok(harness.main.querySelector(".ob-workspace"));
 
+    // Clicking Home while already on '/' closes Settings immediately via capture pointerdown
+    harness.homeBtn.dispatchEvent({ type: "pointerdown", target: harness.homeBtn });
+    assert.equal(harness.main.querySelector(".ob-workspace"), null);
+
     // Navigating to a playlist/search route dismisses settings
+    app.openWorkspace("settings");
     harness.emitRoute("/search/daft%20punk");
     assert.equal(harness.main.querySelector(".ob-workspace"), null);
 
@@ -307,6 +313,33 @@ describe("ObsidianApp integration", () => {
     assert.ok(harness.main.querySelector(".ob-workspace"));
     harness.searchInp.dispatchEvent({ type: "input", target: harness.searchInp });
     assert.equal(harness.main.querySelector(".ob-workspace"), null);
+  });
+
+  it("supports sidebar resizing, collapsing, maximizing, swapping, native CSS var sync, and layout reset", () => {
+    assert.equal(harness.doc.documentElement.getAttribute("data-ob-swap"), "false");
+    assert.equal(harness.doc.documentElement.style.getPropertyValue("--left-sidebar-width"), "280px");
+    assert.equal(harness.doc.documentElement.style.getPropertyValue("--right-sidebar-width"), "340px");
+
+    app.layout.swapSidebars();
+    assert.equal(harness.doc.documentElement.getAttribute("data-ob-swap"), "true");
+
+    app.layout.toggleMaximize("right");
+    assert.equal(harness.doc.documentElement.getAttribute("data-ob-right-max"), "true");
+
+    app.layout.toggleLeft();
+    assert.equal(harness.doc.documentElement.getAttribute("data-ob-left-collapsed"), "true");
+    assert.equal(harness.doc.documentElement.style.getPropertyValue("--ob-left-w"), "0px");
+    assert.equal(harness.doc.documentElement.style.getPropertyValue("--left-sidebar-width"), "0px");
+    assert.equal(harness.doc.documentElement.style.getPropertyValue("--ob-left-gap"), "0px");
+
+    // Expanding restores previous width
+    app.layout.toggleLeft();
+    assert.equal(harness.doc.documentElement.style.getPropertyValue("--left-sidebar-width"), "280px");
+
+    app.layout.resetLayout();
+    assert.equal(harness.doc.documentElement.getAttribute("data-ob-swap"), "false");
+    assert.equal(harness.doc.documentElement.getAttribute("data-ob-left-collapsed"), "false");
+    assert.equal(harness.doc.documentElement.getAttribute("data-ob-right-max"), "false");
   });
 
   it("opens and closes Cinematic 3.0 and Command Palette cleanly", () => {

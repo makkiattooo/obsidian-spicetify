@@ -1,7 +1,5 @@
 /**
- * Obsidian Command Palette (Ctrl+K).
- * Fuzzy search across categorized commands, presets, dock layouts, shuffle
- * modes, settings categories, and local listening history (clearly badged).
+ * Obsidian Command Palette (Ctrl+K) — 5.1.0 (Statistics removed, Layout actions added).
  */
 import { clear, h } from "../core/dom.ts";
 import { fuzzyScore } from "../core/keys.ts";
@@ -12,6 +10,7 @@ import { BUILTIN_PRESETS, ENUMS } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
 import type { HistoryService } from "../history/service.ts";
+import type { LayoutEngine } from "../layout/engine.ts";
 
 export interface PaletteCommand {
   id: string;
@@ -27,8 +26,8 @@ export interface PaletteDeps {
   store: ConfigStore;
   platform: SpotifyPlatform;
   history: HistoryService;
+  layout: LayoutEngine;
   openSettings: (category?: string) => void;
-  openAnalytics: () => void;
   openHistory: () => void;
   openCinematic: () => void;
   toggleCenter: () => void;
@@ -41,8 +40,8 @@ export class CommandPalette {
   private backdrop: HTMLElement | null = null;
   private prevFocus: HTMLElement | null = null;
   private recentIds: string[] = [];
-
   private deps: PaletteDeps;
+
   constructor(deps: PaletteDeps) {
     this.deps = deps;
   }
@@ -57,33 +56,30 @@ export class CommandPalette {
   }
 
   private buildCommands(): PaletteCommand[] {
-    const { store, platform } = this.deps;
+    const { store, platform, layout } = this.deps;
     const cfg = store.get();
     const sc = cfg.shortcuts;
     const cmds: PaletteCommand[] = [
-      // Intelligence & Tools
       { id: "open-settings", label: t("palette_cmd_settings"), category: t("palette_cat_intelligence"), icon: "settings", shortcut: sc.settings, run: () => this.deps.openSettings() },
-      { id: "open-analytics", label: t("palette_cmd_analytics"), category: t("palette_cat_intelligence"), icon: "stats", shortcut: sc.analytics, run: () => this.deps.openAnalytics() },
       { id: "open-history", label: t("palette_cmd_history"), category: t("palette_cat_intelligence"), icon: "history", shortcut: sc.history, run: () => this.deps.openHistory() },
       { id: "open-cinematic", label: t("palette_cmd_cinematic"), category: t("palette_cat_intelligence"), icon: "cinematic", shortcut: sc.cinematic, run: () => this.deps.openCinematic() },
       { id: "toggle-center", label: t("palette_cmd_center"), category: t("palette_cat_intelligence"), icon: "center", shortcut: sc.center, run: () => this.deps.toggleCenter() },
+      { id: "swap-sidebars", label: t("palette_cmd_swap"), category: t("palette_cat_appearance"), icon: "swap", run: () => layout.swapSidebars() },
+      { id: "reset-layout", label: t("palette_cmd_reset_layout"), category: t("palette_cat_appearance"), icon: "reset", run: () => { layout.resetLayout(); platform.notify(t("layout_reset_done")); } },
       { id: "toggle-focus", label: t("palette_cmd_focus"), category: t("palette_cat_intelligence"), icon: "focus", shortcut: sc.focus, run: () => this.deps.toggleFocus() },
       { id: "shuffle-preview", label: t("palette_cmd_shuffle_preview"), category: t("palette_cat_intelligence"), icon: "smartShuffle", shortcut: sc.shuffle, run: () => this.deps.openShufflePreview() },
       { id: "playlist-intel", label: t("palette_cmd_playlist_intel"), category: t("palette_cat_intelligence"), icon: "insights", run: () => this.deps.openPlaylistIntel() },
       { id: "open-sleep", label: t("palette_cmd_sleep"), category: t("palette_cat_intelligence"), icon: "timer", run: () => this.deps.openSettings("sleep") },
       { id: "open-privacy", label: t("palette_cmd_privacy"), category: t("palette_cat_intelligence"), icon: "privacy", run: () => this.deps.openSettings("privacy") },
       { id: "open-diag", label: t("palette_cmd_diagnostics"), category: t("palette_cat_intelligence"), icon: "diagnostics", run: () => this.deps.openSettings("diagnostics") },
-      // Navigation
       { id: "nav-home", label: t("palette_cmd_home"), category: t("palette_cat_nav"), icon: "home", run: () => platform.navigate("/") },
       { id: "nav-search", label: t("palette_cmd_search"), category: t("palette_cat_nav"), icon: "search", run: () => platform.navigate("/search") },
       { id: "nav-library", label: t("palette_cmd_library"), category: t("palette_cat_nav"), icon: "library", run: () => platform.navigate("/collection/tracks") },
       { id: "nav-queue", label: t("palette_cmd_queue"), category: t("palette_cat_nav"), icon: "queue", run: () => platform.navigate("/queue") },
-      // Playback
       { id: "pb-toggle", label: t("palette_cmd_playpause"), category: t("palette_cat_playback"), icon: "play", run: () => platform.togglePlay() },
       { id: "pb-next", label: t("palette_cmd_next"), category: t("palette_cat_playback"), icon: "next", run: () => platform.next() },
       { id: "pb-prev", label: t("palette_cmd_prev"), category: t("palette_cat_playback"), icon: "prev", run: () => platform.prev() },
       { id: "pb-mute", label: t("palette_cmd_mute"), category: t("palette_cat_playback"), icon: "mute", run: () => platform.toggleMute() },
-      // Performance
       { id: "perf-cycle", label: t("palette_cmd_perf_toggle"), category: t("palette_cat_appearance"), icon: "performance", run: () => {
         const modes = ENUMS.performanceMode;
         const next = modes[(modes.indexOf(store.get().performanceMode) + 1) % modes.length];
@@ -99,15 +95,6 @@ export class CommandPalette {
         category: t("palette_cat_appearance"),
         icon: "presets",
         run: () => store.update({ preset: name, appearanceMode: "manual" }),
-      });
-    }
-    for (const layout of ENUMS.dockLayout) {
-      cmds.push({
-        id: `dock-${layout}`,
-        label: t("palette_cmd_dock", { name: t(`dock_layout_${layout}`) }),
-        category: t("palette_cat_appearance"),
-        icon: "dock",
-        run: () => store.update({ dockEnabled: true, dockLayout: layout }),
       });
     }
     for (const mode of ENUMS.shuffleMode) {
@@ -183,10 +170,7 @@ export class CommandPalette {
       });
     };
 
-    input.addEventListener("input", () => {
-      selected = 0;
-      render();
-    });
+    input.addEventListener("input", () => { selected = 0; render(); });
     input.addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -212,14 +196,11 @@ export class CommandPalette {
       list,
     );
     this.backdrop = h("div", { class: "ob-palette-backdrop" }, dialog);
-    this.backdrop.addEventListener("click", (e) => {
-      if (e.target === this.backdrop) this.close();
-    });
+    this.backdrop.addEventListener("click", (e) => { if (e.target === this.backdrop) this.close(); });
     document.body.append(this.backdrop);
     render();
     input.focus();
 
-    // Load recent unique local history items lazily for unified search (never blocks opening)
     if (this.deps.history.db.supported) {
       const recent = await this.deps.history.db.query({ limit: 80 }).catch(() => []);
       const seen = new Set<string>();

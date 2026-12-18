@@ -1,8 +1,8 @@
 /**
- * Obsidian Playback Center (Right Sidebar) — Complete Rebuild.
- * Fixes empty Now Playing and Queue panels by rendering synchronized,
- * real Spotify data directly from SpotifyPlatform, with a one-click toggle
- * to the native Spotify panel whenever needed.
+ * Obsidian 5.1.0 Playback Center — Repaired & Integrated with LayoutEngine.
+ * - Always attempts async PlayerAPI.getQueue() when Spicetify.Queue is empty.
+ * - Header controls: Swap side, Cinematic mode, Native Spotify panel fallback, Collapse.
+ * - Never renders an empty void: explicit loading, empty, error, or native fallback.
  */
 import { clear, h } from "../core/dom.ts";
 import { formatClock, formatDate, formatDuration, formatPercent } from "../core/format.ts";
@@ -16,6 +16,7 @@ import { activeLineIndex, isInstrumental, ProgressClock } from "../playback/lyri
 import { analyzeQueue } from "../playlists/intelligence.ts";
 import type { HistoryService } from "../history/service.ts";
 import type { ConfigStore } from "../state/store.ts";
+import type { LayoutEngine } from "../layout/engine.ts";
 import { Button, confirmDialog, EmptyState, IconButton } from "../components/ui.ts";
 
 export type CenterTab = "now" | "lyrics" | "queue";
@@ -27,8 +28,9 @@ export class PlaybackCenter {
   private tabBtns = new Map<CenterTab, HTMLButtonElement>();
   private activeTab: CenterTab;
   private nativeMode = false;
+  private mounting = false;
+  private sidebarObserver: MutationObserver | null = null;
 
-  // Lyrics runtime state
   private clock = new ProgressClock();
   private lyricsTrackUri = "";
   private lyricsData: LyricsResult | null = null;
@@ -41,16 +43,20 @@ export class PlaybackCenter {
   private platform: SpotifyPlatform;
   private store: ConfigStore;
   private history: HistoryService;
+  private layout: LayoutEngine;
   private cb: { openCinematic: () => void; openShufflePreview: () => void };
+
   constructor(
     platform: SpotifyPlatform,
     store: ConfigStore,
     history: HistoryService,
+    layout: LayoutEngine,
     cb: { openCinematic: () => void; openShufflePreview: () => void },
   ) {
     this.platform = platform;
     this.store = store;
     this.history = history;
+    this.layout = layout;
     this.cb = cb;
     this.activeTab = store.get().centerDefaultTab;
   }
@@ -68,6 +74,7 @@ export class PlaybackCenter {
     }));
     this.scope.add(this.platform.events.on("playpause", (snap) => {
       this.clock.set(this.platform.progress(), !snap.isPaused);
+      if (this.activeTab === "now" && !this.platform.snapshot().track) this.renderActive();
     }));
     this.scope.add(this.platform.events.on("progress", (ms) => {
       this.clock.set(ms, !this.platform.snapshot().isPaused);
@@ -77,27 +84,53 @@ export class PlaybackCenter {
       if (this.activeTab === "queue" || this.activeTab === "now") this.renderActive();
     }));
 
+    // Bounded startup mount & initial async track/queue hydration
     if (!this.root && this.store.get().centerEnabled) {
       let tries = 0;
       const stop = this.scope.interval(() => {
         this.syncMount();
         tries++;
         if (this.root || tries >= 25) stop();
-      }, 400);
+      }, 350);
     }
+    this.scope.timeout(() => {
+      if (this.root && !this.nativeMode) {
+        this.platform.refreshQueue().catch(() => {});
+        if (this.platform.snapshot().track) this.renderActive();
+      }
+    }, 800);
   }
 
   openTab(tab?: CenterTab): void {
     if (tab) this.activeTab = tab;
     this.nativeMode = false;
-    // Ensure right sidebar is open in Spotify if collapsed
-    const sidebar = q("rightSidebar");
-    if (!sidebar || sidebar.getBoundingClientRect().width < 40) {
-      this.platform.clickNative("nativeNpvButton");
-    }
+    if (this.store.get().rightCollapsed) this.store.update({ rightCollapsed: false });
     this.syncMount();
+    this.root?.classList.remove("is-native-mode");
+    if (this.bodyEl) this.bodyEl.style.display = "";
     this.updateTabButtons();
     this.renderActive();
+  }
+
+  private setCenterActiveAttr(active: boolean): void {
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-ob-center-active", active ? "true" : "false");
+    }
+  }
+
+  private toggleNativeMode(force?: boolean): void {
+    this.nativeMode = force !== undefined ? force : !this.nativeMode;
+    this.root?.classList.toggle("is-native-mode", this.nativeMode);
+    this.setCenterActiveAttr(!this.nativeMode && !!this.root?.isConnected);
+    if (this.bodyEl) this.bodyEl.style.display = this.nativeMode ? "none" : "";
+    if (this.nativeMode) {
+      this.stopLyricsSync();
+      if (this.activeTab === "queue") this.platform.clickNative("nativeQueueButton");
+      else this.platform.clickNative("nativeNpvButton");
+    } else {
+      this.renderActive();
+    }
+    this.updateTabButtons();
   }
 
   private syncMount(): void {
@@ -105,49 +138,80 @@ export class PlaybackCenter {
       this.unmount();
       return;
     }
-    if (this.root?.isConnected) return;
     const host = q("rightSidebar");
-    if (!host) return;
+    if (!host) {
+      this.setCenterActiveAttr(false);
+      return;
+    }
+    if (this.root?.isConnected && this.root.parentNode === host) {
+      this.setCenterActiveAttr(!this.nativeMode);
+      return;
+    }
+    if (this.mounting) return;
+    this.mounting = true;
+    try {
+      this.tabBtns.clear();
+      const mkTab = (id: CenterTab, ic: Parameters<typeof icon>[0], label: string) => {
+        const b = h("button", { type: "button", role: "tab", class: "ob-center-tab", "aria-selected": "false", onClick: () => {
+          this.nativeMode = false;
+          this.activeTab = id;
+          this.root?.classList.remove("is-native-mode");
+          this.setCenterActiveAttr(true);
+          if (this.bodyEl) this.bodyEl.style.display = "";
+          this.updateTabButtons();
+          this.renderActive();
+        } }, icon(ic, { size: 16 }), label);
+        this.tabBtns.set(id, b);
+        return b;
+      };
 
-    this.tabBtns.clear();
-    const mkTab = (id: CenterTab, ic: Parameters<typeof icon>[0], label: string) => {
-      const b = h("button", { type: "button", role: "tab", class: "ob-center-tab", "aria-selected": "false", onClick: () => {
-        this.nativeMode = false;
-        this.activeTab = id;
-        this.root?.classList.remove("is-native-mode");
-        this.updateTabButtons();
-        this.renderActive();
-      } }, icon(ic, { size: 16 }), label);
-      this.tabBtns.set(id, b);
-      return b;
-    };
+      const tabs = h("div", { class: "ob-center-tabs", role: "tablist" },
+        mkTab("now", "album", t("center_tab_now")),
+        mkTab("lyrics", "lyrics", t("center_tab_lyrics")),
+        mkTab("queue", "queue", t("center_tab_queue")),
+      );
 
-    const tabs = h("div", { class: "ob-center-tabs", role: "tablist" },
-      mkTab("now", "album", t("center_tab_now")),
-      mkTab("lyrics", "lyrics", t("center_tab_lyrics")),
-      mkTab("queue", "queue", t("center_tab_queue")),
-    );
+      const actions = h("div", { class: "ob-center-head-actions" },
+        IconButton("cinematic", t("center_open_cinematic"), () => this.cb.openCinematic(), { size: 16 }),
+        IconButton("swap", t("layout_swap"), () => this.layout.swapSidebars(), { size: 16 }),
+        IconButton("fullscreen", t("layout_right_expand"), () => this.layout.toggleMaximize("right"), { size: 16 }),
+        IconButton("openNew", t("center_native_fallback"), () => this.toggleNativeMode(), { size: 16 }),
+        IconButton("rightClose", t("layout_right_collapse"), () => this.layout.toggleRight(), { size: 16 }),
+      );
 
-    const nativeToggle = IconButton("openNew", t("center_native_fallback"), () => {
-      this.nativeMode = !this.nativeMode;
-      this.root?.classList.toggle("is-native-mode", this.nativeMode);
-      if (this.bodyEl) this.bodyEl.style.display = this.nativeMode ? "none" : "";
-      if (this.nativeMode) this.stopLyricsSync();
-      else this.renderActive();
-    }, { size: 16 });
+      const head = h("div", { class: "ob-center-head", title: t("layout_swap") }, tabs, actions);
+      head.addEventListener("pointerdown", (e) => this.layout.startHeaderDockDrag("right", e));
 
-    this.bodyEl = h("div", { class: "ob-center-body", role: "tabpanel" });
-    this.root = h("aside", { class: "ob-center", "aria-label": t("center_title") },
-      h("div", { class: "ob-center-head" }, tabs, nativeToggle),
-      this.bodyEl,
-    );
-    host.prepend(this.root);
-    this.updateTabButtons();
-    this.renderActive();
+      this.bodyEl = h("div", { class: "ob-center-body", role: "tabpanel" });
+      this.root = h("aside", { class: `ob-center${this.nativeMode ? " is-native-mode" : ""}`, "aria-label": t("center_title") },
+        head,
+        this.bodyEl,
+      );
+      host.prepend(this.root);
+      this.setCenterActiveAttr(!this.nativeMode);
+      this.updateTabButtons();
+      this.renderActive();
+
+      // Narrow non-subtree observer ONLY on .Root__right-sidebar so if Spotify's React
+      // remounts/wipes the sidebar children, Playback Center recovers automatically.
+      if (!this.sidebarObserver && typeof MutationObserver !== "undefined") {
+        this.sidebarObserver = this.scope.observe(host, { childList: true }, () => {
+          if (!this.mounting && this.store.get().centerEnabled && (!this.root || !this.root.isConnected)) {
+            this.syncMount();
+          }
+        });
+      }
+    } catch (err) {
+      console.warn("[Obsidian] PlaybackCenter mount failed, restoring native panel", err);
+      this.toggleNativeMode(true);
+    } finally {
+      this.mounting = false;
+    }
   }
 
   private unmount(): void {
     this.stopLyricsSync();
+    this.setCenterActiveAttr(false);
     this.root?.remove();
     this.root = null;
     this.bodyEl = null;
@@ -164,9 +228,14 @@ export class PlaybackCenter {
   renderActive(): void {
     if (!this.bodyEl || this.nativeMode) return;
     this.stopLyricsSync();
-    if (this.activeTab === "now") this.renderNowPlaying(this.platform.snapshot(), this.platform.queue());
-    else if (this.activeTab === "lyrics") this.renderLyrics(this.platform.snapshot());
-    else this.renderQueue(this.platform.queue());
+    try {
+      if (this.activeTab === "now") this.renderNowPlaying(this.platform.snapshot(), this.platform.queue());
+      else if (this.activeTab === "lyrics") this.renderLyrics(this.platform.snapshot());
+      else this.renderQueue();
+    } catch (err) {
+      console.warn("[Obsidian] PlaybackCenter render failed, restoring native panel", err);
+      this.toggleNativeMode(true);
+    }
   }
 
   private async renderNowPlaying(snap: PlayerSnapshot, queue: QueueSnapshot): Promise<void> {
@@ -174,7 +243,7 @@ export class PlaybackCenter {
     clear(this.bodyEl);
     const tr = snap.track;
     if (!tr) {
-      this.bodyEl.append(EmptyState("album", t("no_track_playing"), t("select_track_hint")));
+      this.bodyEl.append(EmptyState("album", t("no_track_playing"), t("select_track_hint"), Button(t("center_native_fallback"), () => this.toggleNativeMode(true))));
       return;
     }
 
@@ -194,13 +263,11 @@ export class PlaybackCenter {
       }, { iconName: "album" }) : null,
     );
 
-    // Local Track Insights card (clearly labelled Local data)
     const insightsCard = h("div", { class: "ob-card" },
       h("div", { class: "ob-card-title" }, t("center_insights_title"), h("span", { class: "ob-badge" }, t("local_data_badge"))),
       h("div", { style: "font-size:12.5px;color:var(--ob-subtext)" }, t("loading")),
     );
 
-    // Up Next preview
     const nextTrack = queue.next[0];
     const upNextCard = nextTrack
       ? h("div", { class: "ob-card" },
@@ -212,7 +279,6 @@ export class PlaybackCenter {
     this.bodyEl.append(art, h("div", null, title, sub), actions, insightsCard);
     if (upNextCard) this.bodyEl.append(upNextCard);
 
-    // Populate personal insights asynchronously
     const signals = await this.history.getSignals();
     if (!insightsCard.isConnected) return;
     const s = signals.get(tr.uri);
@@ -320,20 +386,23 @@ export class PlaybackCenter {
     this.syncTimer = null;
   }
 
-  private async renderQueue(qSnap: QueueSnapshot): Promise<void> {
+  private async renderQueue(): Promise<void> {
     if (!this.bodyEl) return;
     clear(this.bodyEl);
-    const caps = this.platform.capabilities();
-    const signals = await this.history.getSignals();
-    if (!this.bodyEl || this.activeTab !== "queue") return;
+    this.bodyEl.append(EmptyState("queue", t("loading")));
 
+    const [qSnap, signals] = await Promise.all([this.platform.refreshQueue(), this.history.getSignals()]);
+    if (!this.bodyEl || this.activeTab !== "queue" || this.nativeMode) return;
+    clear(this.bodyEl);
+
+    const caps = this.platform.capabilities();
     const analysis = analyzeQueue(qSnap.next, signals, Date.now(), this.store.get().shuffleWeights.recentExclusionHours);
     const userQueued = qSnap.next.filter((x) => x.provider === "queue");
     const contextNext = qSnap.next.filter((x) => x.provider !== "queue");
 
     const summary = h("div", { class: "ob-queue-summary" },
       h("div", { style: "display:flex;flex-wrap:wrap;gap:6px;align-items:center" },
-        h("span", { class: "ob-badge" }, `${t("center_queue_duration")}: ${formatDuration(analysis.totalMs, locale())}`),
+        qSnap.next.length > 0 ? h("span", { class: "ob-badge" }, `${t("center_queue_duration")}: ${formatDuration(analysis.totalMs, locale())}`) : null,
         analysis.duplicates.length ? h("span", { class: "ob-badge is-warn" }, t("center_queue_duplicates_warn", { n: analysis.duplicates.length })) : null,
         analysis.recentlyPlayed.length ? h("span", { class: "ob-badge is-warn" }, t("center_queue_recent_warn", { n: analysis.recentlyPlayed.length })) : null,
       ),
@@ -353,7 +422,12 @@ export class PlaybackCenter {
     }
 
     if (qSnap.next.length === 0) {
-      this.bodyEl.append(EmptyState("queue", t("center_queue_empty"), !caps.queueRead ? t("center_queue_unsupported") : undefined));
+      this.bodyEl.append(EmptyState(
+        "queue",
+        t("center_queue_empty"),
+        !caps.queueRead ? t("center_queue_unsupported") : undefined,
+        Button(t("center_native_fallback"), () => this.toggleNativeMode(true)),
+      ));
       return;
     }
 

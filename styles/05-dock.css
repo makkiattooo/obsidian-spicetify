@@ -1,9 +1,8 @@
 /*
- * Obsidian Playback Dock — Complete Rebuild
- * Five genuinely distinct layouts: floating, integrated, compact, expanded, minimal.
+ * Obsidian 5.1.1 Playback Dock — Balanced Single-Row Architecture.
+ * Order: Artwork | Metadata | Save | Transport | Balanced Timeline | Usable Vol | Utilities
  */
 
-/* Hide native inner bar only when Obsidian Dock is active (keeps native bar intact in DOM for fallback & native triggers) */
 html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-container {
   position: relative;
 }
@@ -19,98 +18,38 @@ html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-now
 .ob-dock {
   position: relative;
   z-index: var(--ob-z-dock);
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(360px, 540px) minmax(200px, 1fr);
+  display: flex;
   align-items: center;
-  gap: var(--ob-s4);
-  min-height: var(--ob-dock-height);
-  padding: var(--ob-s2) var(--ob-s5);
-  background-color: var(--ob-surface-1);
-  border: 1px solid var(--ob-border);
-  border-radius: var(--ob-dock-radius);
+  justify-content: space-between;
+  gap: var(--ob-s5);
+  height: var(--ob-dock-height);
+  padding: 0 var(--ob-s4);
+  background-color: var(--ob-bg);
+  border-top: 1px solid var(--ob-border-subtle);
   box-sizing: border-box;
   user-select: none;
-  transition: background-color var(--ob-dur-norm) var(--ob-ease), border-color var(--ob-dur-norm) var(--ob-ease);
+  -webkit-app-region: drag;
 }
 
-/* Dock surface variants */
-html[data-ob-dock-bg="solid"] .ob-dock {
-  background-color: var(--ob-bg);
-}
-html[data-ob-dock-bg="elevated"] .ob-dock {
-  background-color: var(--ob-surface-1);
-  box-shadow: var(--ob-shadow-md);
-}
-html[data-ob-dock-bg="ambient"] .ob-dock {
-  background-image: radial-gradient(circle at 12% 50%, rgba(var(--ob-ambient-rgb), 0.22), transparent 55%);
-  background-color: var(--ob-surface-1);
-}
-html[data-ob-dock-bg="transparent"] .ob-dock {
-  background-color: rgba(var(--ob-surface-1-rgb), 0.72);
-  border-color: transparent;
+.ob-dock button,
+.ob-dock input {
+  -webkit-app-region: no-drag;
 }
 
-/* Layout 1: Floating Dock (detached, elevated) */
-html[data-ob-dock="floating"] .ob-dock {
-  margin: var(--ob-s1) var(--ob-s3) var(--ob-s1);
-  box-shadow: var(--ob-shadow-lg);
-}
-
-/* Layout 2: Integrated Dock (full-width flush bar) */
-html[data-ob-dock="integrated"] .ob-dock {
-  margin: 0;
-  border-radius: 0;
-  border-inline: 0;
-  border-bottom: 0;
-  box-shadow: none;
-}
-
-/* Layout 3: Compact Player (sleek 66px bar, inline controls) */
 html[data-ob-dock="compact"] .ob-dock {
-  min-height: 64px;
-  padding: var(--ob-s1) var(--ob-s4);
-  --ob-dock-art: 44px;
-  --ob-dock-scale: 0.88;
-}
-html[data-ob-dock="compact"] .ob-dock-center {
-  flex-direction: row;
+  height: 68px;
   gap: var(--ob-s3);
-}
-html[data-ob-dock="compact"] .ob-dock-seek-row {
-  flex: 1;
-  min-width: 140px;
+  --ob-dock-art: 44px;
 }
 
-/* Layout 4: Expanded Player (spacious showcase) */
-html[data-ob-dock="expanded"] .ob-dock {
-  min-height: 108px;
-  padding: var(--ob-s3) var(--ob-s6);
-  --ob-dock-art: 74px;
-  --ob-dock-scale: 1.12;
-  grid-template-columns: minmax(260px, 1.1fr) minmax(420px, 620px) minmax(220px, 1fr);
-}
-
-/* Layout 5: Minimal Player (frameless centered strip) */
-html[data-ob-dock="minimal"] .ob-dock {
-  min-height: 68px;
-  max-width: 920px;
-  margin: var(--ob-s1) auto;
-  border-radius: var(--ob-radius-pill);
-  padding: var(--ob-s2) var(--ob-s6);
-  background-color: var(--ob-surface-2);
-  --ob-dock-art: 46px;
-}
-html[data-ob-dock="minimal"] .ob-dock-album,
-html[data-ob-dock="minimal"] .ob-dock-vol-slider {
-  display: none;
-}
-
-/* Left section */
-.ob-dock-left {
+/* 1-3: Track artwork, generous metadata, save heart */
+.ob-dock-track {
   display: flex;
   align-items: center;
   gap: var(--ob-s3);
-  min-width: 0;
+  flex: 1 1 280px;
+  min-width: 190px;
+  max-width: 380px;
 }
 
 .ob-dock-art {
@@ -121,7 +60,7 @@ html[data-ob-dock="minimal"] .ob-dock-vol-slider {
   overflow: hidden;
   flex-shrink: 0;
   cursor: pointer;
-  border: 1px solid var(--ob-border);
+  border: 0;
   padding: 0;
 }
 .ob-dock-art img {
@@ -154,15 +93,12 @@ html[data-ob-dock="minimal"] .ob-dock-vol-slider {
 .ob-dock-title:hover {
   text-decoration: underline;
 }
-.ob-dock-artist,
-.ob-dock-album {
+.ob-dock-artist {
   font-size: 12.5px;
   color: var(--ob-subtext);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.ob-dock-artist {
   background: transparent;
   border: 0;
   padding: 0;
@@ -173,59 +109,54 @@ html[data-ob-dock="minimal"] .ob-dock-vol-slider {
   color: var(--ob-text);
 }
 
-/* Center section: geometrically centered controls + seek bar */
-.ob-dock-center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-}
-
-.ob-dock-controls {
+/* 4-8: Logically grouped transport controls with generous hit targets */
+.ob-dock-transport {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--ob-s2);
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ob-dock-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
 }
 
 .ob-dock-play {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: calc(48px * var(--ob-dock-scale));
-  height: calc(48px * var(--ob-dock-scale));
+  width: 44px;
+  height: 44px;
+  margin-inline: 4px;
   border-radius: 50%;
   border: 0;
-  background-color: var(--ob-accent);
-  color: var(--ob-accent-fg);
+  background-color: var(--ob-text);
+  color: var(--ob-bg);
   cursor: pointer;
-  box-shadow: var(--ob-shadow-sm);
-  transition: transform var(--ob-dur-fast) var(--ob-ease), background-color var(--ob-dur-fast) var(--ob-ease);
+  transition: transform var(--ob-dur-fast) var(--ob-ease);
 }
 .ob-dock-play:hover {
-  background-color: var(--ob-accent-hover);
-  transform: scale(1.04);
+  transform: scale(1.05);
 }
 .ob-dock-play:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
-.ob-dock-ctrl {
-  width: calc(38px * var(--ob-dock-scale));
-  height: calc(38px * var(--ob-dock-scale));
-}
-
-.ob-dock-seek-row {
+/* 9-11: Balanced timeline (capped width so it never stretches absurdly on wide monitors) */
+.ob-dock-timeline {
   display: flex;
   align-items: center;
   gap: var(--ob-s2);
-  width: 100%;
+  flex: 1.2 1 220px;
+  min-width: 140px;
+  max-width: 440px;
 }
 
 .ob-dock-time {
   min-width: 38px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--ob-subtext);
   background: transparent;
@@ -244,7 +175,7 @@ html[data-ob-dock="minimal"] .ob-dock-vol-slider {
   -webkit-appearance: none;
   appearance: none;
   flex: 1;
-  height: 4px;
+  height: 5px;
   border-radius: var(--ob-radius-pill);
   background: linear-gradient(to right, var(--ob-accent) var(--ob-pct, 0%), var(--ob-surface-3) var(--ob-pct, 0%));
   cursor: pointer;
@@ -253,46 +184,50 @@ html[data-ob-progress="thick"] .ob-seek {
   height: 7px;
 }
 html[data-ob-progress="pill"] .ob-seek {
-  height: 10px;
+  height: 9px;
 }
 .ob-seek::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: var(--ob-text);
+  box-shadow: var(--ob-shadow-sm);
   opacity: 0;
   transition: opacity var(--ob-dur-fast) var(--ob-ease);
 }
-.ob-dock-seek-row:hover .ob-seek::-webkit-slider-thumb,
+.ob-dock-timeline:hover .ob-seek::-webkit-slider-thumb,
+.ob-dock-vol:hover .ob-seek::-webkit-slider-thumb,
 .ob-seek:focus-visible::-webkit-slider-thumb {
   opacity: 1;
 }
 
-/* Right section */
-.ob-dock-right {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--ob-s1);
-  min-width: 0;
-}
-
+/* 12: Usable Volume slider */
 .ob-dock-vol {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 .ob-dock-vol-slider {
-  width: 84px;
+  width: 96px;
+  flex: 0 0 96px;
+}
+
+/* 13: Utilities */
+.ob-dock-utils {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 .ob-dock-timer-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 8px;
-  border-radius: var(--ob-radius-pill);
+  padding: 4px 8px;
+  border-radius: var(--ob-radius-sm);
   background-color: var(--ob-accent-soft);
   color: var(--ob-accent);
   font-size: 11px;
@@ -301,15 +236,37 @@ html[data-ob-progress="pill"] .ob-seek {
   cursor: pointer;
 }
 
-/* Responsive narrow window handling */
-@media (max-width: 960px) {
+/* Responsive narrow window handling without clipping */
+@media (max-width: 1120px) {
   .ob-dock {
-    grid-template-columns: minmax(150px, 1fr) minmax(240px, 1.5fr) auto;
-    padding-inline: var(--ob-s3);
+    gap: var(--ob-s3);
+  }
+  .ob-dock-secondary {
+    display: none;
+  }
+  .ob-dock-vol-slider {
+    width: 72px;
+    flex-basis: 72px;
+  }
+}
+
+@media (max-width: 780px) {
+  .ob-dock {
+    height: auto;
+    flex-wrap: wrap;
+    padding: var(--ob-s2) var(--ob-s3);
     gap: var(--ob-s2);
   }
-  .ob-dock-vol-slider,
-  .ob-dock-hide-narrow {
+  .ob-dock-track {
+    flex: 1 1 180px;
+    max-width: none;
+  }
+  .ob-dock-timeline {
+    order: 4;
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .ob-dock-vol-slider {
     display: none;
   }
 }

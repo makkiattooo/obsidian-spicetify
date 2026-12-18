@@ -1,8 +1,9 @@
 /**
- * Obsidian Playback Dock — Complete Rebuild.
- * Geometrically centered 3-section player with 5 distinct layouts, smooth
- * rAF-interpolated seek updates (no full dock rerenders on progress), and
- * graceful fallback to Spotify's native bar when disabled.
+ * Obsidian 5.1.0 Playback Dock — Compact Single-Row Architecture.
+ *
+ * Horizontal order:
+ * Artwork | Track metadata | Save | Shuffle | Prev | Play/Pause | Next | Repeat |
+ * Elapsed | Seek bar (flex) | Duration | Volume (compact) | Utilities & Overflow
  */
 import { h, setText } from "../core/dom.ts";
 import { formatClock } from "../core/format.ts";
@@ -15,12 +16,14 @@ import { artistLine } from "../platform/track.ts";
 import { ProgressClock } from "../playback/lyricsSync.ts";
 import type { SleepTimer } from "../playback/sleepTimer.ts";
 import type { ConfigStore } from "../state/store.ts";
+import { openPopoverMenu } from "../components/ui.ts";
 
 export interface DockCallbacks {
   openCinematic: () => void;
   toggleCenter: (tab?: "now" | "lyrics" | "queue") => void;
   openShufflePreview: () => void;
   openSleepSettings: () => void;
+  toggleFocus: () => void;
 }
 
 export class PlaybackDock {
@@ -30,11 +33,15 @@ export class PlaybackDock {
   private draggingSeek = false;
   private raf = 0;
 
+  private platform: SpotifyPlatform;
+  private store: ConfigStore;
+  private timer: SleepTimer;
+  private cb: DockCallbacks;
+
   // Cached element refs (updated in place without rebuilding DOM)
   private artImg!: HTMLImageElement;
   private titleBtn!: HTMLButtonElement;
   private artistBtn!: HTMLButtonElement;
-  private albumEl!: HTMLElement;
   private favBtn!: HTMLButtonElement;
   private favIcon!: SVGSVGElement;
   private shuffleBtn!: HTMLButtonElement;
@@ -50,19 +57,10 @@ export class PlaybackDock {
   private volIcon!: SVGSVGElement;
   private volInput!: HTMLInputElement;
   private timerBadge!: HTMLButtonElement;
-  private lyricsBtn!: HTMLButtonElement;
-  private queueBtn!: HTMLButtonElement;
-  private connectBtn!: HTMLButtonElement;
-  private cineBtn!: HTMLButtonElement;
-  private fsBtn!: HTMLButtonElement;
 
   private lastSnap: PlayerSnapshot | null = null;
   private durationMs = 0;
 
-  private platform: SpotifyPlatform;
-  private store: ConfigStore;
-  private timer: SleepTimer;
-  private cb: DockCallbacks;
   constructor(platform: SpotifyPlatform, store: ConfigStore, timer: SleepTimer, cb: DockCallbacks) {
     this.platform = platform;
     this.store = store;
@@ -74,13 +72,12 @@ export class PlaybackDock {
     this.syncMount();
     this.scope.add(this.store.events.on("change", ({ keys }) => {
       if (keys.includes("dockEnabled")) this.syncMount();
-      else if (this.root) this.syncVisibility();
+      else if (this.root && keys.includes("shuffleMode")) this.syncShuffleIcon();
     }));
     this.scope.add(this.platform.events.on("song", (s) => this.updateState(s)));
     this.scope.add(this.platform.events.on("playpause", (s) => this.updateState(s)));
     this.scope.add(this.platform.events.on("progress", (ms) => {
-      const paused = this.lastSnap?.isPaused ?? true;
-      this.clock.set(ms, !paused);
+      this.clock.set(ms, !(this.lastSnap?.isPaused ?? true));
       if (!this.draggingSeek) this.paintProgress(ms);
     }));
     this.scope.add(this.timer.events.on("change", () => this.paintTimer()));
@@ -97,8 +94,7 @@ export class PlaybackDock {
   }
 
   private syncMount(): void {
-    const enabled = this.store.get().dockEnabled;
-    if (!enabled) {
+    if (!this.store.get().dockEnabled) {
       this.unmount();
       return;
     }
@@ -107,7 +103,6 @@ export class PlaybackDock {
     if (!host) return;
     this.build();
     host.append(this.root!);
-    this.syncVisibility();
     this.updateState(this.platform.snapshot());
     this.paintTimer();
   }
@@ -122,9 +117,11 @@ export class PlaybackDock {
   }
 
   private build(): void {
+    // 1. Artwork
     this.artImg = h("img", { alt: "", decoding: "async" });
     const artBtn = h("button", { type: "button", class: "ob-dock-art", "aria-label": t("s_artworkClick"), onClick: () => this.onArtworkClick() }, this.artImg);
 
+    // 2. Track metadata
     this.titleBtn = h("button", { type: "button", class: "ob-dock-title", onClick: () => {
       const uri = this.lastSnap?.track?.albumUri;
       const path = uri ? this.platform.uriToPath(uri) : null;
@@ -135,19 +132,18 @@ export class PlaybackDock {
       const path = uri ? this.platform.uriToPath(uri) : null;
       if (path) this.platform.navigate(path);
     } });
-    this.albumEl = h("span", { class: "ob-dock-album" });
+    const meta = h("div", { class: "ob-dock-meta" }, this.titleBtn, this.artistBtn);
 
+    // 3. Save track
     this.favIcon = icon("favorite", { size: 20 });
-    this.favBtn = h("button", { type: "button", class: "ob-icon-btn", "aria-label": t("dock_favorite_add"), onClick: () => {
+    this.favBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", "aria-label": t("dock_favorite_add"), onClick: () => {
       this.platform.toggleHeart();
       setTimeout(() => this.updateState(this.platform.snapshot()), 120);
     } }, this.favIcon);
 
-    const left = h("div", { class: "ob-dock-left" }, artBtn, h("div", { class: "ob-dock-meta" }, this.titleBtn, this.artistBtn, this.albumEl), this.favBtn);
-
-    // Center
+    // 4-8. Transport controls: Shuffle | Prev | Play/Pause | Next | Repeat
     this.shuffleIcon = icon("shuffle", { size: 20 });
-    this.shuffleBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-ctrl", title: t("dock_shuffle"), "aria-label": t("dock_shuffle"), onClick: () => {
+    this.shuffleBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_shuffle"), "aria-label": t("dock_shuffle"), onClick: () => {
       if (this.store.get().shuffleMode !== "native") this.cb.openShufflePreview();
       else {
         this.platform.toggleShuffle();
@@ -155,17 +151,22 @@ export class PlaybackDock {
       }
     } }, this.shuffleIcon);
 
-    const prevBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-ctrl", title: t("dock_prev"), "aria-label": t("dock_prev"), onClick: () => this.platform.prev() }, icon("prev", { size: 24, fill: true }));
+    const prevBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_prev"), "aria-label": t("dock_prev"), onClick: () => this.platform.prev() }, icon("prev", { size: 24, fill: true }));
+
     this.playIcon = icon("play", { size: 28, fill: true });
     this.playBtn = h("button", { type: "button", class: "ob-dock-play", title: t("dock_play"), "aria-label": t("dock_play"), onClick: () => this.platform.togglePlay() }, this.playIcon);
-    const nextBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-ctrl", title: t("dock_next"), "aria-label": t("dock_next"), onClick: () => this.platform.next() }, icon("next", { size: 24, fill: true }));
+
+    const nextBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_next"), "aria-label": t("dock_next"), onClick: () => this.platform.next() }, icon("next", { size: 24, fill: true }));
 
     this.repeatIcon = icon("repeat", { size: 20 });
-    this.repeatBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-ctrl", title: t("dock_repeat_off"), "aria-label": t("dock_repeat_off"), onClick: () => {
+    this.repeatBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_repeat_off"), "aria-label": t("dock_repeat_off"), onClick: () => {
       this.platform.cycleRepeat();
       setTimeout(() => this.updateState(this.platform.snapshot()), 100);
     } }, this.repeatIcon);
 
+    const transport = h("div", { class: "ob-dock-transport" }, this.shuffleBtn, prevBtn, this.playBtn, nextBtn, this.repeatBtn);
+
+    // 9-11. Elapsed | Seek bar (flex) | Duration
     this.elapsedEl = h("span", { class: "ob-dock-time" }, "0:00");
     this.seekInput = h("input", { type: "range", class: "ob-seek", min: 0, max: 1000, value: 0, "aria-label": t("dock_seek") });
     this.seekInput.addEventListener("pointerdown", () => { this.draggingSeek = true; });
@@ -185,21 +186,11 @@ export class PlaybackDock {
       this.paintProgress(this.clock.get());
     } }, "0:00");
 
-    const center = h(
-      "div",
-      { class: "ob-dock-center" },
-      h("div", { class: "ob-dock-controls" }, this.shuffleBtn, prevBtn, this.playBtn, nextBtn, this.repeatBtn),
-      h("div", { class: "ob-dock-seek-row" }, this.elapsedEl, this.seekInput, this.totalBtn),
-    );
+    const timeline = h("div", { class: "ob-dock-timeline" }, this.elapsedEl, this.seekInput, this.totalBtn);
 
-    // Right
-    this.timerBadge = h("button", { type: "button", class: "ob-dock-timer-badge", style: "display:none", title: t("sleep_title"), onClick: () => this.cb.openSleepSettings() }, icon("timer", { size: 16 }), h("span", null, ""));
-    this.lyricsBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-hide-narrow", title: t("dock_lyrics"), "aria-label": t("dock_lyrics"), onClick: () => this.cb.toggleCenter("lyrics") }, icon("lyrics", { size: 20 }));
-    this.queueBtn = h("button", { type: "button", class: "ob-icon-btn", title: t("dock_queue"), "aria-label": t("dock_queue"), onClick: () => this.cb.toggleCenter("queue") }, icon("queue", { size: 20 }));
-    this.connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-hide-narrow", title: t("dock_connect"), "aria-label": t("dock_connect"), onClick: () => this.platform.clickNative("connectButton") }, icon("connect", { size: 20 }));
-
+    // 12. Compact Volume
     this.volIcon = icon("volume", { size: 20 });
-    this.volBtn = h("button", { type: "button", class: "ob-icon-btn", title: t("dock_mute"), "aria-label": t("dock_mute"), onClick: () => {
+    this.volBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_mute"), "aria-label": t("dock_mute"), onClick: () => {
       this.platform.toggleMute();
       setTimeout(() => this.updateState(this.platform.snapshot()), 80);
     } }, this.volIcon);
@@ -210,28 +201,44 @@ export class PlaybackDock {
       this.platform.setVolume(v);
       this.paintVolume(v, v === 0);
     });
+    const volGroup = h("div", { class: "ob-dock-vol" }, this.volBtn, this.volInput);
 
-    this.cineBtn = h("button", { type: "button", class: "ob-icon-btn", title: t("dock_cinematic"), "aria-label": t("dock_cinematic"), onClick: () => this.cb.openCinematic() }, icon("cinematic", { size: 20 }));
-    this.fsBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-hide-narrow", title: t("dock_fullscreen"), "aria-label": t("dock_fullscreen"), onClick: () => {
-      if (!this.platform.clickNative("fullscreenButton")) {
-        if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-        else document.documentElement.requestFullscreen?.().catch(() => {});
-      }
-    } }, icon("fullscreen", { size: 20 }));
+    // 13. Playback Utilities + Responsive Overflow Menu
+    this.timerBadge = h("button", { type: "button", class: "ob-dock-timer-badge", style: "display:none", title: t("sleep_title"), onClick: () => this.cb.openSleepSettings() }, icon("timer", { size: 16 }), h("span", null, ""));
+    const lyricsBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_lyrics"), "aria-label": t("dock_lyrics"), onClick: () => this.cb.toggleCenter("lyrics") }, icon("lyrics", { size: 20 }));
+    const queueBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_queue"), "aria-label": t("dock_queue"), onClick: () => this.cb.toggleCenter("queue") }, icon("queue", { size: 20 }));
+    const connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_connect"), "aria-label": t("dock_connect"), onClick: () => this.platform.clickNative("connectButton") }, icon("connect", { size: 20 }));
 
-    const right = h(
-      "div",
-      { class: "ob-dock-right" },
-      this.timerBadge,
-      this.lyricsBtn,
-      this.queueBtn,
-      this.connectBtn,
-      h("div", { class: "ob-dock-vol" }, this.volBtn, this.volInput),
-      this.cineBtn,
-      this.fsBtn,
-    );
+    const overflowBtn = h("button", {
+      type: "button",
+      class: "ob-icon-btn ob-dock-btn",
+      title: t("dock_overflow"),
+      "aria-label": t("dock_overflow"),
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+    }, icon("more", { size: 20 }));
+    overflowBtn.addEventListener("click", () => {
+      openPopoverMenu(overflowBtn, [
+        { label: t("dock_lyrics"), iconName: "lyrics", onSelect: () => this.cb.toggleCenter("lyrics") },
+        { label: t("dock_queue"), iconName: "queue", onSelect: () => this.cb.toggleCenter("queue") },
+        { label: t("dock_connect"), iconName: "connect", disabled: !this.platform.hasNative("connectButton"), onSelect: () => this.platform.clickNative("connectButton") },
+        { label: t("dock_miniplayer"), iconName: "miniplayer", disabled: !this.platform.hasNative("miniplayerButton"), onSelect: () => this.platform.clickNative("miniplayerButton") },
+        { label: t("dock_cinematic"), iconName: "cinematic", onSelect: () => this.cb.openCinematic() },
+        { label: t("dock_fullscreen"), iconName: "fullscreen", onSelect: () => {
+          if (!this.platform.clickNative("fullscreenButton")) {
+            if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+            else document.documentElement.requestFullscreen?.().catch(() => {});
+          }
+        } },
+        { label: t("sleep_title"), iconName: "timer", onSelect: () => this.cb.openSleepSettings() },
+        { label: t("nav_focus"), iconName: "focus", onSelect: () => this.cb.toggleFocus() },
+      ], "right", true);
+    });
 
-    this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, left, center, right);
+    const utils = h("div", { class: "ob-dock-utils" }, this.timerBadge, lyricsBtn, queueBtn, connectBtn, overflowBtn);
+
+    const trackGroup = h("div", { class: "ob-dock-track" }, artBtn, meta, this.favBtn);
+    this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, transport, timeline, volGroup, utils);
   }
 
   private onArtworkClick(): void {
@@ -245,19 +252,12 @@ export class PlaybackDock {
     }
   }
 
-  private syncVisibility(): void {
-    if (!this.root) return;
-    const c = this.store.get();
-    this.albumEl.style.display = c.dockShowAlbum ? "" : "none";
-    this.lyricsBtn.style.display = c.dockShowLyrics ? "" : "none";
-    this.queueBtn.style.display = c.dockShowQueue ? "" : "none";
-    this.connectBtn.style.display = c.dockShowConnect ? "" : "none";
-    this.cineBtn.style.display = c.dockShowCinematic ? "" : "none";
-    this.fsBtn.style.display = c.dockShowFullscreen ? "" : "none";
-    const smart = c.shuffleMode !== "native";
-    setIcon(this.shuffleIcon, smart ? "smartShuffle" : "shuffle", smart || !!this.lastSnap?.shuffle);
-    this.shuffleBtn.classList.toggle("is-active", smart || !!this.lastSnap?.shuffle);
-    this.shuffleBtn.title = smart ? `${t("dock_smart_shuffle")}: ${t(`shuffle_mode_${c.shuffleMode}`)}` : t("dock_shuffle");
+  private syncShuffleIcon(): void {
+    const smart = this.store.get().shuffleMode !== "native";
+    const active = smart || !!this.lastSnap?.shuffle;
+    setIcon(this.shuffleIcon, smart ? "smartShuffle" : "shuffle", active);
+    this.shuffleBtn.classList.toggle("is-active", active);
+    this.shuffleBtn.title = smart ? `${t("dock_smart_shuffle")}: ${t(`shuffle_mode_${this.store.get().shuffleMode}`)}` : t("dock_shuffle");
   }
 
   updateState(s: PlayerSnapshot): void {
@@ -268,11 +268,9 @@ export class PlaybackDock {
       if (tr.image && this.artImg.src !== tr.image) this.artImg.src = tr.image;
       setText(this.titleBtn, tr.title || t("unknown_track"));
       setText(this.artistBtn, artistLine(tr) || t("unknown_artist"));
-      setText(this.albumEl, tr.album);
     } else {
       setText(this.titleBtn, t("no_track_playing"));
       setText(this.artistBtn, "");
-      setText(this.albumEl, "");
     }
 
     this.durationMs = tr?.durationMs || this.platform.duration();
@@ -293,9 +291,7 @@ export class PlaybackDock {
       this.favBtn.style.display = "none";
     }
 
-    const smart = this.store.get().shuffleMode !== "native";
-    setIcon(this.shuffleIcon, smart ? "smartShuffle" : "shuffle", smart || s.shuffle);
-    this.shuffleBtn.classList.toggle("is-active", smart || s.shuffle);
+    this.syncShuffleIcon();
 
     setIcon(this.repeatIcon, s.repeat === 2 ? "repeatOne" : "repeat", s.repeat > 0);
     this.repeatBtn.classList.toggle("is-active", s.repeat > 0);

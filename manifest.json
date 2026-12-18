@@ -1,8 +1,8 @@
 {
   "name": "Obsidian",
-  "version": "5.0.0",
-  "releaseName": "Intelligence & Unified Experience",
-  "description": "Production-grade Spotify Desktop experience for Spicetify 2.46.7 featuring a unified Design System, official Material Symbols Rounded, rebuilt Playback Dock & Playback Center, Cinematic Experience 3.0, Intelligent Shuffle, Smart Queue, local IndexedDB Listening History, Music Analytics, Playlist Intelligence, and full pl-PL/en-US localization.",
+  "version": "5.1.1",
+  "releaseName": "Layout Engine Recovery",
+  "description": "Cohesive, responsive Spotify Desktop experience for Spicetify 2.46.7 featuring an authoritative resizable & swappable sidebar layout engine, compact single-row Playback Dock, repaired Playback Center, official Material Symbols Rounded, custom accessible controls, Cinematic Mode, Intelligent Shuffle, local Listening History, and full pl-PL/en-US localization.",
   "readme": "README.md",
   "usercss": "user.css",
   "schemes": "color.ini",

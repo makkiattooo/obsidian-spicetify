@@ -1,8 +1,7 @@
 /**
- * Obsidian 5.0.0 Settings Workspace.
- * Full categorized workspace with live search, Material Symbols, custom
- * controls, authentic preset previews, Audio Profiles, Sleep Timer, Privacy
- * Center, Storage, Diagnostics, per-category reset and confirmed global reset.
+ * Obsidian 5.1.0 Settings Workspace.
+ * Includes Layout & Sidebars controls (swap, collapse, widths, reset),
+ * custom Obsidian Dropdowns, no Music Statistics clutter.
  */
 import { clear, h } from "../core/dom.ts";
 import { findConflicts } from "../core/keys.ts";
@@ -16,7 +15,8 @@ import type { HistoryService } from "../history/service.ts";
 import type { ThemeEngine } from "../design-system/theme.ts";
 import type { Profiler } from "../performance/profiler.ts";
 import type { SleepTimer } from "../playback/sleepTimer.ts";
-import { downloadText } from "../analytics/workspace.ts";
+import type { LayoutEngine } from "../layout/engine.ts";
+import { downloadText } from "../history/utils.ts";
 import { renderDiagnosticsPanel } from "../diagnostics/view.ts";
 import { Button, ColorControl, confirmDialog, IconButton, PresetThumb, Segmented, Select, Slider, Switch } from "../components/ui.ts";
 
@@ -27,22 +27,22 @@ export interface SettingsDeps {
   theme: ThemeEngine;
   profiler: Profiler;
   timer: SleepTimer;
+  layout: LayoutEngine;
   initialCategory?: string;
   onClose: () => void;
-  openAnalytics: () => void;
   openHistory: () => void;
   openShufflePreview: () => void;
 }
 
 const CATEGORIES: [string, IconName][] = [
-  ["general", "general"],
+  ["layout", "homePage"],
   ["appearance", "appearance"],
   ["presets", "presets"],
   ["colors", "colors"],
   ["typography", "typography"],
-  ["navigation", "navigation"],
+  ["general", "general"],
   ["library", "library"],
-  ["home", "homePage"],
+  ["home", "grid"],
   ["artists", "artist"],
   ["albums", "album"],
   ["playlists", "playlist"],
@@ -50,8 +50,6 @@ const CATEGORIES: [string, IconName][] = [
   ["center", "center"],
   ["cinematic", "cinematic"],
   ["shuffle", "smartShuffle"],
-  ["queue", "queue"],
-  ["analytics", "stats"],
   ["history", "history"],
   ["audio", "audio"],
   ["sleep", "timer"],
@@ -74,7 +72,7 @@ interface SettingRow {
 }
 
 export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): HTMLElement {
-  let activeCat = deps.initialCategory && CATEGORIES.some(([c]) => c === deps.initialCategory) ? deps.initialCategory : "appearance";
+  let activeCat = deps.initialCategory && CATEGORIES.some(([c]) => c === deps.initialCategory) ? deps.initialCategory : "layout";
   let searchQuery = "";
 
   const searchInp = h("input", { type: "search", class: "ob-input", placeholder: t("settings_search"), "aria-label": t("settings_search") });
@@ -115,6 +113,12 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
     const allPresets = [...Object.keys(BUILTIN_PRESETS), ...Object.keys(c.customPresets)].map((k) => [k, BUILTIN_PRESETS[k] ? t(`preset_${k}`) : k] as [string, string]);
     const hdrOpts = ENUMS.headerStyle.map((x) => [x, t(`opt_hdr_${x}`)] as [Config["artistHeader"], string]);
     return [
+      // Layout & Sidebars
+      { cat: "layout", label: t("layout_swap"), desc: t("layout_swap_desc"), render: () => Switch(c.sidebarSwap, t("layout_swap"), (v) => u({ sidebarSwap: v })) },
+      { cat: "layout", label: t("layout_left_collapse"), render: () => Switch(c.leftCollapsed, t("layout_left_collapse"), (v) => u({ leftCollapsed: v })) },
+      { cat: "layout", label: t("layout_right_collapse"), render: () => Switch(c.rightCollapsed, t("layout_right_collapse"), (v) => u({ rightCollapsed: v })) },
+      { cat: "layout", label: t("layout_left_width"), render: () => Slider(c.leftWidth, 220, 460, 10, "px", t("layout_left_width"), (v) => u({ leftWidth: v })) },
+      { cat: "layout", label: t("layout_right_width"), render: () => Slider(c.rightWidth, 280, 480, 10, "px", t("layout_right_width"), (v) => u({ rightWidth: v })) },
       // General
       { cat: "general", label: t("s_artworkClick"), desc: t("s_artworkClick_desc"), render: () => Select(c.artworkClickAction, [["navigate", t("opt_navigate")], ["cinematic", t("opt_cinematic")], ["center", t("opt_center")]], t("s_artworkClick"), (v) => u({ artworkClickAction: v })) },
       // Appearance
@@ -123,7 +127,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "appearance", label: t("s_nightPreset"), render: () => Select(c.nightPreset, allPresets, t("s_nightPreset"), (v) => u({ nightPreset: v })) },
       { cat: "appearance", label: t("s_dayStart"), render: () => Slider(c.dayStartHour, 0, 23, 1, ":00", t("s_dayStart"), (v) => u({ dayStartHour: v })) },
       { cat: "appearance", label: t("s_nightStart"), render: () => Slider(c.nightStartHour, 0, 23, 1, ":00", t("s_nightStart"), (v) => u({ nightStartHour: v })) },
-      { cat: "appearance", label: t("s_radius"), desc: t("s_radius_desc"), render: () => Slider(c.radius, 0, 24, 1, "px", t("s_radius"), (v) => u({ radius: v })) },
+      { cat: "appearance", label: t("s_radius"), desc: t("s_radius_desc"), render: () => Slider(c.radius, 0, 20, 1, "px", t("s_radius"), (v) => u({ radius: v })) },
       { cat: "appearance", label: t("s_borders"), desc: t("s_borders_desc"), render: () => Switch(c.borders, t("s_borders"), (v) => u({ borders: v })) },
       { cat: "appearance", label: t("s_ambientArtwork"), desc: t("s_ambientArtwork_desc"), render: () => Switch(c.ambientArtwork, t("s_ambientArtwork"), (v) => u({ ambientArtwork: v })) },
       // Colors
@@ -136,11 +140,9 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "library", label: t("s_density"), render: () => Segmented(c.density, [["compact", t("opt_compact")], ["comfortable", t("opt_comfortable")], ["spacious", t("opt_spacious")]], (v) => u({ density: v })) },
       { cat: "library", label: t("s_libraryMode"), render: () => Segmented(c.libraryMode, [["expanded", t("opt_expanded")], ["compact", t("opt_compact")], ["artwork", t("opt_artwork")]], (v) => u({ libraryMode: v })) },
       { cat: "library", label: t("s_libraryArtwork"), render: () => Slider(c.libraryArtwork, 32, 64, 4, "px", t("s_libraryArtwork"), (v) => u({ libraryArtwork: v })) },
-      { cat: "library", label: t("s_sidebarWidth"), render: () => Slider(c.sidebarWidth, 0, 480, 10, "px", t("s_sidebarWidth"), (v) => u({ sidebarWidth: v > 0 && v < 220 ? 220 : v })) },
       { cat: "library", label: t("s_hidePodcasts"), render: () => Switch(c.hidePodcasts, t("s_hidePodcasts"), (v) => u({ hidePodcasts: v })) },
       // Home
-      { cat: "home", label: t("s_gridGap"), desc: t("s_gridGap_desc"), render: () => Slider(c.gridGap, 12, 32, 2, "px", t("s_gridGap"), (v) => u({ gridGap: v })) },
-      { cat: "home", label: t("s_hideHomeRecs"), desc: t("s_hideHomeRecs_desc"), render: () => Switch(c.hideHomeRecommendations, t("s_hideHomeRecs"), (v) => u({ hideHomeRecommendations: v })) },
+      { cat: "home", label: t("s_gridGap"), desc: t("s_gridGap_desc"), render: () => Slider(c.gridGap, 12, 24, 2, "px", t("s_gridGap"), (v) => u({ gridGap: v })) },
       // Artists / Albums / Playlists
       { cat: "artists", label: t("s_artistHeader"), render: () => Select(c.artistHeader, hdrOpts, t("s_artistHeader"), (v) => u({ artistHeader: v })) },
       { cat: "albums", label: t("s_albumHeader"), render: () => Select(c.albumHeader, hdrOpts, t("s_albumHeader"), (v) => u({ albumHeader: v })) },
@@ -150,25 +152,15 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "playlists", label: t("s_showDateCol"), render: () => Switch(c.showDateAddedColumn, t("s_showDateCol"), (v) => u({ showDateAddedColumn: v })) },
       // Playback Dock
       { cat: "dock", label: t("s_dockEnabled"), desc: t("s_dockEnabled_desc"), render: () => Switch(c.dockEnabled, t("s_dockEnabled"), (v) => u({ dockEnabled: v })) },
-      { cat: "dock", label: t("s_dockLayout"), render: () => Select(c.dockLayout, ENUMS.dockLayout.map((l) => [l, t(`dock_layout_${l}`)] as [Config["dockLayout"], string]), t("s_dockLayout"), (v) => u({ dockLayout: v })) },
-      { cat: "dock", label: t("s_dockHeight"), render: () => Slider(c.dockHeight, 64, 128, 4, "px", t("s_dockHeight"), (v) => u({ dockHeight: v })) },
-      { cat: "dock", label: t("s_dockArtwork"), render: () => Slider(c.dockArtwork, 40, 96, 4, "px", t("s_dockArtwork"), (v) => u({ dockArtwork: v })) },
-      { cat: "dock", label: t("s_dockScale"), render: () => Slider(c.dockControlScale, 80, 130, 5, "%", t("s_dockScale"), (v) => u({ dockControlScale: v })) },
-      { cat: "dock", label: t("s_dockRadius"), render: () => Slider(c.dockRadius, 0, 28, 2, "px", t("s_dockRadius"), (v) => u({ dockRadius: v })) },
+      { cat: "dock", label: t("s_dockLayout"), render: () => Segmented(c.dockLayout, [["standard", t("dock_layout_standard")], ["compact", t("dock_layout_compact")]], (v) => u({ dockLayout: v })) },
+      { cat: "dock", label: t("s_dockHeight"), render: () => Slider(c.dockHeight, 64, 92, 2, "px", t("s_dockHeight"), (v) => u({ dockHeight: v })) },
+      { cat: "dock", label: t("s_dockArtwork"), render: () => Slider(c.dockArtwork, 40, 64, 2, "px", t("s_dockArtwork"), (v) => u({ dockArtwork: v })) },
       { cat: "dock", label: t("s_progressStyle"), render: () => Segmented(c.progressStyle, [["line", t("opt_line")], ["thick", t("opt_thick")], ["pill", t("opt_pill")]], (v) => u({ progressStyle: v })) },
       { cat: "dock", label: t("s_timeDisplay"), render: () => Segmented(c.timeDisplay, [["total", t("opt_total")], ["remaining", t("opt_remaining")]], (v) => u({ timeDisplay: v })) },
-      { cat: "dock", label: t("s_dockBg"), render: () => Select(c.dockBackground, [["solid", t("opt_solid")], ["elevated", t("opt_elevated")], ["ambient", t("opt_ambient")], ["transparent", t("opt_transparent")]], t("s_dockBg"), (v) => u({ dockBackground: v })) },
-      { cat: "dock", label: t("s_dockShowAlbum"), render: () => Switch(c.dockShowAlbum, t("s_dockShowAlbum"), (v) => u({ dockShowAlbum: v })) },
-      { cat: "dock", label: t("s_dockShowLyrics"), render: () => Switch(c.dockShowLyrics, t("s_dockShowLyrics"), (v) => u({ dockShowLyrics: v })) },
-      { cat: "dock", label: t("s_dockShowQueue"), render: () => Switch(c.dockShowQueue, t("s_dockShowQueue"), (v) => u({ dockShowQueue: v })) },
-      { cat: "dock", label: t("s_dockShowConnect"), render: () => Switch(c.dockShowConnect, t("s_dockShowConnect"), (v) => u({ dockShowConnect: v })) },
-      { cat: "dock", label: t("s_dockShowCinematic"), render: () => Switch(c.dockShowCinematic, t("s_dockShowCinematic"), (v) => u({ dockShowCinematic: v })) },
-      { cat: "dock", label: t("s_dockShowFullscreen"), render: () => Switch(c.dockShowFullscreen, t("s_dockShowFullscreen"), (v) => u({ dockShowFullscreen: v })) },
       // Playback Center
       { cat: "center", label: t("s_centerEnabled"), desc: t("s_centerEnabled_desc"), render: () => Switch(c.centerEnabled, t("s_centerEnabled"), (v) => u({ centerEnabled: v })) },
-      { cat: "center", label: t("s_centerWidth"), render: () => Slider(c.centerWidth, 300, 520, 10, "px", t("s_centerWidth"), (v) => u({ centerWidth: v })) },
       { cat: "center", label: t("s_centerDefaultTab"), render: () => Segmented(c.centerDefaultTab, [["now", t("center_tab_now")], ["lyrics", t("center_tab_lyrics")], ["queue", t("center_tab_queue")]], (v) => u({ centerDefaultTab: v })) },
-      { cat: "center", label: t("s_centerLyricsSize"), render: () => Slider(c.centerLyricsSize, 14, 32, 1, "px", t("s_centerLyricsSize"), (v) => u({ centerLyricsSize: v })) },
+      { cat: "center", label: t("s_centerLyricsSize"), render: () => Slider(c.centerLyricsSize, 14, 30, 1, "px", t("s_centerLyricsSize"), (v) => u({ centerLyricsSize: v })) },
       // Cinematic
       { cat: "cinematic", label: t("s_cineMode"), render: () => Select(c.cinematicMode, ENUMS.cinematicMode.map((m) => [m, t(`cine_mode_${m}`)] as [Config["cinematicMode"], string]), t("s_cineMode"), (v) => u({ cinematicMode: v })) },
       { cat: "cinematic", label: t("s_cineBg"), render: () => Select(c.cinematicBg, ENUMS.cinematicBg.map((b) => [b, t(`cine_bg_${b}`)] as [Config["cinematicBg"], string]), t("s_cineBg"), (v) => u({ cinematicBg: v })) },
@@ -192,12 +184,9 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "shuffle", label: t("s_shuffleFavPref"), render: () => Slider(c.shuffleWeights.favoritePreference, 0, 1, 0.05, "", t("s_shuffleFavPref"), (v) => u({ shuffleWeights: { ...deps.store.get().shuffleWeights, favoritePreference: v } })) },
       { cat: "shuffle", label: t("s_shuffleRediscPref"), render: () => Slider(c.shuffleWeights.rediscoveryPreference, 0, 1, 0.05, "", t("s_shuffleRediscPref"), (v) => u({ shuffleWeights: { ...deps.store.get().shuffleWeights, rediscoveryPreference: v } })) },
       { cat: "shuffle", label: t("s_shuffleQueueLen"), render: () => Slider(c.shuffleWeights.queueLength, 5, 100, 5, "", t("s_shuffleQueueLen"), (v) => u({ shuffleWeights: { ...deps.store.get().shuffleWeights, queueLength: v } })) },
-      // History & Goals
+      // History
       { cat: "history", label: t("s_historyEnabled"), desc: t("s_historyEnabled_desc"), render: () => Switch(c.historyEnabled, t("s_historyEnabled"), (v) => u({ historyEnabled: v })) },
       { cat: "history", label: t("s_historyRetention"), render: () => Slider(c.historyRetentionDays, 0, 365, 15, "d", t("s_historyRetention"), (v) => u({ historyRetentionDays: v })) },
-      { cat: "analytics", label: t("s_goalsEnabled"), render: () => Switch(c.goalsEnabled, t("s_goalsEnabled"), (v) => u({ goalsEnabled: v })) },
-      { cat: "analytics", label: t("s_goalDaily"), render: () => Slider(c.goalDailyMin, 10, 360, 10, "m", t("s_goalDaily"), (v) => u({ goalDailyMin: v })) },
-      { cat: "analytics", label: t("s_goalWeekly"), render: () => Slider(c.goalWeeklyMin, 60, 2520, 30, "m", t("s_goalWeekly"), (v) => u({ goalWeeklyMin: v })) },
       // Accessibility
       { cat: "accessibility", label: t("s_textContrast"), render: () => Segmented(c.textContrast, [["soft", t("opt_soft")], ["standard", t("opt_standard")], ["high", t("opt_high")]], (v) => u({ textContrast: v })) },
       { cat: "accessibility", label: t("s_focusRing"), render: () => Segmented(c.focusRing, [["normal", t("opt_standard")], ["high", t("opt_high")]], (v) => u({ focusRing: v })) },
@@ -233,7 +222,6 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
     titleEl.textContent = t(`cat_${activeCat}`);
     resetCatBtn.style.display = CATEGORY_KEYS[activeCat] ? "" : "none";
 
-    // Specialized categories
     if (activeCat === "presets") {
       const grid = h("div", { class: "ob-preset-grid" });
       const all = { ...BUILTIN_PRESETS, ...cfg.customPresets };
@@ -401,7 +389,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
     if (activeCat === "io") {
       contentEl.append(
         h("div", { style: "display:flex;flex-wrap:wrap;gap:10px" },
-          Button(t("io_export_cfg"), () => downloadText("obsidian-config-v6.json", JSON.stringify(deps.store.get(), null, 2), "application/json"), { variant: "primary", iconName: "export" }),
+          Button(t("io_export_cfg"), () => downloadText("obsidian-config-v7.json", JSON.stringify(deps.store.get(), null, 2), "application/json"), { variant: "primary", iconName: "export" }),
           Button(t("io_import_cfg"), () => {
             const f = h("input", { type: "file", accept: ".json" });
             f.onchange = async () => {
@@ -447,12 +435,11 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       return;
     }
 
-    // Standard rows + quick-action launch buttons where relevant
     const rows = buildRows().filter((r) => r.cat === activeCat);
     if (rows.length) contentEl.append(h("div", { class: "ob-section" }, ...rows.map(renderRow)));
-    if (activeCat === "analytics") contentEl.append(Button(t("nav_analytics"), deps.openAnalytics, { variant: "primary", iconName: "stats" }));
+    if (activeCat === "layout") contentEl.append(Button(t("layout_reset"), () => { deps.layout.resetLayout(); deps.platform.notify(t("layout_reset_done")); renderBody(); }, { iconName: "reset" }));
     if (activeCat === "history") contentEl.append(Button(t("nav_history"), deps.openHistory, { variant: "primary", iconName: "history" }));
-    if (activeCat === "shuffle" || activeCat === "queue") contentEl.append(Button(t("shuffle_preview_title"), deps.openShufflePreview, { variant: "primary", iconName: "smartShuffle" }));
+    if (activeCat === "shuffle") contentEl.append(Button(t("shuffle_preview_title"), deps.openShufflePreview, { variant: "primary", iconName: "smartShuffle" }));
   };
 
   const ws = h("section", { class: "ob-workspace", role: "region", "aria-label": t("settings_title") },
