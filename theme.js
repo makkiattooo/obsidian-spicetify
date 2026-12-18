@@ -511,8 +511,8 @@
     opt_fullh_left: "Library",
     opt_fullh_right: "Playback Center",
     opt_fullh_both: "Both",
-    s_customFont: "Custom font family",
-    s_customFont_desc: "Name of an installed font (e.g. Inter, Outfit). Falls back to the system font if missing.",
+    s_customFont: "Google Fonts link or font name",
+    s_customFont_desc: "Paste a link from fonts.google.com (e.g. …/specimen/Poppins) or the name of an installed font. Only Google Fonts links are accepted. Empty = system font.",
     s_fontGlobal: "Apply font to all of Spotify",
     s_fontGlobal_desc: "Applies the chosen font (Inter, Geometric, Mono, Custom) to Spotify pages, not only Obsidian panels. Has no effect with the System font.",
     opt_custom_font: "Custom",
@@ -565,6 +565,10 @@
     center_drop_none: "Nothing to add from this item",
     center_drop_added: "Added to queue: {n}",
     center_drop_failed: "Could not add to queue",
+    s_typography_desc: "Each font is shown as it looks. Google fonts are downloaded from Google when you pick one (or open this list for previews).",
+    fonts_group_system: "Installed on this computer",
+    fonts_group_google: "Google Fonts (downloaded online)",
+    fonts_invalid: "Could not read that font. Use a fonts.google.com link or a font name.",
     settings_search: "Search settings…",
     settings_no_results: "No settings match your search.",
     settings_reset_cat: "Reset section",
@@ -622,7 +626,7 @@
     s_accentOverride_desc: "Leave empty to use the active preset's accent color.",
     s_dynamicAccent: "Dynamic accent from artwork",
     s_dynamicAccent_desc: "Automatically adapt accent color to the currently playing album cover.",
-    s_typography: "Font family",
+    s_typography: "Font",
     opt_system_font: "System (Segoe UI Variable)",
     opt_inter: "Inter",
     opt_geometric: "Geometric Sans",
@@ -1110,8 +1114,8 @@
     opt_fullh_left: "Biblioteka",
     opt_fullh_right: "Centrum odtwarzania",
     opt_fullh_both: "Obie",
-    s_customFont: "Własna czcionka",
-    s_customFont_desc: "Nazwa zainstalowanej czcionki (np. Inter, Outfit). Gdy jej brak, użyta zostanie czcionka systemowa.",
+    s_customFont: "Link z Google Fonts lub nazwa czcionki",
+    s_customFont_desc: "Wklej link z fonts.google.com (np. …/specimen/Poppins) albo nazwę zainstalowanej czcionki. Akceptowane są tylko linki Google Fonts. Puste = czcionka systemowa.",
     s_fontGlobal: "Zastosuj czcionkę w całym Spotify",
     s_fontGlobal_desc: "Zmienia też tekst na stronach Spotify, nie tylko w panelach Obsidian",
     opt_custom_font: "Własna",
@@ -1164,6 +1168,10 @@
     center_drop_none: "Nie ma czego dodać z tego elementu",
     center_drop_added: "Dodano do kolejki: {n}",
     center_drop_failed: "Nie udało się dodać do kolejki",
+    s_typography_desc: "Każda czcionka jest pokazana tak, jak wygląda. Czcionki Google pobierają się z Google po wybraniu (albo po otwarciu tej listy, żeby pokazać podgląd).",
+    fonts_group_system: "Zainstalowane na tym komputerze",
+    fonts_group_google: "Google Fonts (pobierane online)",
+    fonts_invalid: "Nie udało się odczytać czcionki. Użyj linku z fonts.google.com lub nazwy czcionki.",
     settings_search: "Szukaj w ustawieniach…",
     settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
     settings_reset_cat: "Resetuj sekcję",
@@ -2279,6 +2287,8 @@
     ambientArtwork: false,
     typography: "system",
     customFont: "",
+    fontFamily: "",
+    fontCssUrl: "",
     fontEverywhere: true,
     focusHide: "dim",
     focusTimer: "free",
@@ -2533,6 +2543,8 @@
       ambientArtwork: bool(s.ambientArtwork, d.ambientArtwork),
       typography: pick(s.typography, ENUMS.typography, d.typography),
       customFont: typeof s.customFont === "string" ? s.customFont.replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 60) : d.customFont,
+      fontFamily: typeof s.fontFamily === "string" ? s.fontFamily.replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 80) : d.fontFamily,
+      fontCssUrl: typeof s.fontCssUrl === "string" && /^https:\/\/fonts\.googleapis\.com\/css2\?[A-Za-z0-9=&:;@+,.%_-]{1,2000}$/.test(s.fontCssUrl) ? s.fontCssUrl : "",
       fontEverywhere: bool(s.fontEverywhere, d.fontEverywhere),
       focusHide: pick(s.focusHide, ENUMS.focusHide, d.focusHide),
       focusTimer: pick(s.focusTimer, ENUMS.focusTimer, d.focusTimer),
@@ -2619,7 +2631,7 @@
     layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth", "sidebarFullHeight"],
     appearance: ["preset", "appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour", "radius", "borders", "ambientArtwork"],
     colors: ["accentOverride", "dynamicAccent"],
-    typography: ["typography", "fontScale", "customFont", "fontEverywhere"],
+    typography: ["typography", "fontScale", "customFont", "fontEverywhere", "fontFamily", "fontCssUrl"],
     library: ["libraryMode", "libraryArtwork", "hidePodcasts", "density"],
     home: ["gridGap"],
     artists: ["artistHeader"],
@@ -2758,6 +2770,100 @@
     }
   };
 
+  // src/design-system/fonts.ts
+  var FONT_SYSTEM = '"Segoe UI Variable Text", "Segoe UI", sans-serif';
+  var INSTALLED_FONTS = [
+    "Segoe UI",
+    "Arial",
+    "Verdana",
+    "Tahoma",
+    "Trebuchet MS",
+    "Calibri",
+    "Candara",
+    "Corbel",
+    "Georgia",
+    "Cambria",
+    "Times New Roman",
+    "Palatino Linotype",
+    "Consolas",
+    "Cascadia Code",
+    "Courier New"
+  ].map((f) => ({ id: f, label: f, family: f }));
+  var GOOGLE_FONTS = [
+    "Inter",
+    "Roboto",
+    "Open Sans",
+    "Lato",
+    "Montserrat",
+    "Poppins",
+    "Nunito",
+    "Outfit",
+    "DM Sans",
+    "Manrope",
+    "Plus Jakarta Sans",
+    "Space Grotesk",
+    "Raleway",
+    "Work Sans",
+    "IBM Plex Sans",
+    "Source Sans 3",
+    "Playfair Display",
+    "Merriweather",
+    "JetBrains Mono",
+    "Fira Code"
+  ].map((f) => ({ id: f, label: f, family: f, google: true }));
+  var CSS_URL_RE = /^https:\/\/fonts\.googleapis\.com\/css2\?[A-Za-z0-9=&:;@+,.%_-]{1,2000}$/;
+  var enc = (f) => encodeURIComponent(f).replace(/%20/g, "+");
+  function googleCssUrl(families) {
+    return `https://fonts.googleapis.com/css2?${families.map((f) => `family=${enc(f)}:wght@400;700`).join("&")}&display=swap`;
+  }
+  function cleanFamily(v) {
+    return v.replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 80);
+  }
+  function parseFontInput(input) {
+    const raw = input.trim();
+    if (!raw) return null;
+    if (/^https?:\/\//i.test(raw)) {
+      let u;
+      try {
+        u = new URL(raw);
+      } catch {
+        return null;
+      }
+      if (u.protocol !== "https:") return null;
+      if (u.hostname === "fonts.google.com") {
+        const m = /\/specimen\/([^/?#]+)/.exec(u.pathname);
+        const fam2 = m ? cleanFamily(decodeURIComponent(m[1]).replace(/\+/g, " ")) : "";
+        return fam2 ? { family: fam2, cssUrl: googleCssUrl([fam2]) } : null;
+      }
+      if (u.hostname === "fonts.googleapis.com") {
+        const first = u.searchParams.get("family");
+        const fam2 = first ? cleanFamily(first.split(":")[0].replace(/\+/g, " ")) : "";
+        return fam2 ? { family: fam2, cssUrl: googleCssUrl([fam2]) } : null;
+      }
+      return null;
+    }
+    const fam = cleanFamily(raw);
+    return fam ? { family: fam, cssUrl: "" } : null;
+  }
+  function setManagedCss(id, url) {
+    if (typeof document === "undefined" || typeof document.createElement !== "function") return;
+    let el = document.getElementById?.(id) ?? document.querySelector?.(`#${id}`) ?? null;
+    if (!url || !CSS_URL_RE.test(url)) {
+      el?.remove();
+      return;
+    }
+    if (!el) {
+      el = document.createElement("link");
+      el.id = id;
+      el.rel = "stylesheet";
+      document.head?.append(el);
+    }
+    if (el.getAttribute("href") !== url) el.setAttribute("href", url);
+  }
+  function loadGooglePreviews() {
+    setManagedCss("ob-font-previews", googleCssUrl(GOOGLE_FONTS.map((f) => f.family)));
+  }
+
   // src/design-system/theme.ts
   var FONT_STACKS = {
     system: '"Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif',
@@ -2880,7 +2986,7 @@
         "--ob-radius": `${cfg.radius}px`,
         "--ob-radius-sm": `${Math.max(4, Math.round(cfg.radius * 0.6))}px`,
         "--ob-radius-lg": `${Math.min(20, Math.round(cfg.radius * 1.4))}px`,
-        "--ob-font": cfg.typography === "custom" && cfg.customFont ? `"${cfg.customFont}", ${FONT_STACKS.system}` : FONT_STACKS[cfg.typography === "custom" ? "system" : cfg.typography],
+        "--ob-font": cfg.fontFamily ? `"${cfg.fontFamily}", ${FONT_STACKS.system}` : cfg.typography === "custom" && cfg.customFont ? `"${cfg.customFont}", ${FONT_STACKS.system}` : FONT_STACKS[cfg.typography === "custom" ? "system" : cfg.typography],
         "--ob-focus-dim": `${cfg.focusDim}`,
         "--ob-center-art-max": `${cfg.centerArtMax}px`,
         "--ob-font-scale": `${cfg.fontScale / 100}`,
@@ -2935,9 +3041,10 @@
       setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
       setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
       setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
+      setManagedCss("ob-font-css", cfg.fontCssUrl);
       setAttr(root, "data-ob-cine-artist", cfg.cinematicShowArtist ? "true" : "false");
       setAttr(root, "data-ob-scheme", luminance(p.bg) > 0.5 ? "light" : "dark");
-      setAttr(root, "data-ob-font-global", cfg.fontEverywhere && cfg.typography !== "system" ? "true" : "false");
+      setAttr(root, "data-ob-font-global", cfg.fontEverywhere && (cfg.fontFamily !== "" || cfg.typography !== "system") ? "true" : "false");
       setAttr(root, "data-ob-focus", cfg.focusHide);
       setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
       setAttr(root, "data-ob-progress", cfg.progressStyle);
@@ -4975,6 +5082,10 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
     };
     activeMenuClose = close;
     items.forEach((it) => {
+      if (it.header) {
+        menu.append(h("div", { class: "ob-menu-header", role: "presentation" }, it.label));
+        return;
+      }
       const b = h(
         "button",
         {
@@ -4988,7 +5099,11 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
           }
         },
         it.iconName ? icon(it.iconName, { size: 16 }) : null,
-        h("span", { class: "ob-menu-lbl" }, it.label),
+        (() => {
+          const lbl = h("span", { class: "ob-menu-lbl" }, it.label);
+          if (it.fontFamily) lbl.style.setProperty("font-family", it.fontFamily, "important");
+          return lbl;
+        })(),
         it.active ? icon("check", { size: 16 }) : null
       );
       btns.push(b);
@@ -4999,8 +5114,13 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
     const rect = anchor.getBoundingClientRect?.() ?? { left: 12, right: 200, top: 40, bottom: 76, width: 180, height: 36 };
     const vw = typeof window !== "undefined" ? window.innerWidth || 1280 : 1280;
     const vh = typeof window !== "undefined" ? window.innerHeight || 800 : 800;
-    const mw = Math.min(280, Math.max(rect.width, 190));
-    const estH = Math.min(320, items.length * 38 + 12);
+    const wide = items.some((i) => i.wide);
+    const mw = Math.min(wide ? 360 : 280, Math.max(rect.width, wide ? 300 : 190));
+    const estH = Math.min(wide ? 460 : 320, items.length * 38 + 12);
+    if (wide) {
+      menu.style.maxHeight = "min(460px, calc(100vh - 24px))";
+      menu.style.maxWidth = "min(360px, calc(100vw - 16px))";
+    }
     let left = align === "right" ? rect.right - mw : rect.left;
     left = Math.max(8, Math.min(vw - mw - 8, left));
     const openUp = preferUp || rect.bottom + estH > vh - 12 && rect.top > estH;
@@ -5210,6 +5330,30 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       }
     });
     return h("div", { class: "ob-textfield" }, inp);
+  }
+  function FontSelect(currentLabel, currentFamily, groups, label, onOpen) {
+    const lblEl = h("span", { class: "ob-dropdown-lbl" }, currentLabel);
+    if (currentFamily) lblEl.style.setProperty("font-family", currentFamily, "important");
+    const btn = h("button", { type: "button", class: "ob-dropdown-trigger", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": label }, lblEl, icon("expand", { size: 16 }));
+    btn.addEventListener("click", () => {
+      if (btn.getAttribute("aria-expanded") === "true") {
+        activeMenuClose?.();
+        return;
+      }
+      onOpen?.();
+      const items = [];
+      for (const g of groups) {
+        items.push({ label: g.title, header: true, onSelect: () => {
+        } });
+        for (const it of g.items) items.push({ label: it.label, fontFamily: it.family, active: it.active, wide: true, onSelect: () => {
+          lblEl.textContent = it.label;
+          lblEl.style.setProperty("font-family", it.family, "important");
+          it.onSelect();
+        } });
+      }
+      openPopoverMenu(btn, items);
+    });
+    return btn;
   }
 
   // src/playback/dock.ts
@@ -6870,9 +7014,36 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         { cat: "colors", label: t("s_accentOverride"), desc: t("s_accentOverride_desc"), render: () => ColorControl(c.accentOverride, "#8ab4ff", (v) => u({ accentOverride: v })) },
         { cat: "colors", label: t("s_dynamicAccent"), desc: t("s_dynamicAccent_desc"), render: () => Switch(c.dynamicAccent, t("s_dynamicAccent"), (v) => u({ dynamicAccent: v })) },
         // Typography
-        ...c.typography === "custom" ? [{ cat: "typography", label: t("s_customFont"), desc: t("s_customFont_desc"), render: () => TextField(c.customFont, "Inter, Outfit, Segoe UI…", (v) => u({ customFont: v })) }] : [],
+        { cat: "typography", label: t("s_typography"), desc: t("s_typography_desc"), render: () => {
+          const cur = c.fontFamily || { system: "", inter: "Inter", geometric: "SF Pro Display", mono: "Cascadia Code", custom: c.customFont }[c.typography] || "";
+          const pick2 = (f) => () => f ? u({ fontFamily: f.family, fontCssUrl: f.google ? googleCssUrl([f.family]) : "", typography: "custom" }) : u({ fontFamily: "", fontCssUrl: "", typography: "system" });
+          const item = (f) => ({ label: f.label, family: `"${f.family}", sans-serif`, active: f.family === cur, onSelect: pick2(f) });
+          return FontSelect(
+            cur || t("opt_system_font"),
+            cur ? `"${cur}", sans-serif` : "",
+            [
+              { title: t("fonts_group_system"), items: [{ label: t("opt_system_font"), family: FONT_SYSTEM, active: cur === "", onSelect: pick2(null) }, ...INSTALLED_FONTS.map(item)] },
+              { title: t("fonts_group_google"), items: GOOGLE_FONTS.map(item) }
+            ],
+            t("s_typography"),
+            loadGooglePreviews
+          );
+        } },
+        { cat: "typography", label: t("s_customFont"), desc: t("s_customFont_desc"), render: () => TextField(c.fontCssUrl ? c.fontFamily : c.customFont, "https://fonts.google.com/specimen/Poppins", (v) => {
+          if (!v) {
+            u({ customFont: "", fontFamily: "", fontCssUrl: "", typography: "system" });
+            renderBody();
+            return;
+          }
+          const parsed = parseFontInput(v);
+          if (!parsed) {
+            deps.platform.notify(t("fonts_invalid"), true);
+            return;
+          }
+          u({ customFont: parsed.family, fontFamily: parsed.family, fontCssUrl: parsed.cssUrl, typography: "custom" });
+          renderBody();
+        }) },
         { cat: "typography", label: t("s_fontGlobal"), desc: t("s_fontGlobal_desc"), render: () => Switch(c.fontEverywhere, t("s_fontGlobal"), (v) => u({ fontEverywhere: v })) },
-        { cat: "typography", label: t("s_typography"), render: () => Select(c.typography, [["system", t("opt_system_font")], ["inter", t("opt_inter")], ["geometric", t("opt_geometric")], ["mono", t("opt_mono")], ["custom", t("opt_custom_font")]], t("s_typography"), (v) => u({ typography: v })) },
         { cat: "typography", label: t("s_fontScale"), render: () => Slider(c.fontScale, 85, 125, 5, "%", t("s_fontScale"), (v) => u({ fontScale: v })) },
         // Library
         { cat: "library", label: t("s_density"), render: () => Segmented(c.density, [["compact", t("opt_compact")], ["comfortable", t("opt_comfortable")], ["spacious", t("opt_spacious")]], (v) => u({ density: v })) },

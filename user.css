@@ -1475,6 +1475,12 @@ html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-
 .notistack-Snackbar [class*="legacy-box--elevated"] * { background-color: transparent !important; border: 0 !important; box-shadow: none !important; }
 .notistack-Snackbar, .notistack-Snackbar * { color: var(--ob-text) !important; font-family: var(--ob-font) !important; font-size: 13px !important; font-weight: 600 !important; }
 
+
+.ob-menu-header { padding: 10px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ob-muted); }
+.ob-menu-header:first-child { padding-top: 4px; }
+.ob-dropdown-trigger .ob-dropdown-lbl { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.ob-menu-item .ob-menu-lbl { font-size: 15px; }
+
 /* ---- 05-dock.css ---- */
 /*
  * Obsidian 5.1.1 Playback Dock — Balanced Single-Row Architecture.

@@ -5,6 +5,7 @@
  */
 import { contrastRatio, dominantAccent, hexToRgb, luminance, mix, onColor } from "../core/color.ts";
 import { scheduleWrite, setAttr } from "../core/dom.ts";
+import { setManagedCss } from "./fonts.ts";
 import { effectivePresetName, resolvePreset, type Config } from "../state/config.ts";
 
 const FONT_STACKS: Record<Config["typography"], string> = {
@@ -143,7 +144,7 @@ export class ThemeEngine {
       "--ob-radius": `${cfg.radius}px`,
       "--ob-radius-sm": `${Math.max(4, Math.round(cfg.radius * 0.6))}px`,
       "--ob-radius-lg": `${Math.min(20, Math.round(cfg.radius * 1.4))}px`,
-      "--ob-font": cfg.typography === "custom" && cfg.customFont ? `"${cfg.customFont}", ${FONT_STACKS.system}` : FONT_STACKS[cfg.typography === "custom" ? "system" : cfg.typography],
+      "--ob-font": cfg.fontFamily ? `"${cfg.fontFamily}", ${FONT_STACKS.system}` : cfg.typography === "custom" && cfg.customFont ? `"${cfg.customFont}", ${FONT_STACKS.system}` : FONT_STACKS[cfg.typography === "custom" ? "system" : cfg.typography],
       "--ob-focus-dim": `${cfg.focusDim}`,
       "--ob-center-art-max": `${cfg.centerArtMax}px`,
       "--ob-font-scale": `${cfg.fontScale / 100}`,
@@ -200,9 +201,10 @@ export class ThemeEngine {
     setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
     setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
     setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
+    setManagedCss("ob-font-css", cfg.fontCssUrl);
     setAttr(root, "data-ob-cine-artist", cfg.cinematicShowArtist ? "true" : "false");
     setAttr(root, "data-ob-scheme", luminance(p.bg) > 0.5 ? "light" : "dark");
-    setAttr(root, "data-ob-font-global", cfg.fontEverywhere && cfg.typography !== "system" ? "true" : "false");
+    setAttr(root, "data-ob-font-global", cfg.fontEverywhere && (cfg.fontFamily !== "" || cfg.typography !== "system") ? "true" : "false");
     setAttr(root, "data-ob-focus", cfg.focusHide);
     setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
     setAttr(root, "data-ob-progress", cfg.progressStyle);

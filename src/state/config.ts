@@ -107,6 +107,8 @@ export interface Config {
   // typography
   typography: E<"typography">;
   customFont: string;
+  fontFamily: string;
+  fontCssUrl: string;
   fontEverywhere: boolean;
   focusHide: E<"focusHide">;
   focusTimer: E<"focusTimer">;
@@ -224,6 +226,8 @@ export const DEFAULT_CONFIG: Config = {
   ambientArtwork: false,
   typography: "system",
   customFont: "",
+  fontFamily: "",
+  fontCssUrl: "",
   fontEverywhere: true,
   focusHide: "dim",
   focusTimer: "free",
@@ -483,6 +487,8 @@ export function validateConfig(raw: unknown): Config {
     ambientArtwork: bool(s.ambientArtwork, d.ambientArtwork),
     typography: pick(s.typography, ENUMS.typography, d.typography),
     customFont: typeof s.customFont === "string" ? s.customFont.replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 60) : d.customFont,
+    fontFamily: typeof s.fontFamily === "string" ? s.fontFamily.replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 80) : d.fontFamily,
+    fontCssUrl: typeof s.fontCssUrl === "string" && /^https:\/\/fonts\.googleapis\.com\/css2\?[A-Za-z0-9=&:;@+,.%_-]{1,2000}$/.test(s.fontCssUrl) ? s.fontCssUrl : "",
     fontEverywhere: bool(s.fontEverywhere, d.fontEverywhere),
     focusHide: pick(s.focusHide, ENUMS.focusHide, d.focusHide),
     focusTimer: pick(s.focusTimer, ENUMS.focusTimer, d.focusTimer),
@@ -570,7 +576,7 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth", "sidebarFullHeight"],
   appearance: ["preset", "appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour", "radius", "borders", "ambientArtwork"],
   colors: ["accentOverride", "dynamicAccent"],
-  typography: ["typography", "fontScale", "customFont", "fontEverywhere"],
+  typography: ["typography", "fontScale", "customFont", "fontEverywhere", "fontFamily", "fontCssUrl"],
   library: ["libraryMode", "libraryArtwork", "hidePodcasts", "density"],
   home: ["gridGap"],
   artists: ["artistHeader"],

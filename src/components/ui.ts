@@ -47,6 +47,11 @@ export function Slider(value: number, min: number, max: number, step: number, un
 /** Accessible popover menu anchored to a trigger element with viewport clamping. */
 export interface MenuItem {
   label: string;
+  /** Non-interactive group title. */
+  header?: boolean;
+  /** Render the label in this font (font pickers show each font as it looks). */
+  fontFamily?: string;
+  wide?: boolean;
   iconName?: IconName;
   active?: boolean;
   disabled?: boolean;
@@ -70,6 +75,10 @@ export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "
   activeMenuClose = close;
 
   items.forEach((it) => {
+    if (it.header) {
+      menu.append(h("div", { class: "ob-menu-header", role: "presentation" }, it.label));
+      return;
+    }
     const b = h("button", {
       type: "button",
       role: "menuitem",
@@ -81,7 +90,12 @@ export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "
       },
     },
       it.iconName ? icon(it.iconName, { size: 16 }) : null,
-      h("span", { class: "ob-menu-lbl" }, it.label),
+      ((): HTMLElement => {
+        const lbl = h("span", { class: "ob-menu-lbl" }, it.label);
+        // !important: with "font everywhere" a global !important rule would otherwise flatten every preview
+        if (it.fontFamily) lbl.style.setProperty("font-family", it.fontFamily, "important");
+        return lbl;
+      })(),
       it.active ? icon("check", { size: 16 }) : null,
     );
     btns.push(b);
@@ -95,8 +109,10 @@ export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "
   const rect = anchor.getBoundingClientRect?.() ?? { left: 12, right: 200, top: 40, bottom: 76, width: 180, height: 36 };
   const vw = typeof window !== "undefined" ? window.innerWidth || 1280 : 1280;
   const vh = typeof window !== "undefined" ? window.innerHeight || 800 : 800;
-  const mw = Math.min(280, Math.max(rect.width, 190));
-  const estH = Math.min(320, items.length * 38 + 12);
+  const wide = items.some((i) => i.wide);
+  const mw = Math.min(wide ? 360 : 280, Math.max(rect.width, wide ? 300 : 190));
+  const estH = Math.min(wide ? 460 : 320, items.length * 38 + 12);
+  if (wide) { menu.style.maxHeight = "min(460px, calc(100vh - 24px))"; menu.style.maxWidth = "min(360px, calc(100vw - 16px))"; }
   let left = align === "right" ? rect.right - mw : rect.left;
   left = Math.max(8, Math.min(vw - mw - 8, left));
   const openUp = preferUp || (rect.bottom + estH > vh - 12 && rect.top > estH);
@@ -310,4 +326,29 @@ export function TextField(value: string, placeholder: string, onChange: (v: stri
   inp.addEventListener("change", commit);
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } });
   return h("div", { class: "ob-textfield" }, inp);
+}
+
+/** Dropdown whose options are rendered in their own typeface; `onOpen` lets callers preload web fonts for the previews. */
+export function FontSelect(currentLabel: string, currentFamily: string, groups: { title: string; items: { label: string; family: string; active: boolean; onSelect: () => void }[] }[], label: string, onOpen?: () => void): HTMLElement {
+  const lblEl = h("span", { class: "ob-dropdown-lbl" }, currentLabel);
+  if (currentFamily) lblEl.style.setProperty("font-family", currentFamily, "important");
+  const btn = h("button", { type: "button", class: "ob-dropdown-trigger", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": label }, lblEl, icon("expand", { size: 16 }));
+  btn.addEventListener("click", () => {
+    if (btn.getAttribute("aria-expanded") === "true") {
+      activeMenuClose?.();
+      return;
+    }
+    onOpen?.();
+    const items: MenuItem[] = [];
+    for (const g of groups) {
+      items.push({ label: g.title, header: true, onSelect: () => {} });
+      for (const it of g.items) items.push({ label: it.label, fontFamily: it.family, active: it.active, wide: true, onSelect: () => {
+        lblEl.textContent = it.label;
+        lblEl.style.setProperty("font-family", it.family, "important");
+        it.onSelect();
+      } });
+    }
+    openPopoverMenu(btn, items);
+  });
+  return btn;
 }

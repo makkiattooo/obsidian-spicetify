@@ -19,7 +19,8 @@ import type { LayoutEngine } from "../layout/engine.ts";
 import { downloadText } from "../history/utils.ts";
 import { renderDiagnosticsPanel } from "../diagnostics/view.ts";
 import { formatClock } from "../core/format.ts";
-import { Button, ColorControl, confirmDialog, IconButton, PresetThumb, Segmented, Select, Slider, Switch, TextField } from "../components/ui.ts";
+import { FONT_SYSTEM, GOOGLE_FONTS, INSTALLED_FONTS, googleCssUrl, loadGooglePreviews, parseFontInput, type FontDef } from "../design-system/fonts.ts";
+import { Button, ColorControl, FontSelect, confirmDialog, IconButton, PresetThumb, Segmented, Select, Slider, Switch, TextField } from "../components/ui.ts";
 
 export interface SettingsDeps {
   store: ConfigStore;
@@ -198,9 +199,31 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "colors", label: t("s_accentOverride"), desc: t("s_accentOverride_desc"), render: () => ColorControl(c.accentOverride, "#8ab4ff", (v) => u({ accentOverride: v })) },
       { cat: "colors", label: t("s_dynamicAccent"), desc: t("s_dynamicAccent_desc"), render: () => Switch(c.dynamicAccent, t("s_dynamicAccent"), (v) => u({ dynamicAccent: v })) },
       // Typography
-      ...(c.typography === "custom" ? [{ cat: "typography", label: t("s_customFont"), desc: t("s_customFont_desc"), render: () => TextField(c.customFont, "Inter, Outfit, Segoe UI…", (v) => u({ customFont: v })) }] : []),
+      { cat: "typography", label: t("s_typography"), desc: t("s_typography_desc"), render: () => {
+        const cur = c.fontFamily || ({ system: "", inter: "Inter", geometric: "SF Pro Display", mono: "Cascadia Code", custom: c.customFont } as Record<string, string>)[c.typography] || "";
+        const pick = (f: FontDef | null) => () => (f
+          ? u({ fontFamily: f.family, fontCssUrl: f.google ? googleCssUrl([f.family]) : "", typography: "custom" })
+          : u({ fontFamily: "", fontCssUrl: "", typography: "system" }));
+        const item = (f: FontDef) => ({ label: f.label, family: `"${f.family}", sans-serif`, active: f.family === cur, onSelect: pick(f) });
+        return FontSelect(
+          cur || t("opt_system_font"),
+          cur ? `"${cur}", sans-serif` : "",
+          [
+            { title: t("fonts_group_system"), items: [{ label: t("opt_system_font"), family: FONT_SYSTEM, active: cur === "", onSelect: pick(null) }, ...INSTALLED_FONTS.map(item)] },
+            { title: t("fonts_group_google"), items: GOOGLE_FONTS.map(item) },
+          ],
+          t("s_typography"),
+          loadGooglePreviews,
+        );
+      } },
+      { cat: "typography", label: t("s_customFont"), desc: t("s_customFont_desc"), render: () => TextField(c.fontCssUrl ? c.fontFamily : c.customFont, "https://fonts.google.com/specimen/Poppins", (v) => {
+        if (!v) { u({ customFont: "", fontFamily: "", fontCssUrl: "", typography: "system" }); renderBody(); return; }
+        const parsed = parseFontInput(v);
+        if (!parsed) { deps.platform.notify(t("fonts_invalid"), true); return; }
+        u({ customFont: parsed.family, fontFamily: parsed.family, fontCssUrl: parsed.cssUrl, typography: "custom" });
+        renderBody();
+      }) },
       { cat: "typography", label: t("s_fontGlobal"), desc: t("s_fontGlobal_desc"), render: () => Switch(c.fontEverywhere, t("s_fontGlobal"), (v) => u({ fontEverywhere: v })) },
-      { cat: "typography", label: t("s_typography"), render: () => Select(c.typography, [["system", t("opt_system_font")], ["inter", t("opt_inter")], ["geometric", t("opt_geometric")], ["mono", t("opt_mono")], ["custom", t("opt_custom_font")]], t("s_typography"), (v) => u({ typography: v })) },
       { cat: "typography", label: t("s_fontScale"), render: () => Slider(c.fontScale, 85, 125, 5, "%", t("s_fontScale"), (v) => u({ fontScale: v })) },
       // Library
       { cat: "library", label: t("s_density"), render: () => Segmented(c.density, [["compact", t("opt_compact")], ["comfortable", t("opt_comfortable")], ["spacious", t("opt_spacious")]], (v) => u({ density: v })) },
