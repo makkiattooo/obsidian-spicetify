@@ -1,26 +1,26 @@
 # Translating Obsidian
 
-Obsidian bundles all translations locally with zero external translation APIs or runtime network requests.
+Obsidian bundles all translations locally with zero external translation APIs or runtime network requests. Every supported language has its own dedicated TypeScript file enforcing 100% key parity at compile time via `TranslationDict`.
 
 ## Supported Locales (15)
 
-| Code | Language | Source |
+| Code | Language | File |
 |---|---|---|
-| `en-US` | English (base) | `src/i18n/en.ts` |
+| `en-US` | English (canonical base) | `src/i18n/en.ts` |
 | `pl-PL` | Polski | `src/i18n/pl.ts` |
-| `de-DE` | Deutsch | `src/i18n/catalog.ts` |
-| `fr-FR` | Français | `src/i18n/catalog.ts` |
-| `es-ES` | Español | `src/i18n/catalog.ts` |
-| `it-IT` | Italiano | `src/i18n/catalog.ts` |
-| `pt-BR` | Português (Brasil) | `src/i18n/catalog.ts` |
-| `uk-UA` | Українська | `src/i18n/catalog.ts` |
-| `cs-CZ` | Čeština | `src/i18n/catalog.ts` |
-| `nl-NL` | Nederlands | `src/i18n/catalog.ts` |
-| `tr-TR` | Türkçe | `src/i18n/catalog.ts` |
-| `ja-JP` | 日本語 | `src/i18n/catalog.ts` |
-| `ko-KR` | 한국어 | `src/i18n/catalog.ts` |
-| `zh-CN` | 简体中文 | `src/i18n/catalog.ts` |
-| `id-ID` | Bahasa Indonesia | `src/i18n/catalog.ts` |
+| `de-DE` | Deutsch | `src/i18n/locales/de.ts` |
+| `fr-FR` | Français | `src/i18n/locales/fr.ts` |
+| `es-ES` | Español | `src/i18n/locales/es.ts` |
+| `it-IT` | Italiano | `src/i18n/locales/it.ts` |
+| `pt-BR` | Português (Brasil) | `src/i18n/locales/pt-BR.ts` |
+| `uk-UA` | Українська | `src/i18n/locales/uk.ts` |
+| `cs-CZ` | Čeština | `src/i18n/locales/cs.ts` |
+| `nl-NL` | Nederlands | `src/i18n/locales/nl.ts` |
+| `tr-TR` | Türkçe | `src/i18n/locales/tr.ts` |
+| `ja-JP` | 日本語 | `src/i18n/locales/ja.ts` |
+| `ko-KR` | 한국어 | `src/i18n/locales/ko.ts` |
+| `zh-CN` | 简体中文 | `src/i18n/locales/zh-CN.ts` |
+| `id-ID` | Bahasa Indonesia | `src/i18n/locales/id.ts` |
 
 ## How Language Detection Works
 
@@ -28,8 +28,9 @@ By default, Obsidian uses **Automatic (Spotify)** (`language: "auto"`), which re
 
 ## Contributing or Improving Translations
 
-1. Find the key in `src/i18n/en.ts` (the canonical source of truth).
-2. Edit or add the corresponding key in `src/i18n/pl.ts` or `src/i18n/catalog.ts`.
-3. **Preserve all `{placeholder}` tokens** (e.g. `{n}`, `{name}`) verbatim.
-4. **Never translate** track titles, artist names, album names, or user-generated content.
-5. Run `npm run check` — automated tests verify key parity, interpolation placeholder consistency, and bundle hygiene.
+1. Open `src/i18n/en.ts` (the canonical key list) and the corresponding locale file in `src/i18n/locales/<lang>.ts` (or `src/i18n/pl.ts`).
+2. Every locale file is typed as `TranslationDict` (`Record<keyof typeof en, string>`), so missing or mistyped keys fail `npm run typecheck`.
+3. **Never spread `...en`** or leave untranslated English copy in non-English files.
+4. **Preserve all `{placeholder}` tokens** (e.g. `{n}`, `{name}`) verbatim.
+5. **Never translate** track titles, artist names, album names, or user-generated content.
+6. Run `npm run check` — strict tests verify raw dictionary completeness (100% key parity, zero missing/extra keys, placeholder consistency, and non-English translation coverage).

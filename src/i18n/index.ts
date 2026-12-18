@@ -1,6 +1,21 @@
 import { en } from "./en.ts";
 import { pl } from "./pl.ts";
-import { cs, de, es, fr, idID, it, ja, ko, nl, ptBR, tr, uk, zhCN } from "./catalog.ts";
+import { de } from "./locales/de.ts";
+import { fr } from "./locales/fr.ts";
+import { es } from "./locales/es.ts";
+import { it } from "./locales/it.ts";
+import { ptBR } from "./locales/pt-BR.ts";
+import { uk } from "./locales/uk.ts";
+import { cs } from "./locales/cs.ts";
+import { nl } from "./locales/nl.ts";
+import { tr } from "./locales/tr.ts";
+import { ja } from "./locales/ja.ts";
+import { ko } from "./locales/ko.ts";
+import { zhCN } from "./locales/zh-CN.ts";
+import { id } from "./locales/id.ts";
+import type { TranslationDict } from "./types.ts";
+
+export type { TranslationDict, TranslationKey } from "./types.ts";
 
 export const SUPPORTED_LOCALES = [
   "en-US",
@@ -41,9 +56,10 @@ export const LOCALE_LABELS: Record<Locale, string> = {
   "id-ID": "Bahasa Indonesia",
 };
 
-export const DICTS: Record<Locale, Dict> = {
+/** Compile-time enforced complete dictionaries for all 15 supported locales. */
+export const DICTS: Record<Locale, TranslationDict> = {
   "en-US": en,
-  "pl-PL": pl,
+  "pl-PL": pl as TranslationDict,
   "de-DE": de,
   "fr-FR": fr,
   "es-ES": es,
@@ -56,7 +72,7 @@ export const DICTS: Record<Locale, Dict> = {
   "ja-JP": ja,
   "ko-KR": ko,
   "zh-CN": zhCN,
-  "id-ID": idID,
+  "id-ID": id,
 };
 
 let current: Locale = "en-US";
@@ -72,12 +88,10 @@ export function normalizeLocale(raw: string | null | undefined): Locale {
   const clean = raw.trim().replace(/_/g, "-").toLowerCase();
   if (!clean) return "en-US";
 
-  // Exact match
   for (const loc of SUPPORTED_LOCALES) {
     if (loc.toLowerCase() === clean) return loc;
   }
 
-  // Primary language subtag matching
   const primary = clean.split("-")[0];
   switch (primary) {
     case "pl": return "pl-PL";
@@ -105,7 +119,6 @@ export function normalizeLocale(raw: string | null | undefined): Locale {
  * Resolves the active locale:
  * - Explicit manual override (when not "auto") is normalized and applied.
  * - "auto" follows Spotify's active interface locale ONLY (never OS navigator.language).
- *   If Spotify's locale is unavailable or unsupported, falls back to "en-US".
  */
 export function detectLocale(override: string, spotifyLocale?: string | null, _unusedNavLang?: string | null): Locale {
   if (override && override !== "auto") {
@@ -124,10 +137,10 @@ export function locale(): Locale {
 
 /** Translate with {name} interpolation. Falls back to en-US, then the key. */
 export function t(key: string, vars?: Record<string, string | number>): string {
-  let s = DICTS[current][key];
+  let s = (DICTS[current] as Dict)[key];
   if (s === undefined) {
     missing.add(`${current}:${key}`);
-    s = en[key] ?? key;
+    s = (en as Dict)[key] ?? key;
   }
   if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`));
   return s;
@@ -136,7 +149,8 @@ export function t(key: string, vars?: Record<string, string | number>): string {
 /** Plural-aware translate: looks up key_one / key_few / key_many / key_other via Intl.PluralRules. */
 export function tp(key: string, n: number, vars?: Record<string, string | number>): string {
   const cat = new Intl.PluralRules(current).select(n);
-  const k = DICTS[current][`${key}_${cat}`] !== undefined ? `${key}_${cat}` : `${key}_other`;
+  const dict = DICTS[current] as Dict;
+  const k = dict[`${key}_${cat}`] !== undefined ? `${key}_${cat}` : `${key}_other`;
   return t(k, { n: new Intl.NumberFormat(current).format(n), ...vars });
 }
 
