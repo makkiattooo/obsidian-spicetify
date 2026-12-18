@@ -1,0 +1,465 @@
+/**
+ * Single adapter for every Spotify/Spicetify interface Obsidian uses.
+ * No other module touches `Spicetify` directly. Every method checks the
+ * capability first and fails soft (returns null/false) instead of throwing.
+ */
+import { Emitter, type Disposer } from "../core/lifecycle.ts";
+import { normalizeTrack, trackId, type Track } from "./track.ts";
+import { q, type SelectorKey } from "./selectors.ts";
+
+const S = (): any => (globalThis as any).Spicetify;
+
+export type RepeatMode = 0 | 1 | 2;
+
+export interface PlayerSnapshot {
+  track: Track | null;
+  isPaused: boolean;
+  shuffle: boolean;
+  repeat: RepeatMode;
+  volume: number;
+  muted: boolean;
+  heart: boolean | null;
+  contextUri: string;
+}
+
+export interface QueueSnapshot {
+  current: Track | null;
+  next: Track[];
+  prev: Track[];
+}
+
+export interface LyricLine {
+  startMs: number;
+  endMs: number | null;
+  text: string;
+  syllables: { startMs: number; text: string }[] | null;
+}
+
+export type LyricsResult =
+  | { status: "synced" | "unsynced"; lines: LyricLine[]; provider: string }
+  | { status: "none" | "error" | "unavailable" };
+
+type PlatformEvents = {
+  song: PlayerSnapshot;
+  playpause: PlayerSnapshot;
+  progress: number;
+  route: string;
+  queue: QueueSnapshot;
+};
+
+export interface Capabilities {
+  player: boolean;
+  queueRead: boolean;
+  queueAdd: boolean;
+  queueRemove: boolean;
+  queueClear: boolean;
+  queueReorder: boolean;
+  history: boolean;
+  lyrics: boolean;
+  playlistRead: boolean;
+  libraryRead: boolean;
+  libraryContains: boolean;
+  topbarButton: boolean;
+  heart: boolean;
+  playUri: boolean;
+  locale: boolean;
+}
+
+export class SpotifyPlatform {
+  readonly events = new Emitter<PlatformEvents>();
+  private unsubs: Disposer[] = [];
+  private lyricsCache = new Map<string, LyricsResult>();
+  private lyricsReq = new Map<string, Promise<LyricsResult>>();
+  private lastQueueSig = "";
+
+  static isReady(): boolean {
+    const s = S();
+    return !!(s?.Player?.addEventListener && s?.Platform && s?.LocalStorage);
+  }
+
+  capabilities(): Capabilities {
+    const s = S();
+    const P = s?.Platform;
+    return {
+      player: !!s?.Player?.togglePlay,
+      queueRead: !!s?.Queue || !!P?.PlayerAPI?.getQueue,
+      queueAdd: typeof s?.addToQueue === "function",
+      queueRemove: typeof s?.removeFromQueue === "function",
+      queueClear: typeof P?.PlayerAPI?.clearQueue === "function",
+      queueReorder: typeof P?.PlayerAPI?.reorderQueue === "function",
+      history: typeof P?.History?.listen === "function",
+      lyrics: typeof s?.CosmosAsync?.get === "function",
+      playlistRead: typeof P?.PlaylistAPI?.getContents === "function",
+      libraryRead: typeof P?.LibraryAPI?.getTracks === "function",
+      libraryContains: typeof P?.LibraryAPI?.contains === "function",
+      topbarButton: typeof s?.Topbar?.Button === "function",
+      heart: typeof s?.Player?.toggleHeart === "function",
+      playUri: typeof P?.PlayerAPI?.play === "function" || typeof s?.Player?.playUri === "function",
+      locale: typeof s?.Locale?.getLocale === "function",
+    };
+  }
+
+  /** Subscribes to native events once. Safe to call repeatedly. */
+  connect(): void {
+    if (this.unsubs.length) return;
+    const s = S();
+    const P = s?.Player;
+    if (P?.addEventListener) {
+      const song = () => {
+        this.lastQueueSig = "";
+        this.events.emit("song", this.snapshot());
+        this.refreshQueue();
+      };
+      const pp = () => this.events.emit("playpause", this.snapshot());
+      const prog = (e: any) => this.events.emit("progress", Number(e?.data) || this.progress());
+      P.addEventListener("songchange", song);
+      P.addEventListener("onplaypause", pp);
+      P.addEventListener("onprogress", prog);
+      this.unsubs.push(() => {
+        P.removeEventListener?.("songchange", song);
+        P.removeEventListener?.("onplaypause", pp);
+        P.removeEventListener?.("onprogress", prog);
+      });
+    }
+    const H = s?.Platform?.History;
+    if (typeof H?.listen === "function") {
+      const un = H.listen((loc: any) => this.events.emit("route", String(loc?.pathname ?? "")));
+      if (typeof un === "function") this.unsubs.push(un);
+    }
+    // Queue change notifications: PlayerAPI event emitter where present.
+    const ev = s?.Platform?.PlayerAPI?._events;
+    if (typeof ev?.addListener === "function") {
+      const onUpd = () => this.refreshQueue();
+      try {
+        ev.addListener("queue_update", onUpd);
+        this.unsubs.push(() => ev.removeListener?.("queue_update", onUpd));
+      } catch {
+        /* not supported in this client build */
+      }
+    }
+  }
+
+  disconnect(): void {
+    for (const u of this.unsubs.splice(0)) {
+      try {
+        u();
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  /* ---------------- player ---------------- */
+  snapshot(): PlayerSnapshot {
+    const P = S()?.Player;
+    const data = P?.data ?? {};
+    return {
+      track: normalizeTrack(data.item ?? data.track),
+      isPaused: data.isPaused ?? (P?.isPlaying ? !P.isPlaying() : true),
+      shuffle: !!P?.getShuffle?.(),
+      repeat: (Number(P?.getRepeat?.()) || 0) as RepeatMode,
+      volume: Number(P?.getVolume?.() ?? 1),
+      muted: !!P?.getMute?.(),
+      heart: typeof P?.getHeart === "function" ? !!P.getHeart() : null,
+      contextUri: String(data.context?.uri ?? data.context_uri ?? ""),
+    };
+  }
+  progress(): number {
+    return Number(S()?.Player?.getProgress?.()) || 0;
+  }
+  duration(): number {
+    return Number(S()?.Player?.getDuration?.()) || 0;
+  }
+  togglePlay(): void {
+    S()?.Player?.togglePlay?.();
+  }
+  pause(): void {
+    const P = S()?.Player;
+    if (P?.pause) P.pause();
+    else if (P?.data && !P.data.isPaused) P.togglePlay?.();
+  }
+  next(): void {
+    S()?.Player?.next?.();
+  }
+  prev(): void {
+    S()?.Player?.back?.();
+  }
+  seek(ms: number): void {
+    const P = S()?.Player;
+    const d = this.duration();
+    // Player.seek treats values <= 1 as a fraction; pass ms >= 2 to avoid ambiguity.
+    const clamped = Math.max(0, Math.min(d || ms, ms));
+    if (S()?.Platform?.PlayerAPI?.seekTo) S().Platform.PlayerAPI.seekTo(clamped);
+    else P?.seek?.(clamped <= 1 ? 0 : clamped);
+  }
+  setShuffle(v: boolean): void {
+    S()?.Player?.setShuffle?.(v);
+  }
+  toggleShuffle(): void {
+    S()?.Player?.toggleShuffle?.();
+  }
+  cycleRepeat(): void {
+    const cur = (Number(S()?.Player?.getRepeat?.()) || 0) as RepeatMode;
+    S()?.Player?.setRepeat?.(((cur + 1) % 3) as RepeatMode);
+  }
+  setVolume(v: number): void {
+    S()?.Player?.setVolume?.(Math.max(0, Math.min(1, v)));
+  }
+  toggleMute(): void {
+    S()?.Player?.toggleMute?.();
+  }
+  toggleHeart(): void {
+    S()?.Player?.toggleHeart?.();
+  }
+
+  /** Plays a track inside its context so Spotify keeps continuing the context natively. */
+  async playInContext(contextUri: string, trackUri: string): Promise<boolean> {
+    const P = S()?.Platform?.PlayerAPI;
+    try {
+      if (P?.play) {
+        await P.play({ uri: contextUri }, {}, { skipTo: { uri: trackUri } });
+        return true;
+      }
+      await S()?.Player?.playUri?.(trackUri);
+      return true;
+    } catch (e) {
+      console.warn("[Obsidian] playInContext failed", e);
+      return false;
+    }
+  }
+
+  /* ---------------- queue ---------------- */
+  queue(): QueueSnapshot {
+    const s = S();
+    const Q = s?.Queue;
+    const map = (arr: any[]) => (Array.isArray(arr) ? arr : []).filter((x) => !x?.removed?.length && !x?.blocked?.length).map(normalizeTrack).filter((t): t is Track => !!t && !t.uri.startsWith("spotify:delimiter"));
+    if (Q) {
+      return { current: normalizeTrack(Q.track) ?? this.snapshot().track, next: map(Q.nextTracks), prev: map(Q.prevTracks) };
+    }
+    return { current: this.snapshot().track, next: [], prev: [] };
+  }
+
+  /** Re-reads the queue (async API when available) and emits only on real change. */
+  async refreshQueue(): Promise<QueueSnapshot> {
+    const s = S();
+    let snap = this.queue();
+    const api = s?.Platform?.PlayerAPI;
+    if (!s?.Queue && typeof api?.getQueue === "function") {
+      try {
+        const r = await api.getQueue();
+        const map = (arr: any[]) => (Array.isArray(arr) ? arr : []).map(normalizeTrack).filter((t): t is Track => !!t);
+        snap = { current: normalizeTrack(r?.current) ?? snap.current, next: [...map(r?.queued), ...map(r?.nextUp)], prev: map(r?.prevTracks) };
+      } catch {
+        /* keep sync snapshot */
+      }
+    }
+    const sig = `${snap.current?.uri}|${snap.next.map((t) => t.uid ?? t.uri).join(",")}`;
+    if (sig !== this.lastQueueSig) {
+      this.lastQueueSig = sig;
+      this.events.emit("queue", snap);
+    }
+    return snap;
+  }
+
+  async addToQueue(uris: string[]): Promise<boolean> {
+    const s = S();
+    if (typeof s?.addToQueue !== "function" || uris.length === 0) return false;
+    try {
+      await s.addToQueue(uris.map((uri) => ({ uri })));
+      this.refreshQueue();
+      return true;
+    } catch (e) {
+      console.warn("[Obsidian] addToQueue failed", e);
+      return false;
+    }
+  }
+
+  async removeFromQueue(tracks: { uri: string; uid?: string }[]): Promise<boolean> {
+    const s = S();
+    if (typeof s?.removeFromQueue !== "function") return false;
+    try {
+      await s.removeFromQueue(tracks.map((t) => (t.uid ? { uri: t.uri, uid: t.uid } : { uri: t.uri })));
+      this.refreshQueue();
+      return true;
+    } catch (e) {
+      console.warn("[Obsidian] removeFromQueue failed", e);
+      return false;
+    }
+  }
+
+  async clearQueue(): Promise<boolean> {
+    const api = S()?.Platform?.PlayerAPI;
+    if (typeof api?.clearQueue !== "function") return false;
+    try {
+      await api.clearQueue();
+      this.refreshQueue();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Moves a queued track before another (PlayerAPI.reorderQueue; capability-checked). */
+  async moveInQueue(track: { uri: string; uid?: string }, before: { uri: string; uid?: string } | null): Promise<boolean> {
+    const api = S()?.Platform?.PlayerAPI;
+    if (typeof api?.reorderQueue !== "function" || !track.uid) return false;
+    try {
+      await api.reorderQueue([{ uri: track.uri, uid: track.uid }], before?.uid ? { before: { uri: before.uri, uid: before.uid } } : {});
+      this.refreshQueue();
+      return true;
+    } catch (e) {
+      console.warn("[Obsidian] reorderQueue failed", e);
+      return false;
+    }
+  }
+
+  /* ---------------- context / library ---------------- */
+  async contextTracks(contextUri: string, limit = 5000): Promise<Track[] | null> {
+    const P = S()?.Platform;
+    try {
+      if (contextUri.includes(":playlist:") && P?.PlaylistAPI?.getContents) {
+        const r = await P.PlaylistAPI.getContents(contextUri, { limit });
+        return (r?.items ?? []).map(normalizeTrack).filter((t: Track | null): t is Track => !!t);
+      }
+      if (contextUri.endsWith(":collection") && P?.LibraryAPI?.getTracks) {
+        const r = await P.LibraryAPI.getTracks({ limit, offset: 0 });
+        return (r?.items ?? []).map(normalizeTrack).filter((t: Track | null): t is Track => !!t);
+      }
+    } catch (e) {
+      console.warn("[Obsidian] contextTracks failed", e);
+    }
+    return null;
+  }
+
+  async playlistMeta(uri: string): Promise<{ name: string; owner: string; total: number } | null> {
+    const P = S()?.Platform?.PlaylistAPI;
+    if (!P?.getMetadata) return null;
+    try {
+      const m = await P.getMetadata(uri);
+      return { name: String(m?.name ?? ""), owner: String(m?.owner?.displayName ?? m?.owner?.name ?? ""), total: Number(m?.totalLength ?? 0) };
+    } catch {
+      return null;
+    }
+  }
+
+  async savedStatus(uris: string[]): Promise<boolean[] | null> {
+    const L = S()?.Platform?.LibraryAPI;
+    if (typeof L?.contains !== "function" || !uris.length) return null;
+    try {
+      const r = await L.contains(...uris);
+      return Array.isArray(r) ? r.map(Boolean) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /* ---------------- lyrics ---------------- */
+  async lyrics(uri: string): Promise<LyricsResult> {
+    const id = trackId(uri);
+    if (!id || !uri.startsWith("spotify:track:")) return { status: "unavailable" };
+    const cached = this.lyricsCache.get(id);
+    if (cached) return cached;
+    const inflight = this.lyricsReq.get(id);
+    if (inflight) return inflight;
+    const s = S();
+    if (typeof s?.CosmosAsync?.get !== "function") return { status: "unavailable" };
+    const p = (async (): Promise<LyricsResult> => {
+      try {
+        const res = await s.CosmosAsync.get(`https://spclient.wg.spotify.com/color-lyrics/v2/track/${id}?format=json&vocalRemoval=false&market=from_token`);
+        return parseLyrics(res);
+      } catch (e: any) {
+        const code = Number(e?.status ?? e?.code);
+        return code === 404 ? { status: "none" } : { status: "error" };
+      }
+    })();
+    this.lyricsReq.set(id, p);
+    const r = await p;
+    this.lyricsReq.delete(id);
+    if (r.status !== "error") {
+      this.lyricsCache.set(id, r);
+      if (this.lyricsCache.size > 60) this.lyricsCache.delete(this.lyricsCache.keys().next().value as string);
+    }
+    return r;
+  }
+  lyricsCacheSize(): number {
+    return this.lyricsCache.size;
+  }
+  clearCaches(): void {
+    this.lyricsCache.clear();
+  }
+
+  /* ---------------- navigation & native UI ---------------- */
+  navigate(path: string): void {
+    S()?.Platform?.History?.push?.(path);
+  }
+  back(): void {
+    S()?.Platform?.History?.goBack?.();
+  }
+  forward(): void {
+    S()?.Platform?.History?.goForward?.();
+  }
+  route(): string {
+    return String(S()?.Platform?.History?.location?.pathname ?? "");
+  }
+  uriToPath(uri: string): string | null {
+    const m = /^spotify:(artist|album|playlist|track|show|episode|user):([^:]+)/.exec(uri);
+    if (!m) return null;
+    return `/${m[1]}/${m[2]}`;
+  }
+  clickNative(key: SelectorKey): boolean {
+    const el = q(key);
+    if (!el) return false;
+    el.click();
+    return true;
+  }
+  hasNative(key: SelectorKey): boolean {
+    return !!q(key);
+  }
+
+  notify(msg: string, isError = false): void {
+    S()?.showNotification?.(msg, isError, 2600);
+  }
+
+  spotifyLocale(): string | null {
+    try {
+      return S()?.Locale?.getLocale?.() ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  versions(): { spicetify: string | null; spotify: string | null } {
+    const s = S();
+    const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+    const m = /Spotify\/([\d.]+)/.exec(ua);
+    return {
+      spicetify: typeof s?.Config?.version === "string" ? s.Config.version : null,
+      spotify: typeof s?.Platform?.version === "string" ? s.Platform.version : m ? m[1] : null,
+    };
+  }
+
+  topbarButton(label: string, svg: string, onClick: () => void): Disposer | null {
+    const T = S()?.Topbar;
+    if (typeof T?.Button !== "function") return null;
+    try {
+      const b = new T.Button(label, svg, onClick, false, true);
+      return () => b.deregister?.();
+    } catch {
+      return null;
+    }
+  }
+}
+
+/** Pure parser for color-lyrics v2 payloads (unit-tested). */
+export function parseLyrics(res: any): LyricsResult {
+  const ly = res?.lyrics;
+  if (!ly || !Array.isArray(ly.lines) || ly.lines.length === 0) return { status: "none" };
+  const synced = ly.syncType === "LINE_SYNCED" || ly.syncType === "SYLLABLE_SYNCED";
+  const lines: LyricLine[] = ly.lines.map((l: any) => {
+    const sy = Array.isArray(l.syllables) && l.syllables.length ? l.syllables.map((x: any) => ({ startMs: Number(x.startTimeMs) || 0, text: String(x.chars ?? x.text ?? "") })) : null;
+    const end = Number(l.endTimeMs);
+    return { startMs: Number(l.startTimeMs) || 0, endMs: Number.isFinite(end) && end > 0 ? end : null, text: String(l.words ?? "").replace(/[\u0000-\u001f]/g, ""), syllables: ly.syncType === "SYLLABLE_SYNCED" ? sy : null };
+  });
+  if (synced && lines.every((l) => l.startMs === 0)) return { status: "unsynced", lines, provider: String(ly.provider ?? "spotify") };
+  return { status: synced ? "synced" : "unsynced", lines, provider: String(ly.provider ?? "spotify") };
+}

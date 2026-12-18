@@ -1,0 +1,394 @@
+/**
+ * Obsidian Playback Center (Right Sidebar) — Complete Rebuild.
+ * Fixes empty Now Playing and Queue panels by rendering synchronized,
+ * real Spotify data directly from SpotifyPlatform, with a one-click toggle
+ * to the native Spotify panel whenever needed.
+ */
+import { clear, h } from "../core/dom.ts";
+import { formatClock, formatDate, formatDuration, formatPercent } from "../core/format.ts";
+import { Scope } from "../core/lifecycle.ts";
+import { icon } from "../icons/index.ts";
+import { locale, t, tp } from "../i18n/index.ts";
+import { q } from "../platform/selectors.ts";
+import type { LyricsResult, SpotifyPlatform, PlayerSnapshot, QueueSnapshot } from "../platform/spotify.ts";
+import { artistLine, type Track } from "../platform/track.ts";
+import { activeLineIndex, isInstrumental, ProgressClock } from "../playback/lyricsSync.ts";
+import { analyzeQueue } from "../playlists/intelligence.ts";
+import type { HistoryService } from "../history/service.ts";
+import type { ConfigStore } from "../state/store.ts";
+import { Button, confirmDialog, EmptyState, IconButton } from "../components/ui.ts";
+
+export type CenterTab = "now" | "lyrics" | "queue";
+
+export class PlaybackCenter {
+  private scope = new Scope("playback-center");
+  private root: HTMLElement | null = null;
+  private bodyEl: HTMLElement | null = null;
+  private tabBtns = new Map<CenterTab, HTMLButtonElement>();
+  private activeTab: CenterTab;
+  private nativeMode = false;
+
+  // Lyrics runtime state
+  private clock = new ProgressClock();
+  private lyricsTrackUri = "";
+  private lyricsData: LyricsResult | null = null;
+  private lyricEls: HTMLButtonElement[] = [];
+  private manualScroll = false;
+  private resumeBtn: HTMLButtonElement | null = null;
+  private syncTimer: (() => void) | null = null;
+  private lastActiveIdx = -2;
+
+  private platform: SpotifyPlatform;
+  private store: ConfigStore;
+  private history: HistoryService;
+  private cb: { openCinematic: () => void; openShufflePreview: () => void };
+  constructor(
+    platform: SpotifyPlatform,
+    store: ConfigStore,
+    history: HistoryService,
+    cb: { openCinematic: () => void; openShufflePreview: () => void },
+  ) {
+    this.platform = platform;
+    this.store = store;
+    this.history = history;
+    this.cb = cb;
+    this.activeTab = store.get().centerDefaultTab;
+  }
+
+  init(): void {
+    this.syncMount();
+    this.scope.add(this.store.events.on("change", ({ keys }) => {
+      if (keys.includes("centerEnabled")) this.syncMount();
+    }));
+    this.scope.add(this.platform.events.on("song", (snap) => {
+      this.lyricsTrackUri = "";
+      this.lyricsData = null;
+      this.clock.set(this.platform.progress(), !snap.isPaused);
+      this.renderActive();
+    }));
+    this.scope.add(this.platform.events.on("playpause", (snap) => {
+      this.clock.set(this.platform.progress(), !snap.isPaused);
+    }));
+    this.scope.add(this.platform.events.on("progress", (ms) => {
+      this.clock.set(ms, !this.platform.snapshot().isPaused);
+      if (this.activeTab === "lyrics") this.tickLyrics();
+    }));
+    this.scope.add(this.platform.events.on("queue", () => {
+      if (this.activeTab === "queue" || this.activeTab === "now") this.renderActive();
+    }));
+
+    if (!this.root && this.store.get().centerEnabled) {
+      let tries = 0;
+      const stop = this.scope.interval(() => {
+        this.syncMount();
+        tries++;
+        if (this.root || tries >= 25) stop();
+      }, 400);
+    }
+  }
+
+  openTab(tab?: CenterTab): void {
+    if (tab) this.activeTab = tab;
+    this.nativeMode = false;
+    // Ensure right sidebar is open in Spotify if collapsed
+    const sidebar = q("rightSidebar");
+    if (!sidebar || sidebar.getBoundingClientRect().width < 40) {
+      this.platform.clickNative("nativeNpvButton");
+    }
+    this.syncMount();
+    this.updateTabButtons();
+    this.renderActive();
+  }
+
+  private syncMount(): void {
+    if (!this.store.get().centerEnabled) {
+      this.unmount();
+      return;
+    }
+    if (this.root?.isConnected) return;
+    const host = q("rightSidebar");
+    if (!host) return;
+
+    this.tabBtns.clear();
+    const mkTab = (id: CenterTab, ic: Parameters<typeof icon>[0], label: string) => {
+      const b = h("button", { type: "button", role: "tab", class: "ob-center-tab", "aria-selected": "false", onClick: () => {
+        this.nativeMode = false;
+        this.activeTab = id;
+        this.root?.classList.remove("is-native-mode");
+        this.updateTabButtons();
+        this.renderActive();
+      } }, icon(ic, { size: 16 }), label);
+      this.tabBtns.set(id, b);
+      return b;
+    };
+
+    const tabs = h("div", { class: "ob-center-tabs", role: "tablist" },
+      mkTab("now", "album", t("center_tab_now")),
+      mkTab("lyrics", "lyrics", t("center_tab_lyrics")),
+      mkTab("queue", "queue", t("center_tab_queue")),
+    );
+
+    const nativeToggle = IconButton("openNew", t("center_native_fallback"), () => {
+      this.nativeMode = !this.nativeMode;
+      this.root?.classList.toggle("is-native-mode", this.nativeMode);
+      if (this.bodyEl) this.bodyEl.style.display = this.nativeMode ? "none" : "";
+      if (this.nativeMode) this.stopLyricsSync();
+      else this.renderActive();
+    }, { size: 16 });
+
+    this.bodyEl = h("div", { class: "ob-center-body", role: "tabpanel" });
+    this.root = h("aside", { class: "ob-center", "aria-label": t("center_title") },
+      h("div", { class: "ob-center-head" }, tabs, nativeToggle),
+      this.bodyEl,
+    );
+    host.prepend(this.root);
+    this.updateTabButtons();
+    this.renderActive();
+  }
+
+  private unmount(): void {
+    this.stopLyricsSync();
+    this.root?.remove();
+    this.root = null;
+    this.bodyEl = null;
+  }
+
+  private updateTabButtons(): void {
+    for (const [id, btn] of this.tabBtns) {
+      const active = !this.nativeMode && id === this.activeTab;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    }
+  }
+
+  renderActive(): void {
+    if (!this.bodyEl || this.nativeMode) return;
+    this.stopLyricsSync();
+    if (this.activeTab === "now") this.renderNowPlaying(this.platform.snapshot(), this.platform.queue());
+    else if (this.activeTab === "lyrics") this.renderLyrics(this.platform.snapshot());
+    else this.renderQueue(this.platform.queue());
+  }
+
+  private async renderNowPlaying(snap: PlayerSnapshot, queue: QueueSnapshot): Promise<void> {
+    if (!this.bodyEl) return;
+    clear(this.bodyEl);
+    const tr = snap.track;
+    if (!tr) {
+      this.bodyEl.append(EmptyState("album", t("no_track_playing"), t("select_track_hint")));
+      return;
+    }
+
+    const art = h("div", { class: "ob-np-art" }, tr.image ? h("img", { src: tr.image, alt: tr.album || tr.title }) : null);
+    const title = h("h2", { class: "ob-np-title" }, tr.title || t("unknown_track"));
+    const sub = h("p", { class: "ob-np-sub" }, `${artistLine(tr) || t("unknown_artist")}${tr.album ? ` · ${tr.album}` : ""}`);
+
+    const actions = h("div", { class: "ob-np-actions" },
+      Button(t("center_open_cinematic"), () => this.cb.openCinematic(), { variant: "primary", iconName: "cinematic" }),
+      tr.artists[0]?.uri ? Button(t("center_open_artist"), () => {
+        const p = this.platform.uriToPath(tr.artists[0].uri);
+        if (p) this.platform.navigate(p);
+      }, { iconName: "artist" }) : null,
+      tr.albumUri ? Button(t("center_open_album"), () => {
+        const p = this.platform.uriToPath(tr.albumUri);
+        if (p) this.platform.navigate(p);
+      }, { iconName: "album" }) : null,
+    );
+
+    // Local Track Insights card (clearly labelled Local data)
+    const insightsCard = h("div", { class: "ob-card" },
+      h("div", { class: "ob-card-title" }, t("center_insights_title"), h("span", { class: "ob-badge" }, t("local_data_badge"))),
+      h("div", { style: "font-size:12.5px;color:var(--ob-subtext)" }, t("loading")),
+    );
+
+    // Up Next preview
+    const nextTrack = queue.next[0];
+    const upNextCard = nextTrack
+      ? h("div", { class: "ob-card" },
+          h("div", { class: "ob-card-title" }, t("center_up_next")),
+          this.renderQueueRow(nextTrack, false, -1, []),
+        )
+      : null;
+
+    this.bodyEl.append(art, h("div", null, title, sub), actions, insightsCard);
+    if (upNextCard) this.bodyEl.append(upNextCard);
+
+    // Populate personal insights asynchronously
+    const signals = await this.history.getSignals();
+    if (!insightsCard.isConnected) return;
+    const s = signals.get(tr.uri);
+    insightsCard.lastElementChild?.remove();
+    if (!s) {
+      insightsCard.append(h("div", { style: "font-size:12.5px;color:var(--ob-subtext)" }, t("center_insights_none")));
+    } else {
+      const loc = locale();
+      const cell = (val: string, lbl: string) => h("div", { class: "ob-insight-cell" }, h("span", { class: "ob-insight-val" }, val), h("span", { class: "ob-insight-lbl" }, lbl));
+      insightsCard.append(h("div", { class: "ob-insights-grid" },
+        cell(String(s.plays), t("center_insights_plays")),
+        cell(formatDuration(s.listenedMs, loc), t("center_insights_time")),
+        cell(formatPercent(s.plays ? s.completed / s.plays : NaN, loc), t("center_insights_completion")),
+        cell(String(s.skips), t("center_insights_skips")),
+        cell(formatDate(s.firstPlayed, loc), t("center_insights_first")),
+        cell(s.lastPlayed ? formatDate(s.lastPlayed, loc) : "—", t("center_insights_last")),
+      ));
+    }
+  }
+
+  private async renderLyrics(snap: PlayerSnapshot): Promise<void> {
+    if (!this.bodyEl) return;
+    clear(this.bodyEl);
+    this.lyricEls = [];
+    this.manualScroll = false;
+    this.lastActiveIdx = -2;
+    const tr = snap.track;
+    if (!tr) {
+      this.bodyEl.append(EmptyState("lyrics", t("no_track_playing")));
+      return;
+    }
+    this.bodyEl.append(EmptyState("lyrics", t("center_lyrics_loading")));
+
+    const uri = tr.uri;
+    const res = this.lyricsTrackUri === uri && this.lyricsData ? this.lyricsData : await this.platform.lyrics(uri);
+    if (!this.bodyEl || this.activeTab !== "lyrics" || this.platform.snapshot().track?.uri !== uri) return;
+    this.lyricsTrackUri = uri;
+    this.lyricsData = res;
+    clear(this.bodyEl);
+
+    if (res.status !== "synced" && res.status !== "unsynced") {
+      if (res.status === "none") return void this.bodyEl.append(EmptyState("lyrics", t("center_lyrics_none")));
+      if (res.status === "error") return void this.bodyEl.append(EmptyState("error", t("center_lyrics_error")));
+      return void this.bodyEl.append(EmptyState("lyrics", t("center_lyrics_unavailable")));
+    }
+
+    const header = h("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px" },
+      h("span", { class: "ob-badge" }, res.status === "unsynced" ? t("center_lyrics_unsynced") : t("spotify_data_badge")),
+      Button(t("center_open_cinematic"), () => this.cb.openCinematic(), { variant: "ghost", iconName: "cinematic" }),
+    );
+
+    const list = h("div", { class: "ob-lyrics-list" });
+    for (const line of res.lines) {
+      const btn = h("button", { type: "button", class: "ob-lyric-line", onClick: () => {
+        if (res.status === "synced") {
+          this.platform.seek(line.startMs);
+          this.manualScroll = false;
+          if (this.resumeBtn) this.resumeBtn.style.display = "none";
+        }
+      } }, line.text.trim() || `♪ ${t("center_lyrics_instrumental")}`);
+      this.lyricEls.push(btn);
+      list.append(btn);
+    }
+
+    this.resumeBtn = Button(t("center_lyrics_resume"), () => {
+      this.manualScroll = false;
+      if (this.resumeBtn) this.resumeBtn.style.display = "none";
+      this.lastActiveIdx = -2;
+      this.tickLyrics();
+    }, { variant: "primary", iconName: "refresh" });
+    this.resumeBtn.classList.add("ob-lyrics-resume");
+    this.resumeBtn.style.display = "none";
+
+    this.bodyEl.onwheel = () => {
+      if (res.status === "synced" && !this.manualScroll) {
+        this.manualScroll = true;
+        if (this.resumeBtn) this.resumeBtn.style.display = "";
+      }
+    };
+
+    this.bodyEl.append(header, list, this.resumeBtn);
+    if (res.status === "synced") {
+      this.tickLyrics();
+      this.syncTimer = this.scope.interval(() => this.tickLyrics(), 250);
+    }
+  }
+
+  private tickLyrics(): void {
+    if (!this.lyricsData || this.lyricsData.status !== "synced" || !this.lyricEls.length) return;
+    const ms = this.clock.get();
+    const idx = activeLineIndex(this.lyricsData.lines, ms, this.store.get().cinematicOffsetMs);
+    if (idx === this.lastActiveIdx) return;
+    this.lastActiveIdx = idx;
+    this.lyricEls.forEach((el, i) => {
+      el.classList.toggle("is-active", i === idx);
+      el.classList.toggle("is-passed", idx >= 0 && i < idx);
+    });
+    if (!this.manualScroll && idx >= 0 && !isInstrumental(this.lyricsData.lines, idx, ms)) {
+      this.lyricEls[idx]?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  private stopLyricsSync(): void {
+    this.syncTimer?.();
+    this.syncTimer = null;
+  }
+
+  private async renderQueue(qSnap: QueueSnapshot): Promise<void> {
+    if (!this.bodyEl) return;
+    clear(this.bodyEl);
+    const caps = this.platform.capabilities();
+    const signals = await this.history.getSignals();
+    if (!this.bodyEl || this.activeTab !== "queue") return;
+
+    const analysis = analyzeQueue(qSnap.next, signals, Date.now(), this.store.get().shuffleWeights.recentExclusionHours);
+    const userQueued = qSnap.next.filter((x) => x.provider === "queue");
+    const contextNext = qSnap.next.filter((x) => x.provider !== "queue");
+
+    const summary = h("div", { class: "ob-queue-summary" },
+      h("div", { style: "display:flex;flex-wrap:wrap;gap:6px;align-items:center" },
+        h("span", { class: "ob-badge" }, `${t("center_queue_duration")}: ${formatDuration(analysis.totalMs, locale())}`),
+        analysis.duplicates.length ? h("span", { class: "ob-badge is-warn" }, t("center_queue_duplicates_warn", { n: analysis.duplicates.length })) : null,
+        analysis.recentlyPlayed.length ? h("span", { class: "ob-badge is-warn" }, t("center_queue_recent_warn", { n: analysis.recentlyPlayed.length })) : null,
+      ),
+      h("div", { style: "display:flex;gap:6px" },
+        Button(t("center_queue_smart_btn"), () => this.cb.openShufflePreview(), { variant: "primary", iconName: "smartShuffle" }),
+        caps.queueClear && userQueued.length > 0 ? IconButton("delete", t("center_queue_clear"), async () => {
+          if (await confirmDialog(t("center_queue_clear"), t("center_queue_clear_confirm"), true)) {
+            if (await this.platform.clearQueue()) this.platform.notify(t("center_queue_cleared"));
+          }
+        }, { size: 16 }) : null,
+      ),
+    );
+    this.bodyEl.append(summary);
+
+    if (qSnap.current) {
+      this.bodyEl.append(h("div", { class: "ob-card-title" }, t("center_queue_now")), this.renderQueueRow(qSnap.current, false, -1, []));
+    }
+
+    if (qSnap.next.length === 0) {
+      this.bodyEl.append(EmptyState("queue", t("center_queue_empty"), !caps.queueRead ? t("center_queue_unsupported") : undefined));
+      return;
+    }
+
+    if (userQueued.length > 0) {
+      this.bodyEl.append(h("div", { class: "ob-card-title" }, `${t("center_queue_user")} (${tp("tracks", userQueued.length)})`));
+      userQueued.slice(0, 60).forEach((tr, idx) => this.bodyEl!.append(this.renderQueueRow(tr, true, idx, userQueued)));
+    }
+
+    if (contextNext.length > 0) {
+      this.bodyEl.append(h("div", { class: "ob-card-title" }, `${t("center_queue_context")} (${tp("tracks", contextNext.length)})`));
+      contextNext.slice(0, 60).forEach((tr) => this.bodyEl!.append(this.renderQueueRow(tr, false, -1, [])));
+    }
+  }
+
+  private renderQueueRow(tr: Track, editable: boolean, idx: number, list: Track[]): HTMLElement {
+    const caps = this.platform.capabilities();
+    const actions = editable
+      ? h("div", { class: "ob-queue-actions" },
+          caps.queueReorder && idx > 0 ? IconButton("collapse", t("center_queue_move_up"), () => this.platform.moveInQueue(tr, list[idx - 1]), { size: 16 }) : null,
+          caps.queueRemove ? IconButton("close", t("center_queue_remove"), () => this.platform.removeFromQueue([tr]), { size: 16 }) : null,
+        )
+      : null;
+    return h("div", { class: "ob-queue-row" },
+      tr.image ? h("img", { src: tr.image, alt: "", loading: "lazy" }) : h("img", { alt: "" }),
+      h("div", { class: "ob-queue-meta" },
+        h("div", { class: "ob-queue-title" }, tr.title || t("unknown_track")),
+        h("div", { class: "ob-queue-artist" }, artistLine(tr) || t("unknown_artist")),
+      ),
+      tr.durationMs ? h("span", { class: "ob-queue-dur" }, formatClock(tr.durationMs)) : null,
+      actions,
+    );
+  }
+
+  dispose(): void {
+    this.unmount();
+    this.scope.dispose();
+  }
+}

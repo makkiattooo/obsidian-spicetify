@@ -1,8 +1,8 @@
 {
   "name": "Obsidian",
-  "version": "4.0.0",
-  "releaseName": "Desktop Reimagined",
-  "description": "Complete Spotify Desktop reimagining for Spicetify 2.46.7 with rebuilt Library, Playback Center, Playback Dock, Cinematic Experience 2.0, Command Palette, 15-category Settings workspace, custom presets, and full pl-PL/en-US localization.",
+  "version": "5.0.0",
+  "releaseName": "Intelligence & Unified Experience",
+  "description": "Production-grade Spotify Desktop experience for Spicetify 2.46.7 featuring a unified Design System, official Material Symbols Rounded, rebuilt Playback Dock & Playback Center, Cinematic Experience 3.0, Intelligent Shuffle, Smart Queue, local IndexedDB Listening History, Music Analytics, Playlist Intelligence, and full pl-PL/en-US localization.",
   "readme": "README.md",
   "usercss": "user.css",
   "schemes": "color.ini",
@@ -15,6 +15,8 @@
     "minimal",
     "cinematic",
     "lyrics",
+    "analytics",
+    "shuffle",
     "i18n"
   ]
 }

@@ -1,0 +1,277 @@
+/*
+ * Cinematic Experience 3.0
+ * Fixes:
+ *  - Controls colliding with native Windows window buttons (safe top clearance)
+ *  - Typography too small for television viewing distance
+ */
+.ob-cine {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ob-z-cinematic);
+  display: flex;
+  flex-direction: column;
+  background-color: #000000;
+  color: #f8fafc;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Background layers */
+.ob-cine-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ob-cine[data-bg="amoled"] .ob-cine-bg {
+  background: #000000;
+}
+.ob-cine[data-bg="static"] .ob-cine-bg {
+  background: var(--ob-cine-static);
+}
+.ob-cine[data-bg="gradient"] .ob-cine-bg {
+  background: radial-gradient(circle at 25% 25%, #1c1e28 0%, #09090b 65%, #000000 100%);
+}
+.ob-cine[data-bg="ambient"] .ob-cine-bg {
+  background: radial-gradient(circle at 22% 35%, rgba(var(--ob-ambient-rgb), 0.42) 0%, rgba(var(--ob-ambient-rgb), 0.12) 45%, #050507 88%);
+}
+.ob-cine[data-bg="mono"] .ob-cine-bg {
+  background: linear-gradient(160deg, #161618 0%, #09090b 60%, #040405 100%);
+}
+.ob-cine-bg-img {
+  position: absolute;
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(var(--ob-cine-blur)) brightness(var(--ob-cine-brightness));
+  opacity: 0;
+}
+.ob-cine[data-bg="blurred"] .ob-cine-bg-img {
+  opacity: 1;
+}
+
+/* Top bar with explicit clearance for native Windows controls (top-right 148px & 44px height) */
+.ob-cine-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ob-s3);
+  padding: 46px var(--ob-s8) var(--ob-s3);
+  transition: opacity var(--ob-dur-norm) var(--ob-ease);
+}
+html.ob-fullscreen .ob-cine-top {
+  padding-top: var(--ob-s6);
+}
+
+.ob-cine-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--ob-s2);
+  align-items: center;
+}
+
+/* Main stage */
+.ob-cine-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-items: center;
+  padding: var(--ob-s4) clamp(24px, 5vw, 80px);
+  gap: clamp(28px, 4vw, 64px);
+}
+
+/* Mode 1: TV Mode (balanced artwork + large synced lyrics) */
+.ob-cine[data-mode="tv"] .ob-cine-stage {
+  grid-template-columns: minmax(280px, 38%) minmax(340px, 1fr);
+}
+/* Mode 2: Lyrics Only */
+.ob-cine[data-mode="lyrics"] .ob-cine-stage {
+  grid-template-columns: minmax(320px, 980px);
+  justify-content: center;
+}
+.ob-cine[data-mode="lyrics"] .ob-cine-left {
+  display: none;
+}
+/* Mode 3: Artwork Only */
+.ob-cine[data-mode="artwork"] .ob-cine-stage,
+.ob-cine[data-mode="nowplaying"] .ob-cine-stage,
+.ob-cine[data-mode="ambient"] .ob-cine-stage {
+  grid-template-columns: minmax(280px, 560px);
+  justify-content: center;
+  text-align: center;
+}
+.ob-cine[data-mode="artwork"] .ob-cine-lyrics,
+.ob-cine[data-mode="nowplaying"] .ob-cine-lyrics,
+.ob-cine[data-mode="ambient"] .ob-cine-lyrics,
+.ob-cine[data-mode="clock"] .ob-cine-lyrics {
+  display: none;
+}
+.ob-cine[data-mode="artwork"] .ob-cine-meta {
+  opacity: 0.72;
+}
+/* Mode 4: Minimal Clock */
+.ob-cine[data-mode="clock"] .ob-cine-stage {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+}
+.ob-cine[data-mode="clock"] .ob-cine-art {
+  width: 112px;
+  height: 112px;
+  margin-inline: auto;
+}
+
+.ob-cine-left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-s5);
+  min-width: 0;
+}
+.ob-cine-art {
+  width: min(440px, 100%, 52vh);
+  aspect-ratio: 1;
+  border-radius: var(--ob-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--ob-shadow-lg);
+  background-color: rgba(255, 255, 255, 0.06);
+  margin-inline: auto;
+}
+.ob-cine-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ob-cine-clock {
+  display: none;
+  font-size: clamp(64px, 11vw, 132px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.ob-cine[data-mode="clock"] .ob-cine-clock {
+  display: block;
+}
+
+.ob-cine-title {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 42px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.ob-cine-artist {
+  margin: var(--ob-s2) 0 0;
+  font-size: clamp(16px, 1.8vw, 24px);
+  color: rgba(248, 250, 252, 0.72);
+}
+
+/* TV-scale synchronized lyrics */
+.ob-cine-lyrics {
+  height: 100%;
+  max-height: 68vh;
+  overflow-y: auto;
+  padding: 20vh var(--ob-s4);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  scrollbar-width: none;
+}
+.ob-cine-lyrics::-webkit-scrollbar {
+  display: none;
+}
+.ob-cine[data-align="center"] .ob-cine-lyrics {
+  text-align: center;
+}
+
+.ob-cine-line {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: var(--ob-s2) 0;
+  text-align: inherit;
+  font-family: inherit;
+  font-size: clamp(28px, 3.4vw, var(--ob-cine-font));
+  line-height: var(--ob-cine-lh);
+  font-weight: 700;
+  color: #ffffff;
+  opacity: var(--ob-cine-inactive);
+  cursor: pointer;
+  transition: opacity var(--ob-dur-norm) var(--ob-ease), transform var(--ob-dur-norm) var(--ob-ease);
+}
+.ob-cine-line.is-active {
+  opacity: 1;
+  transform: scale(1.015);
+  transform-origin: left center;
+}
+.ob-cine[data-align="center"] .ob-cine-line.is-active {
+  transform-origin: center center;
+}
+.ob-cine-syl {
+  opacity: 0.45;
+  transition: opacity 80ms linear;
+}
+.ob-cine-syl.is-lit {
+  opacity: 1;
+}
+
+/* Bottom controls bar */
+.ob-cine-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-s3);
+  padding: var(--ob-s4) clamp(24px, 5vw, 80px) var(--ob-s6);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), transparent);
+  transition: opacity var(--ob-dur-norm) var(--ob-ease);
+}
+.ob-cine-foot-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--ob-s4);
+}
+.ob-cine-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ob-s3);
+}
+.ob-cine-play {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 0;
+  background-color: #ffffff;
+  color: #09090b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* Auto-hide on idle */
+.ob-cine.is-idle {
+  cursor: none;
+}
+.ob-cine.is-idle .ob-cine-top,
+.ob-cine.is-idle .ob-cine-foot {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .ob-cine[data-mode="tv"] .ob-cine-stage {
+    grid-template-columns: 1fr;
+  }
+  .ob-cine[data-mode="tv"] .ob-cine-art {
+    width: 180px;
+  }
+}

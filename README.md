@@ -1,24 +1,10 @@
-# Obsidian 4.0.0 — Desktop Reimagined
+# Obsidian 5.0.0 — Intelligence & Unified Experience
 
-A complete, modular Spicetify `2.46.7` theme for Spotify Desktop on Windows. Built with zero external dependencies, zero telemetry, local-only persistence, and full Polish (`pl-PL`) and English (`en-US`) localization.
+A production-grade Spotify Desktop experience for **Spicetify 2.46.7** on Windows 11, built with a modular TypeScript architecture, unified Design System, official **Material Symbols Rounded** (locally bundled — zero CDN), rebuilt Playback Dock & Playback Center, **Cinematic Experience 3.0**, **Intelligent Shuffle**, **Smart Queue**, local **Listening History** (IndexedDB), **Music Analytics**, **Playlist Intelligence**, and full **Polish (`pl-PL`) & English (`en-US`)** localization.
 
-## What's New in 4.0.0
+## Installation (Spicetify)
 
-- **Rebuilt Playback Dock**: Geometrically centered transport controls, configurable album artwork (`56–72px`) with click action (`navigate`, `cinematic`, `fullscreen`), prominent play/pause button (`44–52px`), and 4 distinct layouts: **Floating Dock**, **Integrated Dock**, **Compact Player**, and **Expanded Player**.
-- **Playback Center (Right Sidebar)**: Cohesive 3-tab header (**Now Playing** | **Lyrics** | **Queue**) with inline synchronized lyrics, configurable visibility of artist bio/credits/related sections, and independent sidebar width.
-- **Obsidian Library (Left Sidebar)**: Refined hierarchy, consistent artwork sizing across `compact`/`comfortable`/`spacious` densities, configurable width, optional hiding of identifiable podcasts/audiobooks, and full preservation of native drag-and-drop, folders, and context menus.
-- **Cinematic Experience 2.0**:
-  - **4 Display Modes**: `TV Mode` (balanced 36%/64% artwork + large responsive lyrics), `Lyrics Only`, `Artwork Only`, and `Minimal Clock`.
-  - **5 Background Modes**: True pure `#000000` `AMOLED`, `Static Color`, `Ambient Artwork Gradient`, `Blurred Artwork`, and `Dark Gradient`.
-  - Dedicated cinematic playback dock with seek bar, timestamps, volume, mode switcher, native `requestFullscreen()`, configurable sync offset (`-2000ms` to `+2000ms`), and auto-hide inactivity timer.
-- **15-Category Settings Workspace (`Alt + O`)**: Properly contained inside `.Root__main-view` without obscuring the playback dock or global navigation. Includes live search, realistic miniature app preset previews, custom preset creation/deletion, `.json` file export/import, per-category reset, and confirmed full reset.
-- **Command Palette (`Ctrl + K`)**: Fast keyboard access to settings, presets, dock layouts, cinematic mode, navigation, and playback actions.
-- **Safe Schema Migration**: Automatically migrates Obsidian `3.0.0` (`v3`) and `3.1.0` (`v4`) settings into `schemaVersion: 5` (`obsidian:config:v5`).
-
-## Installation
-
-1. Ensure the theme directory is located at `%APPDATA%\spicetify\Themes\Obsidian`.
-2. Enable theme JavaScript injection and apply in PowerShell:
+The repository already ships with compiled `theme.js`, `user.css`, `color.ini`, and `manifest.json`. Apply directly with:
 
 ```powershell
 spicetify config current_theme Obsidian
@@ -27,25 +13,52 @@ spicetify config inject_theme_js 1
 spicetify apply
 ```
 
-## Default Keyboard Shortcuts (Configurable)
+Available schemes in `color.ini`: `Obsidian`, `AMOLED`, `TokyoNight`, `Midnight`, `Arctic`, `Graphite`, `Aurora`, `Dynamic` (plus unlimited custom presets live in Settings).
 
-- **Obsidian Settings**: `Alt + O`
-- **Cinematic Experience**: `Alt + L`
-- **Command Palette**: `Ctrl + K` (can be disabled in Settings → Navigation if you prefer Spotify's native binding)
-- **Exit Active Overlay**: `Escape`
+## Building from Source & Testing
 
-## Compatibility & Known Platform Limitations
+Requires Node.js 22+ (tested on Node 26.12.1).
 
-- **Target**: Spotify Desktop (Windows) + Spicetify `2.46.7`.
-- **Standalone Mini-Player**: Spotify Desktop controls native Picture-in-Picture via its internal window API; Obsidian preserves Spotify's native PiP/Miniplayer button rather than attempting unsupported window spawning.
-- **Word-by-Word Lyrics**: Enabled strictly when genuine word/syllable timing data (`syllables`) is present in Spotify's lyrics response. Obsidian never fabricates word timings.
-- **Dynamic Album Colors**: Requires CORS-accessible album art; if blocked by CDN headers, Obsidian safely falls back to your active preset accent color.
+```powershell
+npm ci
+npm run typecheck
+npm test
+npm run build
+```
 
-## Troubleshooting
+- `npm run build` extracts 85 official Material Symbols Rounded SVG paths (`FILL 0` & `FILL 1`) from `@material-symbols/svg-400`, bundles `src/main.ts` into `theme.js` via `esbuild`, and compiles `styles/*.css` into `user.css`.
+- `npm test` runs all unit, performance, and mocked-runtime integration tests using Node's native test runner.
 
-- **Settings / Cinematic / Command Palette do not open**: Verify `spicetify config inject_theme_js 1` is enabled and re-run `spicetify apply`.
-- **Want zero blur or instant interactions**: Toggle **Performance Mode** via `Ctrl + K` or Settings → Performance.
+## Keyboard Shortcuts (Default)
 
-## License
+| Action | Shortcut |
+|---|---|
+| Command Palette | `Ctrl+K` |
+| Obsidian Settings | `Alt+O` |
+| Cinematic Experience 3.0 | `Alt+L` |
+| Music Analytics | `Alt+A` |
+| Listening History | `Alt+H` |
+| Playback Center | `Alt+P` |
+| Focus Mode | `Alt+F` |
+| Intelligent Shuffle Preview | `Alt+S` |
 
-MIT — see [LICENSE](LICENSE).
+All shortcuts are customizable in **Settings → Keyboard Shortcuts** with automatic Spotify conflict detection.
+
+## Rollback to Obsidian 4.0.0
+
+A local Git baseline tag `v4.0.0-baseline` was created before the 5.0.0 refactor. To roll back:
+
+```powershell
+git checkout v4.0.0-baseline -- theme.js user.css color.ini manifest.json README.md CHANGELOG.md
+spicetify apply
+```
+
+Your previous configuration is also preserved in `localStorage` under `obsidian:config:backup` during schema migration (`v3`/`v4`/`v5` → `v6`).
+
+## Documentation
+
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — Module layout, adapters, lifecycle, performance design.
+- [TESTING.md](./TESTING.md) — Automated tests and manual Spotify Desktop runtime checklist.
+- [PRIVACY.md](./PRIVACY.md) — Local-only storage model and data controls.
+- [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) — Open-source licenses (Material Symbols Rounded Apache-2.0, etc.).
+- [CHANGELOG.md](./CHANGELOG.md) — Version history.

@@ -1,0 +1,350 @@
+/*
+ * Menus, Dropdowns, Dialogs, Tooltips & Obsidian Design System Controls
+ * Fixes:
+ *  - Horizontal scrollbars inside context menus
+ *  - Unstyled HTML switches and sliders
+ */
+
+/* Context menu repair */
+.main-contextMenu-menu,
+[data-testid="context-menu"] ul,
+#context-menu ul {
+  background-color: var(--ob-surface-2);
+  border: 1px solid var(--ob-border-strong);
+  border-radius: var(--ob-radius);
+  padding: var(--ob-s1);
+  box-shadow: var(--ob-shadow-lg);
+  width: max-content;
+  min-width: 210px;
+  max-width: min(340px, calc(100vw - 24px));
+  max-height: min(72vh, calc(100vh - 32px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.main-contextMenu-menuItemButton,
+[data-testid="context-menu"] [role="menuitem"] {
+  min-height: 40px;
+  padding: var(--ob-s2) var(--ob-s3);
+  border-radius: var(--ob-radius-sm);
+  gap: var(--ob-s3);
+  color: var(--ob-text);
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease);
+}
+
+.main-contextMenu-menuItemButton:hover,
+.main-contextMenu-menuItemButton:focus-visible,
+[data-testid="context-menu"] [role="menuitem"]:hover {
+  background-color: var(--ob-surface-3);
+}
+
+/* Buttons */
+.ob-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ob-s2);
+  min-height: 36px;
+  padding: 0 var(--ob-s4);
+  border-radius: var(--ob-radius-sm);
+  border: 1px solid var(--ob-border-strong);
+  background-color: var(--ob-surface-2);
+  color: var(--ob-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease), border-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-btn:hover:not(:disabled) {
+  background-color: var(--ob-surface-3);
+}
+.ob-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ob-btn.is-primary {
+  background-color: var(--ob-accent);
+  border-color: var(--ob-accent);
+  color: var(--ob-accent-fg);
+}
+.ob-btn.is-primary:hover:not(:disabled) {
+  background-color: var(--ob-accent-hover);
+}
+.ob-btn.is-danger {
+  background-color: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+.ob-btn.is-danger:hover:not(:disabled) {
+  background-color: rgba(239, 68, 68, 0.24);
+}
+.ob-btn.is-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ob-subtext);
+}
+.ob-btn.is-ghost:hover:not(:disabled) {
+  background-color: var(--ob-surface-2);
+  color: var(--ob-text);
+}
+
+.ob-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ob-radius-pill);
+  background: transparent;
+  color: var(--ob-subtext);
+  cursor: pointer;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-icon-btn:hover:not(:disabled) {
+  background-color: var(--ob-surface-3);
+  color: var(--ob-text);
+}
+.ob-icon-btn.is-active {
+  color: var(--ob-accent);
+  background-color: var(--ob-accent-soft);
+}
+.ob-icon-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+/* Custom Switch */
+.ob-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 24px;
+  padding: 2px;
+  border-radius: var(--ob-radius-pill);
+  border: 1px solid var(--ob-border-strong);
+  background-color: var(--ob-surface-3);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease), border-color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-switch[aria-checked="true"] {
+  background-color: var(--ob-accent);
+  border-color: var(--ob-accent);
+}
+.ob-switch-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background-color: var(--ob-text);
+  transform: translateX(0);
+  transition: transform var(--ob-dur-fast) var(--ob-ease), background-color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-switch[aria-checked="true"] .ob-switch-thumb {
+  transform: translateX(20px);
+  background-color: var(--ob-accent-fg);
+}
+
+/* Custom Slider */
+.ob-slider-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ob-s3);
+  min-width: 190px;
+}
+.ob-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 6px;
+  border-radius: var(--ob-radius-pill);
+  background: linear-gradient(to right, var(--ob-accent) var(--ob-pct, 0%), var(--ob-surface-3) var(--ob-pct, 0%));
+  outline: none;
+  cursor: pointer;
+}
+.ob-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--ob-text);
+  border: 2px solid var(--ob-accent);
+  box-shadow: var(--ob-shadow-sm);
+  cursor: pointer;
+}
+.ob-slider-val {
+  min-width: 48px;
+  text-align: right;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ob-subtext);
+}
+
+/* Inputs & Selects */
+.ob-input,
+.ob-select {
+  min-height: 36px;
+  padding: 0 var(--ob-s3);
+  border-radius: var(--ob-radius-sm);
+  border: 1px solid var(--ob-border-strong);
+  background-color: var(--ob-surface-2);
+  color: var(--ob-text);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+}
+.ob-input:focus,
+.ob-select:focus {
+  border-color: var(--ob-accent);
+}
+.ob-select option {
+  background-color: var(--ob-surface-2);
+  color: var(--ob-text);
+}
+
+/* Segmented control */
+.ob-segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--ob-radius-sm);
+  background-color: var(--ob-surface-2);
+  border: 1px solid var(--ob-border);
+}
+.ob-segmented button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: calc(var(--ob-radius-sm) - 2px);
+  background: transparent;
+  color: var(--ob-subtext);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-segmented button:hover {
+  color: var(--ob-text);
+}
+.ob-segmented button.is-active {
+  background-color: var(--ob-accent);
+  color: var(--ob-accent-fg);
+}
+
+/* Color control */
+.ob-color-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ob-s2);
+}
+.ob-color-swatch {
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  border-radius: var(--ob-radius-sm);
+  border: 1px solid var(--ob-border-strong);
+  background-color: var(--ob-surface-2);
+  cursor: pointer;
+}
+
+/* Badges */
+.ob-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--ob-radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  background-color: var(--ob-surface-3);
+  color: var(--ob-subtext);
+  border: 1px solid var(--ob-border);
+}
+.ob-badge.is-accent {
+  background-color: var(--ob-accent-soft);
+  color: var(--ob-accent);
+  border-color: rgba(var(--ob-accent-rgb), 0.35);
+}
+.ob-badge.is-warn {
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+/* Modal Dialog (Confirmation / Shuffle Preview / Playlist Intel) */
+.ob-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ob-z-dialog);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ob-s6);
+  background-color: rgba(0, 0, 0, 0.68);
+}
+.ob-dialog {
+  width: min(640px, 100%);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--ob-surface-1);
+  border: 1px solid var(--ob-border-strong);
+  border-radius: var(--ob-radius-lg);
+  box-shadow: var(--ob-shadow-lg);
+  overflow: hidden;
+}
+.ob-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ob-s3);
+  padding: var(--ob-s4) var(--ob-s5);
+  border-bottom: 1px solid var(--ob-border);
+}
+.ob-dialog-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ob-text);
+}
+.ob-dialog-body {
+  padding: var(--ob-s5);
+  overflow-y: auto;
+  flex: 1;
+  color: var(--ob-subtext);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.ob-dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ob-s2);
+  padding: var(--ob-s3) var(--ob-s5);
+  border-top: 1px solid var(--ob-border);
+}
+
+/* Empty state */
+.ob-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--ob-s2);
+  padding: var(--ob-s8) var(--ob-s6);
+  color: var(--ob-subtext);
+}
+.ob-empty strong {
+  color: var(--ob-text);
+  font-size: 14.5px;
+}

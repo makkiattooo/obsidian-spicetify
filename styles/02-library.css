@@ -1,0 +1,98 @@
+/* Obsidian Library Explorer (Left Sidebar) */
+.Root__nav-bar,
+#Desktop_LeftSidebar_Id {
+  background-color: var(--ob-surface-1);
+  border: 1px solid var(--ob-border);
+  border-radius: var(--ob-radius);
+  overflow-x: hidden;
+  width: var(--ob-sidebar-width, auto);
+}
+
+.main-yourLibraryX-libraryContainer {
+  background-color: transparent;
+  overflow-x: hidden;
+}
+
+/* Quick Obsidian Library shortcuts bar */
+.ob-lib-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ob-s1);
+  padding: var(--ob-s2) var(--ob-s3);
+  border-bottom: 1px solid var(--ob-border);
+}
+
+.ob-lib-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--ob-radius-pill);
+  border: 1px solid var(--ob-border);
+  background-color: var(--ob-surface-2);
+  color: var(--ob-subtext);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease), border-color var(--ob-dur-fast) var(--ob-ease);
+}
+
+.ob-lib-chip:hover {
+  background-color: var(--ob-surface-3);
+  color: var(--ob-text);
+  border-color: var(--ob-border-strong);
+}
+
+/* Row polish, artwork sizing & density */
+.main-yourLibraryX-listItem {
+  border-radius: var(--ob-radius-sm);
+  margin-inline: var(--ob-s1);
+  transition: background-color var(--ob-dur-fast) var(--ob-ease);
+}
+
+.main-yourLibraryX-listItem:hover {
+  background-color: var(--ob-surface-2);
+}
+
+.main-yourLibraryX-listItem [aria-current="page"],
+.main-yourLibraryX-listItem .BoxComponent-group-listRow-isInteractive-hasLeadingOrMedia-paddingBlockStart_8px[aria-selected="true"] {
+  background-color: var(--ob-accent-soft);
+}
+
+.main-yourLibraryX-listItem img {
+  width: var(--ob-lib-art);
+  height: var(--ob-lib-art);
+  border-radius: var(--ob-radius-sm);
+  object-fit: cover;
+}
+
+/* Compact & artwork-focused library modes */
+html[data-ob-library="compact"] .main-yourLibraryX-listItem {
+  padding-block: 2px;
+}
+html[data-ob-library="compact"] .main-yourLibraryX-listItem img {
+  width: 36px;
+  height: 36px;
+}
+html[data-ob-library="artwork"] .main-yourLibraryX-listItem img {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--ob-radius);
+}
+
+/* Density adjustments */
+html[data-ob-density="compact"] .main-trackList-trackListRow {
+  min-height: 44px;
+}
+html[data-ob-density="spacious"] .main-trackList-trackListRow {
+  min-height: 62px;
+}
+
+/* Optional hide podcasts */
+html[data-ob-hide-podcasts="true"] a[href*="/show/"],
+html[data-ob-hide-podcasts="true"] a[href*="/episode/"],
+html[data-ob-hide-podcasts="true"] section[aria-label*="Podcast"],
+html[data-ob-hide-podcasts="true"] section[aria-label*="podcast"] {
+  display: none;
+}

@@ -1,0 +1,249 @@
+/* Obsidian Playback Center (Right Sidebar) */
+.Root__right-sidebar {
+  position: relative;
+  background-color: var(--ob-surface-1);
+  border: 1px solid var(--ob-border);
+  border-radius: var(--ob-radius);
+  overflow: hidden;
+}
+
+html[data-ob-center="true"] .Root__right-sidebar {
+  width: var(--ob-center-width);
+  min-width: 300px;
+}
+
+.ob-center {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--ob-surface-1);
+  color: var(--ob-text);
+}
+
+.ob-center.is-native-mode {
+  inset: 0 0 auto 0;
+  height: auto;
+}
+
+.ob-center-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ob-s2);
+  padding: var(--ob-s2) var(--ob-s3);
+  border-bottom: 1px solid var(--ob-border);
+  flex-shrink: 0;
+}
+
+.ob-center-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--ob-radius-sm);
+  background-color: var(--ob-surface-2);
+}
+
+.ob-center-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: calc(var(--ob-radius-sm) - 2px);
+  background: transparent;
+  color: var(--ob-subtext);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-center-tab:hover {
+  color: var(--ob-text);
+}
+.ob-center-tab.is-active {
+  background-color: var(--ob-accent-soft);
+  color: var(--ob-accent);
+}
+
+.ob-center-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--ob-s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-s4);
+}
+
+/* Now Playing tab */
+.ob-np-art {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--ob-radius);
+  background-color: var(--ob-surface-2);
+  overflow: hidden;
+  border: 1px solid var(--ob-border);
+}
+.ob-np-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ob-np-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ob-text);
+  line-height: 1.25;
+}
+.ob-np-sub {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--ob-subtext);
+}
+
+.ob-np-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ob-s2);
+}
+
+.ob-card {
+  padding: var(--ob-s3) var(--ob-s4);
+  border-radius: var(--ob-radius);
+  background-color: var(--ob-surface-2);
+  border: 1px solid var(--ob-border);
+}
+.ob-card-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ob-muted);
+  margin: 0 0 var(--ob-s2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ob-insights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--ob-s2);
+}
+.ob-insight-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ob-insight-val {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ob-text);
+  font-variant-numeric: tabular-nums;
+}
+.ob-insight-lbl {
+  font-size: 11.5px;
+  color: var(--ob-subtext);
+}
+
+/* Lyrics tab */
+.ob-lyrics-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-s3);
+  padding-bottom: 40%;
+}
+.ob-lyric-line {
+  font-size: var(--ob-center-lyrics-size);
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--ob-subtext);
+  opacity: 0.45;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-lyric-line:hover {
+  opacity: 0.85;
+}
+.ob-lyric-line.is-passed {
+  opacity: 0.55;
+}
+.ob-lyric-line.is-active {
+  color: var(--ob-text);
+  opacity: 1;
+}
+.ob-lyrics-resume {
+  position: sticky;
+  bottom: var(--ob-s2);
+  align-self: center;
+}
+
+/* Queue tab */
+.ob-queue-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ob-s2);
+}
+.ob-queue-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ob-s3);
+  padding: 6px var(--ob-s2);
+  border-radius: var(--ob-radius-sm);
+  transition: background-color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-queue-row:hover {
+  background-color: var(--ob-surface-2);
+}
+.ob-queue-row img {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background-color: var(--ob-surface-3);
+}
+.ob-queue-meta {
+  flex: 1;
+  min-width: 0;
+}
+.ob-queue-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ob-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ob-queue-artist {
+  font-size: 12px;
+  color: var(--ob-subtext);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ob-queue-dur {
+  font-size: 11.5px;
+  color: var(--ob-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ob-queue-actions {
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0;
+}
+.ob-queue-row:hover .ob-queue-actions,
+.ob-queue-row:focus-within .ob-queue-actions {
+  opacity: 1;
+}

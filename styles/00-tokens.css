@@ -1,0 +1,161 @@
+:root {
+  /* Core palette (synchronized by ThemeEngine) */
+  --ob-bg: #09090b;
+  --ob-bg-rgb: 9, 9, 11;
+  --ob-surface-1: #0f0f12;
+  --ob-surface-1-rgb: 15, 15, 18;
+  --ob-surface-2: #16161b;
+  --ob-surface-3: #1f1f26;
+  --ob-text: #f4f4f6;
+  --ob-subtext: #a6a6b0;
+  --ob-muted: #6e6e78;
+  --ob-accent: #8ab4ff;
+  --ob-accent-rgb: 138, 180, 255;
+  --ob-accent-hover: #a5c6ff;
+  --ob-accent-fg: #0a0a0c;
+  --ob-accent-soft: rgba(138, 180, 255, 0.14);
+  --ob-ambient-rgb: 138, 180, 255;
+  --ob-border: #24242c;
+  --ob-border-strong: #343440;
+  --ob-danger: #ef4444;
+  --ob-warning: #f59e0b;
+  --ob-success: #22c55e;
+
+  /* 4px spacing scale */
+  --ob-s1: 4px;
+  --ob-s2: 8px;
+  --ob-s3: 12px;
+  --ob-s4: 16px;
+  --ob-s5: 20px;
+  --ob-s6: 24px;
+  --ob-s8: 32px;
+  --ob-s10: 40px;
+
+  /* Radii & typography */
+  --ob-radius: 12px;
+  --ob-radius-sm: 8px;
+  --ob-radius-lg: 18px;
+  --ob-radius-pill: 999px;
+  --ob-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --ob-font-scale: 1;
+  --ob-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ob-dur-fast: 100ms;
+  --ob-dur-norm: 160ms;
+  --ob-dur-slow: 240ms;
+
+  /* Elevation & z-index layers */
+  --ob-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --ob-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.44);
+  --ob-shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.62);
+  --ob-z-workspace: 60;
+  --ob-z-dock: 70;
+  --ob-z-chrome: 80;
+  --ob-z-popover: 120;
+  --ob-z-palette: 900;
+  --ob-z-cinematic: 950;
+  --ob-z-dialog: 1000;
+  --ob-z-toast: 1100;
+
+  /* Layout tokens */
+  --ob-grid-gap: 20px;
+  --ob-lib-art: 48px;
+  --ob-dock-height: 88px;
+  --ob-dock-art: 56px;
+  --ob-dock-scale: 1;
+  --ob-dock-radius: 16px;
+  --ob-center-width: 360px;
+  --ob-center-lyrics-size: 20px;
+  --ob-cine-font: 52px;
+  --ob-cine-lh: 1.35;
+  --ob-cine-inactive: 0.32;
+  --ob-cine-static: #09090b;
+  --ob-cine-brightness: 0.55;
+  --ob-cine-blur: 60px;
+}
+
+/* Global typography & surface baseline */
+html, body {
+  background-color: var(--ob-bg);
+  color: var(--ob-text);
+  font-family: var(--ob-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+.Root__top-container {
+  background-color: var(--ob-bg);
+  gap: var(--ob-s2);
+  padding: 0 var(--ob-s2) var(--ob-s2);
+  box-sizing: border-box;
+}
+
+.Root__main-view {
+  position: relative;
+  background-color: var(--ob-surface-1);
+  border: 1px solid var(--ob-border);
+  border-radius: var(--ob-radius);
+  overflow: hidden;
+}
+
+/* True AMOLED pure black */
+html[data-ob-amoled="true"] .Root__top-container,
+html[data-ob-amoled="true"] .Root__main-view,
+html[data-ob-amoled="true"] .Root__nav-bar,
+html[data-ob-amoled="true"] .Root__right-sidebar,
+html[data-ob-amoled="true"] .main-view-container__scroll-node-child,
+html[data-ob-amoled="true"] .main-home-homeHeader {
+  background-color: #000000;
+  background-image: none;
+}
+
+/* Focus indicators */
+:focus-visible {
+  outline: 2px solid var(--ob-accent);
+  outline-offset: 2px;
+}
+html[data-ob-focus-ring="high"] :focus-visible {
+  outline: 3px solid var(--ob-accent);
+  outline-offset: 3px;
+}
+
+/* Scrollbar styles (never hide overflow to mask layout bugs) */
+html[data-ob-scrollbar="thin"] ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+html[data-ob-scrollbar="thin"] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+}
+html[data-ob-scrollbar="thin"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+html[data-ob-scrollbar="minimal"] ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+html[data-ob-scrollbar="minimal"] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+}
+
+/* Reduced motion & Maximum Performance */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ob-dur-fast: 0ms;
+    --ob-dur-norm: 0ms;
+    --ob-dur-slow: 0ms;
+  }
+}
+html[data-ob-perf="maximum"] *,
+html[data-ob-perf="reduced"] * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Material Symbols icon baseline */
+.ob-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  pointer-events: none;
+}

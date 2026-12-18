@@ -1,0 +1,153 @@
+/*
+ * Window Chrome & Global Navigation
+ * Fixes:
+ *  - Double-click bug caused by parent -webkit-app-region: drag swallowing first click
+ *  - Collision with native Windows minimize/maximize/close buttons
+ *  - Poorly aligned Universal Search input
+ */
+.Root__globalNav,
+.main-globalNav-globalNav {
+  position: relative;
+  z-index: var(--ob-z-chrome);
+  background-color: var(--ob-bg);
+  min-height: 56px;
+  padding-inline-start: var(--ob-s3);
+  /* Reserve 148px on the right for native Windows window controls */
+  padding-inline-end: 148px;
+  -webkit-app-region: drag;
+  box-sizing: border-box;
+}
+
+html.ob-fullscreen .Root__globalNav,
+html.ob-fullscreen .main-globalNav-globalNav {
+  padding-inline-end: var(--ob-s4);
+}
+
+/* Every interactive region in the top bar MUST opt out of window dragging
+   so single-click works reliably on the first click. */
+.Root__globalNav button,
+.Root__globalNav a,
+.Root__globalNav input,
+.Root__globalNav [role="button"],
+.Root__globalNav [role="combobox"],
+.main-globalNav-historyButtons,
+.main-topBar-historyButtons,
+.main-globalNav-searchSection,
+.main-globalNav-rightSection,
+.main-topBar-topbarContentRight,
+.ob-chrome-actions {
+  -webkit-app-region: no-drag;
+  pointer-events: auto;
+}
+
+.main-globalNav-historyButtons button,
+.main-topBar-historyButtons button,
+.main-globalNav-navLink {
+  position: relative;
+  z-index: 2;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: var(--ob-radius-pill);
+  transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease);
+}
+
+.main-globalNav-historyButtons button:hover,
+.main-topBar-historyButtons button:hover,
+.main-globalNav-navLink:hover {
+  background-color: var(--ob-surface-2);
+}
+
+/* Universal Search integration */
+.main-globalNav-searchInputContainer,
+form[role="search"] {
+  -webkit-app-region: no-drag;
+  max-width: 520px;
+  width: 100%;
+}
+
+.main-globalNav-searchInputContainer input,
+[data-testid="search-input"] {
+  background-color: var(--ob-surface-2);
+  color: var(--ob-text);
+  border: 1px solid var(--ob-border);
+  border-radius: var(--ob-radius-pill);
+  min-height: 40px;
+  transition: border-color var(--ob-dur-fast) var(--ob-ease), background-color var(--ob-dur-fast) var(--ob-ease);
+}
+
+.main-globalNav-searchInputContainer input:focus,
+[data-testid="search-input"]:focus {
+  border-color: var(--ob-accent);
+  background-color: var(--ob-surface-3);
+}
+
+/* Obsidian topbar action cluster */
+.ob-chrome-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ob-s1);
+  margin-inline-end: var(--ob-s2);
+  padding: 2px;
+  border-radius: var(--ob-radius-pill);
+  background-color: var(--ob-surface-1);
+  border: 1px solid var(--ob-border);
+}
+
+.ob-chrome-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ob-radius-pill);
+  background: transparent;
+  color: var(--ob-subtext);
+  cursor: pointer;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease);
+}
+
+.ob-chrome-btn:hover {
+  background-color: var(--ob-surface-2);
+  color: var(--ob-text);
+}
+
+.ob-chrome-btn.is-active {
+  background-color: var(--ob-accent-soft);
+  color: var(--ob-accent);
+}
+
+/* Focus mode subtle exit pill */
+.ob-focus-pill {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--ob-z-popover);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ob-s2);
+  padding: 6px 14px;
+  border-radius: var(--ob-radius-pill);
+  background-color: var(--ob-surface-2);
+  border: 1px solid var(--ob-border-strong);
+  color: var(--ob-text);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: var(--ob-shadow-md);
+  -webkit-app-region: no-drag;
+}
+
+html.ob-focus-mode .Root__nav-bar,
+html.ob-focus-mode .Root__right-sidebar,
+html.ob-focus-mode .main-home-homeHeader,
+html.ob-focus-mode section[aria-label*="Made For"],
+html.ob-focus-mode section[aria-label*="Recommended"] {
+  opacity: 0.12;
+  transition: opacity var(--ob-dur-norm) var(--ob-ease);
+}
+html.ob-focus-mode .Root__nav-bar:hover,
+html.ob-focus-mode .Root__right-sidebar:hover {
+  opacity: 1;
+}

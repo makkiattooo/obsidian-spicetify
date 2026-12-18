@@ -1,0 +1,404 @@
+/*
+ * Workspaces (Settings, Analytics, History) & Command Palette
+ * Mounted inside .Root__main-view so top navigation, search, library and dock
+ * remain visible and interactive; navigating anywhere dismisses the workspace.
+ */
+.ob-workspace {
+  position: absolute;
+  inset: 0;
+  z-index: var(--ob-z-workspace);
+  display: flex;
+  background-color: var(--ob-surface-1);
+  color: var(--ob-text);
+  overflow: hidden;
+}
+
+.ob-ws-sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-s2);
+  padding: var(--ob-s4);
+  background-color: var(--ob-bg);
+  border-right: 1px solid var(--ob-border);
+  overflow-y: auto;
+}
+
+.ob-ws-brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 var(--ob-s2) var(--ob-s2);
+}
+.ob-ws-brand h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.ob-ws-brand span {
+  font-size: 11.5px;
+  color: var(--ob-muted);
+}
+
+.ob-ws-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ob-ws-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--ob-s2);
+  width: 100%;
+  padding: 8px var(--ob-s3);
+  border: 0;
+  border-radius: var(--ob-radius-sm);
+  background: transparent;
+  color: var(--ob-subtext);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-ws-nav-btn:hover {
+  background-color: var(--ob-surface-2);
+  color: var(--ob-text);
+}
+.ob-ws-nav-btn.is-active {
+  background-color: var(--ob-accent-soft);
+  color: var(--ob-accent);
+}
+
+.ob-ws-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ob-ws-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ob-s4);
+  padding: var(--ob-s4) var(--ob-s6);
+  border-bottom: 1px solid var(--ob-border);
+  flex-shrink: 0;
+}
+.ob-ws-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.ob-ws-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--ob-s6);
+}
+
+.ob-ws-container {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-s5);
+}
+
+/* Setting rows */
+.ob-section {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--ob-surface-2);
+  border: 1px solid var(--ob-border);
+  border-radius: var(--ob-radius);
+  overflow: hidden;
+}
+.ob-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ob-s5);
+  padding: var(--ob-s4) var(--ob-s5);
+  border-bottom: 1px solid var(--ob-border);
+}
+.ob-setting-row:last-child {
+  border-bottom: 0;
+}
+.ob-setting-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.ob-setting-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ob-text);
+}
+.ob-setting-desc {
+  font-size: 12.5px;
+  color: var(--ob-subtext);
+  line-height: 1.4;
+}
+
+/* Preset grid & authentic miniature previews */
+.ob-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: var(--ob-s4);
+}
+.ob-preset-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ob-s2);
+  padding: var(--ob-s3);
+  border-radius: var(--ob-radius);
+  background-color: var(--ob-surface-2);
+  border: 1px solid var(--ob-border);
+  cursor: pointer;
+  transition: border-color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-preset-card.is-active {
+  border-color: var(--ob-accent);
+  box-shadow: 0 0 0 1px var(--ob-accent);
+}
+.ob-preset-thumb {
+  height: 92px;
+  border-radius: var(--ob-radius-sm);
+  padding: 6px;
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  grid-template-rows: 1fr 16px;
+  gap: 5px;
+  box-sizing: border-box;
+}
+
+/* Analytics & History layouts */
+.ob-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: var(--ob-s3);
+}
+.ob-kpi {
+  padding: var(--ob-s4);
+  border-radius: var(--ob-radius);
+  background-color: var(--ob-surface-2);
+  border: 1px solid var(--ob-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ob-kpi-val {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ob-text);
+  font-variant-numeric: tabular-nums;
+}
+.ob-kpi-lbl {
+  font-size: 12px;
+  color: var(--ob-subtext);
+}
+.ob-kpi-delta {
+  font-size: 11.5px;
+  color: var(--ob-accent);
+}
+
+.ob-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--ob-s4);
+}
+
+.ob-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 120px;
+  padding-top: var(--ob-s2);
+}
+.ob-bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+.ob-bar-fill {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background-color: var(--ob-accent);
+}
+.ob-bar-lbl {
+  font-size: 10px;
+  color: var(--ob-muted);
+}
+
+.ob-heatmap {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 4px;
+}
+.ob-hm-col {
+  display: grid;
+  grid-template-rows: repeat(7, 14px);
+  gap: 4px;
+}
+.ob-hm-cell {
+  border-radius: 3px;
+  background-color: var(--ob-surface-3);
+}
+
+.ob-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ob-rank-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ob-s3);
+  padding: 8px var(--ob-s3);
+  border-radius: var(--ob-radius-sm);
+  background: transparent;
+  border: 0;
+  color: var(--ob-text);
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+.ob-rank-row:hover {
+  background-color: var(--ob-surface-3);
+}
+.ob-rank-num {
+  width: 24px;
+  font-size: 12px;
+  color: var(--ob-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* History table */
+.ob-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.ob-table th {
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ob-muted);
+  padding: var(--ob-s2) var(--ob-s3);
+  border-bottom: 1px solid var(--ob-border);
+}
+.ob-table td {
+  padding: var(--ob-s2) var(--ob-s3);
+  border-bottom: 1px solid var(--ob-border);
+  vertical-align: middle;
+}
+
+/* Command Palette */
+.ob-palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ob-z-palette);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 11vh;
+  background-color: rgba(0, 0, 0, 0.58);
+}
+.ob-palette {
+  width: min(620px, 92vw);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--ob-surface-1);
+  border: 1px solid var(--ob-border-strong);
+  border-radius: var(--ob-radius-lg);
+  box-shadow: var(--ob-shadow-lg);
+  overflow: hidden;
+}
+.ob-palette-input-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ob-s3);
+  padding: var(--ob-s3) var(--ob-s4);
+  border-bottom: 1px solid var(--ob-border);
+}
+.ob-palette-input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--ob-text);
+  font-size: 15px;
+  outline: none;
+}
+.ob-palette-list {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--ob-s2);
+}
+.ob-palette-cat {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ob-muted);
+  padding: var(--ob-s2) var(--ob-s3) 4px;
+}
+.ob-palette-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ob-s3);
+  width: 100%;
+  padding: 9px var(--ob-s3);
+  border: 0;
+  border-radius: var(--ob-radius-sm);
+  background: transparent;
+  color: var(--ob-text);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.ob-palette-item:hover,
+.ob-palette-item.is-selected {
+  background-color: var(--ob-accent-soft);
+  color: var(--ob-accent);
+}
+.ob-palette-item-lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ob-kbd {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background-color: var(--ob-surface-3);
+  border: 1px solid var(--ob-border-strong);
+  font-size: 11px;
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--ob-subtext);
+}
+
+@media (max-width: 820px) {
+  .ob-ws-sidebar {
+    width: 184px;
+    padding: var(--ob-s2);
+  }
+  .ob-setting-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

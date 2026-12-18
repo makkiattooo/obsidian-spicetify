@@ -1,24 +1,29 @@
 # Changelog
 
+## 5.0.0 — Intelligence & Unified Experience (2026-12-18)
+
+### Architecture & Tooling
+- Replaced the monolithic `theme.js` / `user.css` with a modular TypeScript (`src/`) and modular CSS (`styles/`) architecture compiled via `scripts/build.mjs` (`esbuild`).
+- Added centralized `Scope` lifecycle management (zero-leak disposal of listeners, timers, observers), `SpotifyPlatform` capability-checked adapter, `SELECTORS` fallback registry, and fault-isolated module startup.
+- Added configuration schema **v6** with automatic, backup-preserving migrations from schemas **v3, v4, and v5**.
+
+### Critical Runtime Fixes
+- **Window Chrome & Single-Click Navigation**: Enforced `-webkit-app-region: no-drag` on all topbar interactive containers and reserved `148px` clearance for native Windows minimize/maximize/close controls.
+- **Settings / Search Overlap**: Workspaces mount inside `.Root__main-view` and automatically dismiss on Spotify route changes, topbar/library navigation clicks, or typing in the search bar.
+- **Playback Center**: Rebuilt right sidebar (`Now Playing`, `Lyrics`, `Queue`) driven directly by `SpotifyPlatform` state with loading/empty/error states and one-click native Spotify panel fallback.
+- **Context Menus**: Fixed horizontal scrollbars via `overflow-x: hidden`, content-adaptive width, and viewport-safe `max-width`/`max-height`.
+- **Card Grids**: Scoped `--grid-gap` strictly to shelf/card containers without breaking unrelated Spotify grids.
+- **Cinematic 3.0 Clearance**: Added top-bar clearance (`46px` non-fullscreen) so controls never collide with native Windows window buttons.
+
+### New & Rebuilt Features
+- **Material Symbols Rounded**: Locally bundled 85 genuine Google Material Symbols Rounded glyphs (`FILL 0` & `FILL 1`) with zero external CDN requests.
+- **Playback Dock**: Complete 3-section rebuild with 5 genuinely distinct layouts (`floating`, `integrated`, `compact`, `expanded`, `minimal`), 44–56px primary play/pause control, and rAF-interpolated seek updates without full-dock rerenders.
+- **Cinematic Experience 3.0**: 6 display modes (`tv`, `lyrics`, `artwork`, `clock`, `nowplaying`, `ambient`), 6 background modes, TV-scale typography, real syllable highlighting when available, auto-hide idle controls, and fullscreen lifecycle support.
+- **Obsidian Intelligent Shuffle & Smart Queue**: 11 modes (including deterministic seeded testing, artist separation, graceful constraint relaxation, metadata-based Flow, and queue preview before applying).
+- **Local Listening History & Music Analytics**: IndexedDB (`obsidian-history`) event tracker excluding paused time and seeks, 10 time ranges, KPIs + period comparison, activity/hourly/weekday charts, 16-week calendar heatmap, drill-downs, Listening Goals, CSV/JSON export, and local Spotify Extended/Basic Streaming History JSON importer with overlap deduplication and cancellation.
+- **Playlist Intelligence**: Read-only duplicate detection (exact URI + normalized title/artist), artist/album distribution, diversity score, and local play insights.
+- **Sleep Timer, Focus Mode, Audio Profiles, Privacy Center, Diagnostics & Opt-in Profiler**.
+- **Complete `en-US` and `pl-PL` Localization** with `Intl` formatting and pluralization.
+
 ## 4.0.0 — Desktop Reimagined
-- **Architecture**: Refactored `theme.js` into 12 clean internal modules with `schemaVersion: 5` and automatic migration from `v3` and `v4`.
-- **Playback Dock**: Complete rebuild with 4 distinct layouts (`floating`, `integrated`, `compact`, `expanded`), configurable artwork size (`56–72px`), configurable play button (`44–52px`), artwork click actions, and consistent SVG iconography.
-- **Playback Center**: Added 3-tab right sidebar bar (`Now Playing`, `Lyrics`, `Queue`), inline synchronized lyrics panel, and configurable visibility of artist bio, credits, and related sections.
-- **Obsidian Library**: Improved artwork sizing across densities, configurable left/right sidebar widths, and optional podcast/audiobook visibility toggle.
-- **Cinematic Experience 2.0**: Added 4 display modes (`TV`, `Lyrics Only`, `Artwork Only`, `Minimal Clock`), 5 background modes (including true pure `#000000` AMOLED), dedicated playback dock with seek/volume/fullscreen, sync offset (`-2000ms` to `+2000ms`), race-condition-safe lyrics loading, and invisible scrollbars.
-- **Settings Workspace**: Expanded to 15 logical categories inside `.Root__main-view`, realistic miniature app preset previews, custom preset management, `.json` file import/export, collapsible advanced JSON editor, per-category reset, and confirmed full reset.
-- **Command Palette**: Added `Ctrl + K` quick command palette.
-- **Localization**: Complete `en-US` and natural `pl-PL` dictionaries with validated key parity.
-- **Grid Spacing**: Fixed touching quick-access and shelf cards across Home, Search, Library, and Marketplace (`14–16px` consistent gaps).
-
-## 3.1.0
-- Integrated settings view, `pl-PL`/`en-US` localization, and initial TV-inspired cinematic lyrics mode.
-
-## 3.0.0
-- Initial 8 presets, `theme.js` settings modal, and dynamic artwork color extraction.
-
-## 0.2.0
-- Floating playback bar, `Segoe UI Variable` typography, and CSS design tokens.
-
-## 0.1.0
-- Initial Obsidian OLED `#09090b` and ice-blue `#60a5fa` implementation.
+- Initial monolithic release with schema v5, basic settings workspace, and presets.
