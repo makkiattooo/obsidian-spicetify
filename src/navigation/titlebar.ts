@@ -21,7 +21,7 @@ export interface HitResult {
   label: string;
   rect: { x: number; y: number; w: number; h: number };
   ok: boolean;
-  reason?: "occluded" | "zero-size" | "drag-region";
+  reason?: "occluded" | "zero-size" | "drag-region" | "drag-override";
   occluder?: string;
 }
 
@@ -53,6 +53,7 @@ const appRegion = (el: Element): string => {
 /** Pure-ish audit: hit-tests the centre of each control. */
 export function auditControls(root: ParentNode, doc: Document = document): HitResult[] {
   const out: HitResult[] = [];
+  const all = [...root.querySelectorAll<HTMLElement>("*")];
   root.querySelectorAll<HTMLElement>(INTERACTIVE).forEach((el) => {
     const r = el.getBoundingClientRect();
     const label = el.getAttribute("aria-label") || el.getAttribute("data-testid") || describe(el);
@@ -68,6 +69,19 @@ export function auditControls(root: ParentNode, doc: Document = document): HitRe
     }
     if (appRegion(el) === "drag") {
       out.push({ label, rect, ok: false, reason: "drag-region" });
+      return;
+    }
+    // Chromium resolves overlapping regions in DOM order: a LATER drag element covering the control wins over its no-drag.
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const over = all.find((o) => {
+      if (o === el || o.contains(el) || el.contains(o) || !(el.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
+      if (appRegion(o) !== "drag") return false;
+      const b = o.getBoundingClientRect();
+      return cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom;
+    });
+    if (over) {
+      out.push({ label, rect, ok: false, reason: "drag-override", occluder: describe(over) });
       return;
     }
     out.push({ label, rect, ok: true });
@@ -155,6 +169,14 @@ export class TitlebarGuard {
     if (!nav) return (this.last = []);
     let results = auditControls(nav);
     if (repair) {
+      // A later full-width drag layer overriding controls (click-through layers only) is flipped to no-drag.
+      nav.querySelectorAll<HTMLElement>("*").forEach((o) => {
+        if (getComputedStyle(o).pointerEvents === "none" && appRegion(o) === "drag" && !o.classList.contains("ob-nodrag")) {
+          o.classList.add("ob-nodrag");
+          this.repaired++;
+        }
+      });
+      results = auditControls(nav);
       const bad = new Set(results.filter((r) => r.reason === "drag-region").map((r) => r.label));
       if (bad.size) {
         nav.querySelectorAll<HTMLElement>(INTERACTIVE).forEach((el) => {

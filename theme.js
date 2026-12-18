@@ -1263,7 +1263,7 @@
     leftSidebar: [".Root__nav-bar", "#Desktop_LeftSidebar_Id", "[data-testid='left-sidebar']"],
     rightSidebar: [".Root__right-sidebar"],
     nowPlayingBar: [".Root__now-playing-bar", "[data-testid='now-playing-bar']", "footer"],
-    connectButton: ["[data-testid='control-button-connect']", "[data-testid='devices-button']", ".main-nowPlayingBar-right button[aria-label*='onnect']", ".main-nowPlayingBar-right button[aria-label*='evice']"],
+    connectButton: ["[data-testid='control-button-connect']", "[data-testid='devices-button']", ".main-nowPlayingBar-right button[aria-label*='onnect']", ".main-nowPlayingBar-right button[aria-label*='evice']", ".main-nowPlayingBar-right button[aria-label*='urządzeni']", ".main-nowPlayingBar-right button[aria-label*='Podłącz']"],
     fullscreenButton: ["[data-testid='fullscreen-mode-button']", "button[data-testid*='fullscreen']"],
     miniplayerButton: ["[data-testid='pip-toggle-button']", "button[data-testid*='pip']"],
     searchInput: ["[data-testid='search-input']", "input[role='combobox'][type='search']", "form[role='search'] input"],
@@ -1484,6 +1484,7 @@
       if (P?.addEventListener) {
         const song = () => {
           this.lastQueueSig = "";
+          this.prefetchArtists();
           this.events.emit("song", this.snapshot());
           this.refreshQueue();
         };
@@ -1637,15 +1638,45 @@
       const id = trackId(uri);
       const hit = this.artistCache.get(id);
       if (hit) return hit;
+      const stored = this.storedArtistImages()[id];
+      if (stored) {
+        const ready = Promise.resolve(stored);
+        this.artistCache.set(id, ready);
+        return ready;
+      }
       const G = S()?.GraphQL;
       const p = !id || typeof G?.Request !== "function" || !G?.Definitions?.queryArtistOverview ? Promise.resolve("") : Promise.resolve(G.Request(G.Definitions.queryArtistOverview, { uri, locale: "", includePrerelease: true })).then((r) => {
         const src = r?.data?.artistUnion?.visuals?.avatarImage?.sources ?? [];
         const pick2 = [...src].sort((x, y) => (x?.width ?? 0) - (y?.width ?? 0)).find((i) => (i?.width ?? 0) >= 160) ?? src[0];
-        return safeImageUrl(pick2?.url ?? "");
+        const url = safeImageUrl(pick2?.url ?? "");
+        if (url) this.rememberArtistImage(id, url);
+        return url;
       }).catch(() => "");
       if (this.artistCache.size > 80) this.artistCache.delete(this.artistCache.keys().next().value);
       this.artistCache.set(id, p);
       return p;
+    }
+    storedArtistImages() {
+      try {
+        return JSON.parse(localStorage.getItem("obsidian:artist-img") || "{}") || {};
+      } catch {
+        return {};
+      }
+    }
+    /** Persist image URLs (not tokens) so portraits show instantly next time; bounded to 200 entries. */
+    rememberArtistImage(id, url) {
+      try {
+        const all = this.storedArtistImages();
+        all[id] = url;
+        const keys = Object.keys(all);
+        for (const k of keys.slice(0, Math.max(0, keys.length - 200))) delete all[k];
+        localStorage.setItem("obsidian:artist-img", JSON.stringify(all));
+      } catch {
+      }
+    }
+    /** Warm the cache for the current track's artists so the Playback Center never waits on the network. */
+    prefetchArtists() {
+      for (const a of this.snapshot().track?.artists ?? []) if (a.uri) void this.artistImage(a.uri);
     }
     /* ---------------- queue ---------------- */
     queue() {
@@ -3839,7 +3870,8 @@
         } catch {
         }
       }
-      const labels = this.known.length ? this.known : opts.map((o) => this.labelOf(o));
+      const rank = (l) => /playlist|playlis/i.test(l) ? 0 : /album/i.test(l) ? 1 : /wykonaw|artist/i.test(l) ? 2 : 3;
+      const labels = [...this.known.length ? this.known : opts.map((o) => this.labelOf(o))].sort((a, b) => rank(a) - rank(b));
       const activeLabel = opts.find((o) => this.checkedOf(o));
       const active = activeLabel ? this.labelOf(activeLabel) : "";
       const sig = `${labels.join("|")}#${active}`;
@@ -3881,6 +3913,7 @@
   };
   function auditControls(root, doc = document) {
     const out = [];
+    const all = [...root.querySelectorAll("*")];
     root.querySelectorAll(INTERACTIVE).forEach((el) => {
       const r = el.getBoundingClientRect();
       const label = el.getAttribute("aria-label") || el.getAttribute("data-testid") || describe(el);
@@ -3896,6 +3929,18 @@
       }
       if (appRegion(el) === "drag") {
         out.push({ label, rect, ok: false, reason: "drag-region" });
+        return;
+      }
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const over = all.find((o) => {
+        if (o === el || o.contains(el) || el.contains(o) || !(el.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
+        if (appRegion(o) !== "drag") return false;
+        const b = o.getBoundingClientRect();
+        return cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom;
+      });
+      if (over) {
+        out.push({ label, rect, ok: false, reason: "drag-override", occluder: describe(over) });
         return;
       }
       out.push({ label, rect, ok: true });
@@ -3979,6 +4024,13 @@
       if (!nav) return this.last = [];
       let results = auditControls(nav);
       if (repair) {
+        nav.querySelectorAll("*").forEach((o) => {
+          if (getComputedStyle(o).pointerEvents === "none" && appRegion(o) === "drag" && !o.classList.contains("ob-nodrag")) {
+            o.classList.add("ob-nodrag");
+            this.repaired++;
+          }
+        });
+        results = auditControls(nav);
         const bad = new Set(results.filter((r) => r.reason === "drag-region").map((r) => r.label));
         if (bad.size) {
           nav.querySelectorAll(INTERACTIVE).forEach((el) => {
@@ -4954,14 +5006,11 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       this.scope.add(this.platform.events.on("queue", () => {
         if (this.activeTab === "queue" || this.activeTab === "now") this.renderActive();
       }));
-      if (!this.root && this.store.get().centerEnabled) {
-        let tries = 0;
-        const stop = this.scope.interval(() => {
-          this.syncMount();
-          tries++;
-          if (this.root || tries >= 25) stop();
-        }, 350);
-      }
+      this.scope.interval(() => {
+        if (!this.store.get().centerEnabled || this.mounting) return;
+        const host = q("rightSidebar");
+        if (host && (!this.root || !this.root.isConnected || this.root.parentNode !== host)) this.syncMount();
+      }, 1500);
       this.scope.timeout(() => {
         if (this.root && !this.nativeMode) {
           this.platform.refreshQueue().catch(() => {

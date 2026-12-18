@@ -225,3 +225,9 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-entityHeader-withBackgroundImage > * { position: relative; z-index: 1; }
 .main-entityHeader-withBackgroundImage .main-entityHeader-title,
 .main-entityHeader-withBackgroundImage h1 { font-size: clamp(44px, 5.4vw, 84px) !important; line-height: 1 !important; letter-spacing: -0.03em; text-shadow: 0 2px 24px rgba(0,0,0,.45); }
+
+/* Action bar (play / shuffle / download ...) uses the SAME flat tint as the title block; the list below stays neutral */
+.main-actionBarBackground-background {
+  background-image: none !important;
+  background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)) !important;
+}

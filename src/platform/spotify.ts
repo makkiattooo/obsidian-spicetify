@@ -118,6 +118,7 @@ export class SpotifyPlatform {
     if (P?.addEventListener) {
       const song = () => {
         this.lastQueueSig = "";
+        this.prefetchArtists();
         this.events.emit("song", this.snapshot());
         this.refreshQueue();
       };
@@ -280,6 +281,12 @@ export class SpotifyPlatform {
     const id = trackId(uri);
     const hit = this.artistCache.get(id);
     if (hit) return hit;
+    const stored = this.storedArtistImages()[id];
+    if (stored) {
+      const ready = Promise.resolve(stored);
+      this.artistCache.set(id, ready);
+      return ready;
+    }
     const G = S()?.GraphQL;
     const p: Promise<string> = !id || typeof G?.Request !== "function" || !G?.Definitions?.queryArtistOverview
       ? Promise.resolve("")
@@ -287,12 +294,38 @@ export class SpotifyPlatform {
           .then((r: any) => {
             const src: any[] = r?.data?.artistUnion?.visuals?.avatarImage?.sources ?? [];
             const pick = [...src].sort((x, y) => (x?.width ?? 0) - (y?.width ?? 0)).find((i) => (i?.width ?? 0) >= 160) ?? src[0];
-            return safeImageUrl(pick?.url ?? "");
+            const url = safeImageUrl(pick?.url ?? "");
+            if (url) this.rememberArtistImage(id, url);
+            return url;
           })
           .catch(() => "");
     if (this.artistCache.size > 80) this.artistCache.delete(this.artistCache.keys().next().value as string);
     this.artistCache.set(id, p);
     return p;
+  }
+
+  private storedArtistImages(): Record<string, string> {
+    try {
+      return JSON.parse(localStorage.getItem("obsidian:artist-img") || "{}") || {};
+    } catch {
+      return {};
+    }
+  }
+  /** Persist image URLs (not tokens) so portraits show instantly next time; bounded to 200 entries. */
+  private rememberArtistImage(id: string, url: string): void {
+    try {
+      const all = this.storedArtistImages();
+      all[id] = url;
+      const keys = Object.keys(all);
+      for (const k of keys.slice(0, Math.max(0, keys.length - 200))) delete all[k];
+      localStorage.setItem("obsidian:artist-img", JSON.stringify(all));
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  /** Warm the cache for the current track's artists so the Playback Center never waits on the network. */
+  prefetchArtists(): void {
+    for (const a of this.snapshot().track?.artists ?? []) if (a.uri) void this.artistImage(a.uri);
   }
 
   /* ---------------- queue ---------------- */

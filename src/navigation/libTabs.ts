@@ -101,7 +101,8 @@ export class LibraryTabs {
       this.known = opts.map((o) => this.labelOf(o));
       try { localStorage.setItem("obsidian:lib-tabs", JSON.stringify(this.known)); } catch { /* storage unavailable */ }
     }
-    const labels = this.known.length ? this.known : opts.map((o) => this.labelOf(o));
+    const rank = (l: string) => (/playlist|playlis/i.test(l) ? 0 : /album/i.test(l) ? 1 : /wykonaw|artist/i.test(l) ? 2 : 3);
+    const labels = [...(this.known.length ? this.known : opts.map((o) => this.labelOf(o)))].sort((a, b) => rank(a) - rank(b));
     const activeLabel = opts.find((o) => this.checkedOf(o));
     const active = activeLabel ? this.labelOf(activeLabel) : "";
     const sig = `${labels.join("|")}#${active}`;

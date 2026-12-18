@@ -9,7 +9,7 @@ export const SELECTORS = {
   leftSidebar: [".Root__nav-bar", "#Desktop_LeftSidebar_Id", "[data-testid='left-sidebar']"],
   rightSidebar: [".Root__right-sidebar"],
   nowPlayingBar: [".Root__now-playing-bar", "[data-testid='now-playing-bar']", "footer"],
-  connectButton: ["[data-testid='control-button-connect']", "[data-testid='devices-button']", ".main-nowPlayingBar-right button[aria-label*='onnect']", ".main-nowPlayingBar-right button[aria-label*='evice']"],
+  connectButton: ["[data-testid='control-button-connect']", "[data-testid='devices-button']", ".main-nowPlayingBar-right button[aria-label*='onnect']", ".main-nowPlayingBar-right button[aria-label*='evice']", ".main-nowPlayingBar-right button[aria-label*='urządzeni']", ".main-nowPlayingBar-right button[aria-label*='Podłącz']"],
   fullscreenButton: ["[data-testid='fullscreen-mode-button']", "button[data-testid*='fullscreen']"],
   miniplayerButton: ["[data-testid='pip-toggle-button']", "button[data-testid*='pip']"],
   searchInput: ["[data-testid='search-input']", "input[role='combobox'][type='search']", "form[role='search'] input"],

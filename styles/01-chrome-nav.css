@@ -160,6 +160,10 @@ html.ob-focus-mode .Root__right-sidebar:hover {
    every control to its left/right - verified with elementFromPoint at runtime.) */
 .main-globalNav-searchSection {
   pointer-events: none;
+  /* Chromium resolves overlapping app regions in DOM order: this full-width layer comes AFTER the
+     back/forward/marketplace buttons, so a "drag" here overrides their no-drag and the OS swallows
+     the click. It must be no-drag; window dragging is provided by Spotify's own .body-drag-top. */
+  -webkit-app-region: no-drag;
 }
 .main-globalNav-searchContainer {
   pointer-events: auto;

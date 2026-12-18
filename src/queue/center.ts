@@ -84,15 +84,13 @@ export class PlaybackCenter {
       if (this.activeTab === "queue" || this.activeTab === "now") this.renderActive();
     }));
 
-    // Bounded startup mount & initial async track/queue hydration
-    if (!this.root && this.store.get().centerEnabled) {
-      let tries = 0;
-      const stop = this.scope.interval(() => {
-        this.syncMount();
-        tries++;
-        if (this.root || tries >= 25) stop();
-      }, 350);
-    }
+    // Watchdog: Spotify creates/destroys .Root__right-sidebar (and remounts it) at its own pace, so a bounded
+    // startup retry left the panel missing "sometimes". A 1.5s identity check is cheap (no DOM scan unless detached).
+    this.scope.interval(() => {
+      if (!this.store.get().centerEnabled || this.mounting) return;
+      const host = q("rightSidebar");
+      if (host && (!this.root || !this.root.isConnected || this.root.parentNode !== host)) this.syncMount();
+    }, 1500);
     this.scope.timeout(() => {
       if (this.root && !this.nativeMode) {
         this.platform.refreshQueue().catch(() => {});

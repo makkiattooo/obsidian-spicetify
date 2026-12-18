@@ -476,6 +476,10 @@ html.ob-focus-mode .Root__right-sidebar:hover {
    every control to its left/right - verified with elementFromPoint at runtime.) */
 .main-globalNav-searchSection {
   pointer-events: none;
+  /* Chromium resolves overlapping app regions in DOM order: this full-width layer comes AFTER the
+     back/forward/marketplace buttons, so a "drag" here overrides their no-drag and the OS swallows
+     the click. It must be no-drag; window dragging is provided by Spotify's own .body-drag-top. */
+  -webkit-app-region: no-drag;
 }
 .main-globalNav-searchContainer {
   pointer-events: auto;
@@ -834,6 +838,12 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
 .main-entityHeader-withBackgroundImage > * { position: relative; z-index: 1; }
 .main-entityHeader-withBackgroundImage .main-entityHeader-title,
 .main-entityHeader-withBackgroundImage h1 { font-size: clamp(44px, 5.4vw, 84px) !important; line-height: 1 !important; letter-spacing: -0.03em; text-shadow: 0 2px 24px rgba(0,0,0,.45); }
+
+/* Action bar (play / shuffle / download ...) uses the SAME flat tint as the title block; the list below stays neutral */
+.main-actionBarBackground-background {
+  background-image: none !important;
+  background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)) !important;
+}
 
 /* ---- 04-menus-controls.css ---- */
 /*
@@ -1555,6 +1565,9 @@ html[data-ob-progress="pill"] .ob-seek {
   .ob-dock { grid-template-columns: 1fr auto; grid-template-rows: auto auto; row-gap: var(--ob-s2); height: auto; }
   .ob-dock-center { grid-column: 1 / -1; grid-row: 2; }
 }
+.ob-dock { padding-block: 10px; }
+.ob-dock-center { padding-bottom: 2px; }
+.ob-dock-center .ob-dock-timeline { margin-top: 2px; }
 
 /* ---- 06-center.css ---- */
 /* Obsidian Playback Center (Right Sidebar) */
