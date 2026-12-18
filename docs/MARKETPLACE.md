@@ -1,0 +1,33 @@
+# Spicetify Marketplace readiness
+
+Checked against the official wiki page "Publishing to Marketplace" (https://github.com/spicetify/marketplace/wiki/Publishing-to-Marketplace) on the release date.
+
+## Requirements and status
+
+| Requirement (from the wiki) | Status |
+|---|---|
+| Public GitHub repository | **Pending** (repository not published yet) |
+| Repository topic `spicetify-themes` | **Pending**: add it when the repository is created |
+| `manifest.json` in the root with theme keys `name`, `description`, `preview`, `usercss`, `schemes`, `readme` (all required); optional `include`, `branch`, `authors`, `tags` | **Done**. `manifest.json` uses only these keys (`scripts/verify.mjs` enforces it) |
+| `preview`: image path relative to the repository root | **Done**: `docs/screenshots/preview.png` (a screenshot of the running theme) |
+| `usercss` / `schemes` | **Done**: `user.css`, `color.ini` (scheme `[Obsidian]`, all standard keys) |
+| `include`: array of extension URLs ("GitHub RAW links will **not** work, use GitHub Pages URL") | **Pending, see below** |
+| `authors` (optional; repository owner is used when absent) | Omitted on purpose |
+
+## `theme.js` and `include`
+
+Obsidian's behaviour (layout engine, Playback Center, cinematic mode…) lives in `theme.js`, which Spicetify injects when `inject_theme_js 1`. Marketplace can only fetch extra JavaScript through the manifest's `include` array of **absolute URLs**, and it states that GitHub raw links do not work. So, once the repository exists:
+
+1. Enable GitHub Pages for the repository (branch `main`, folder `/`).
+2. Add to `manifest.json`: `"include": ["https://<owner>.github.io/<repo>/theme.js"]`.
+3. Confirm the URL serves `theme.js` with a JavaScript content type, then submit.
+
+Without `include`, a Marketplace install would apply only the CSS and color scheme (no Playback Center, cinematic mode, layout engine, etc.), so do not submit before this is done and tested. The manifest in this repository intentionally omits `include` because the final URL is unknown; it cannot be filled in without inventing it.
+
+## Fonts
+
+The font is embedded in `user.css` (data URI), so a Marketplace install that downloads only `user.css`, `color.ini` and the `include` scripts still has Cascadia Code, with no external font request.
+
+## Not done on purpose
+
+The project has not been submitted to Marketplace and no pull request was made.

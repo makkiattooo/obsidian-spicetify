@@ -1,23 +1,18 @@
 # Testing & Verification Guide
 
-## Automated Verification
-
-Run the full automated suite:
+## Automated verification
 
 ```powershell
-npm run typecheck
-npm test
-npm run build
+npm run check     # typecheck + unit/integration tests + production build + release verification
+npm run verify    # release verification only (see below)
+npm run dist      # build, verify and package dist/obsidian-<version>.zip
 ```
 
-### Coverage Summary
-- **Unit tests (`tests/unit/`)**:
-  - `config.test.ts`: schema validation, clamping, enum rejection, `v3`/`v4`/`v5` → `v6` migrations, unknown field preservation, backup & corruption recovery, day/night & system preset resolution, per-category reset, `ConfigStore` diffing.
-  - `i18n-color-format.test.ts`: 100% key parity between `en-US` and `pl-PL`, Polish & English pluralization, WCAG contrast & dominant color extraction, time/duration formatting, shortcut parsing & Spotify conflict detection, fuzzy search, DOM text/URL sanitization, lyrics parsing & synchronization & instrumental detection.
-  - `shuffle-intel.test.ts`: all 11 Intelligent Shuffle modes, seeded determinism, artist separation, graceful constraint relaxation on small sets, 5,000-track performance benchmark (< 250ms), Playlist Intelligence duplicate detection, Queue analysis.
-  - `history-analytics.test.ts`: `ListenTracker` (paused time & seek jumps excluded, completion/skip thresholds), `aggregate` single-pass metrics & Shannon diversity, CSV RFC 4180 + formula-injection neutralization, Spotify Extended & Basic Streaming History importer, overlap deduplication, `AbortSignal` cancellation, 20,000-record import benchmark.
-- **Integration tests (`tests/integration/runtime.test.ts`)**:
-  - Full `ObsidianApp` lifecycle against a representative DOM harness and mocked `Spicetify` runtime: Chrome/Dock/Center mounting with real track, queue, and lyrics data; automatic Settings dismissal on route change and search input; Cinematic & Command Palette lifecycle; live preset & language switching; repeated init/dispose zero-leak check (`counters.listeners === 0`, `counters.timers === 0`, `counters.observers === 0`); graceful degradation when `Spicetify` is unavailable.
+- **Unit tests (`tests/unit/`)**: configuration validation and migrations (v3–v7), i18n key parity, color/format helpers, Intelligent Shuffle, queue model (current vs. next, repeated tracks), layout geometry (including the icon rail), history tracker/importer, 5.3/6.0 configuration fields.
+- **Integration tests (`tests/integration/runtime.test.ts`)**: the full application lifecycle against a DOM harness and a mocked `Spicetify`: mounting, workspace dismissal, Cinematic and command palette lifecycle, live preset/language switching, repeated init/dispose without leaked listeners, timers or observers, graceful behaviour when Spicetify APIs are missing.
+- **Release verification (`scripts/verify.mjs`)**: version sync (package, lockfile, runtime constant, bundle banners, changelog), Spicetify Marketplace manifest schema, `color.ini` keys, bundled font integrity (pinned SHA-256 of the official file, byte-for-byte embedding in `user.css`, license present), no external `url()`/`@import` in `user.css`, `theme.js` network hosts within the allow-list, no `eval`, no personal paths in tracked files.
+
+Mocked tests do not replace verification inside Spotify.
 
 ## Manual Spotify Desktop Runtime Verification Checklist
 

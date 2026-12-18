@@ -4,7 +4,7 @@
  * Spotify's own filter state stay authoritative. Native chips are visually hidden, not removed.
  */
 import { h } from "../core/dom.ts";
-import { Scope } from "../core/lifecycle.ts";
+import { Scope, counters } from "../core/lifecycle.ts";
 import { q } from "../platform/selectors.ts";
 import { t } from "../i18n/index.ts";
 
@@ -16,7 +16,8 @@ export class LibraryTabs {
   private strip: HTMLElement | null = null;
   private raf = 0;
   private sig = "";
-  private observed = new WeakSet<Element>();
+  private mo: MutationObserver | null = null;
+  private moHolder: Element | null = null;
 
   init(): void {
     if (typeof document === "undefined") return;
@@ -47,8 +48,14 @@ export class LibraryTabs {
     }
     this.sync(true);
     // Scoped: chip container only (Spotify re-renders chips on filter changes / library updates).
-    if (!this.observed.has(holder)) this.scope.observe(holder, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-checked", "aria-pressed", "class"] }, () => this.schedule());
-    this.observed.add(holder);
+    if (this.moHolder !== holder) {
+      // Spotify replaced the chip strip: release the observer on the detached one instead of stacking observers.
+      this.releaseObserver();
+      this.mo = new MutationObserver(() => this.schedule());
+      this.mo.observe(holder, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-checked", "aria-pressed", "class"] });
+      this.moHolder = holder;
+      counters.observers++;
+    }
     return true;
   }
 
@@ -118,7 +125,16 @@ export class LibraryTabs {
     }
   }
 
+  private releaseObserver(): void {
+    if (!this.mo) return;
+    this.mo.disconnect();
+    this.mo = null;
+    this.moHolder = null;
+    counters.observers--;
+  }
+
   dispose(): void {
+    this.releaseObserver();
     if (this.raf) cancelAnimationFrame(this.raf);
     this.bar?.remove();
     this.strip?.classList.remove("ob-native-chips");

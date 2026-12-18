@@ -403,11 +403,12 @@ export const pl: Record<string, string> = {
   center_drop_none: "Nie ma czego dodać z tego elementu",
   center_drop_added: "Dodano do kolejki: {n}",
   center_drop_failed: "Nie udało się dodać do kolejki",
-  s_typography_desc: "Każda czcionka jest pokazana tak, jak wygląda. Czcionki Google pobierają się z Google po wybraniu (albo po otwarciu tej listy, żeby pokazać podgląd).",
+  s_typography_desc: "Każda czcionka jest pokazana tak, jak wygląda. Czcionki Google pobierają się z Google dopiero po wybraniu jednej, wklejeniu linku albo kliknięciu „Pokaż podglądy”.",
   fonts_group_system: "Zainstalowane na tym komputerze",
   fonts_group_google: "Google Fonts (pobierane online)",
   fonts_invalid: "Nie udało się odczytać czcionki. Użyj linku z fonts.google.com lub nazwy czcionki.",
   fonts_default: "domyślna Obsidian",
+  fonts_load_previews: "Pokaż podglądy (pobiera z Google Fonts)",
   settings_search: "Szukaj w ustawieniach…",
   settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
   settings_reset_cat: "Resetuj sekcję",
@@ -632,6 +633,8 @@ export const pl: Record<string, string> = {
   diag_profiling_off: "Włącz profilowanie w ustawieniach Wydajności, aby rejestrować metryki klatek i długich zadań.",
 
   // About
-  about_desc: "Spójne, responsywne doświadczenie Spotify Desktop dla Spicetify z jednolitym systemem designu, Material Symbols Rounded, skalowalnymi i zamiennymi panelami bocznymi, jednorzędowym dokiem odtwarzania, Centrum odtwarzania, Inteligentnym Shuffle i trybem kinowym.",
-  about_licenses: "Licencja MIT · Material Symbols Rounded by Google (Apache-2.0)",
+  about_desc: "Obsidian to konfigurowalne środowisko Spotify Desktop dla Spicetify: adaptacyjne układy, dopracowane sterowanie odtwarzaniem, immersyjne tryby kinowe, inteligentny shuffle, lokalna historia odsłuchów i rozbudowana personalizacja wyglądu.",
+  about_tagline: "Spotify, odmienione.",
+  about_disclaimer: "Publiczna beta — mogą zdarzać się niedoróbki. Obsidian jest nieoficjalną modyfikacją i nie jest powiązany ze Spotify, Microsoft ani Spicetify.",
+  about_licenses: "Licencja MIT · Cascadia Code © Microsoft (SIL OFL 1.1) · Material Symbols Rounded by Google (Apache-2.0)",
 };

@@ -389,11 +389,12 @@ export const en: Record<string, string> = {
   center_drop_none: "Nothing to add from this item",
   center_drop_added: "Added to queue: {n}",
   center_drop_failed: "Could not add to queue",
-  s_typography_desc: "Each font is shown as it looks. Google fonts are downloaded from Google when you pick one (or open this list for previews).",
+  s_typography_desc: "Each font is shown as it looks. Google fonts are only downloaded from Google when you pick one, paste a link or choose “Show previews”.",
   fonts_group_system: "Installed on this computer",
   fonts_group_google: "Google Fonts (downloaded online)",
   fonts_invalid: "Could not read that font. Use a fonts.google.com link or a font name.",
   fonts_default: "Obsidian default",
+  fonts_load_previews: "Show previews (loads Google Fonts)",
   settings_search: "Search settings…",
   settings_no_results: "No settings match your search.",
   settings_reset_cat: "Reset section",
@@ -618,6 +619,8 @@ export const en: Record<string, string> = {
   diag_profiling_off: "Enable Performance Profiling in Performance settings to record frame & long-task metrics.",
 
   // About
-  about_desc: "Cohesive, responsive Spotify Desktop experience for Spicetify with unified design system, Material Symbols Rounded, resizable & swappable sidebars, single-row Playback Dock, Playback Center, Intelligent Shuffle and Cinematic Mode.",
-  about_licenses: "MIT License · Material Symbols Rounded by Google (Apache-2.0)",
+  about_desc: "Obsidian is a customizable Spotify Desktop experience built for Spicetify, featuring adaptive layouts, refined playback controls, immersive cinematic modes, intelligent shuffle, local listening history and extensive appearance customization.",
+  about_tagline: "Spotify, reimagined.",
+  about_disclaimer: "Public beta — expect rough edges. Obsidian is an unofficial modification and is not affiliated with or endorsed by Spotify, Microsoft or Spicetify.",
+  about_licenses: "MIT License · Cascadia Code © Microsoft (SIL OFL 1.1) · Material Symbols Rounded by Google (Apache-2.0)",
 };

@@ -1,5 +1,5 @@
 /**
- * Obsidian 5.1.0 Settings Workspace.
+ * Obsidian Settings Workspace.
  * Includes Layout & Sidebars controls (swap, collapse, widths, reset),
  * custom Obsidian Dropdowns, no Music Statistics clutter.
  */
@@ -210,10 +210,9 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
           cur ? `"${cur}", sans-serif` : "",
           [
             { title: t("fonts_group_system"), items: [{ label: t("opt_system_font"), family: FONT_SYSTEM, active: cur === "", onSelect: pick(null) }, ...INSTALLED_FONTS.map(item)] },
-            { title: t("fonts_group_google"), items: GOOGLE_FONTS.map(item) },
+            { title: t("fonts_group_google"), items: [{ label: t("fonts_load_previews"), family: "", active: false, keepOpen: true, onSelect: () => { loadGooglePreviews(); } }, ...GOOGLE_FONTS.map(item)] },
           ],
           t("s_typography"),
-          loadGooglePreviews,
         );
       } },
       { cat: "typography", label: t("s_customFont"), desc: t("s_customFont_desc"), render: () => TextField(c.fontCssUrl ? c.fontFamily : c.customFont, "https://fonts.google.com/specimen/Poppins", (v) => {
@@ -556,7 +555,9 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
         h("div", { class: "ob-card", style: "display:flex;flex-direction:column;gap:8px" },
           h("h2", { style: "margin:0;font-size:22px" }, `${t("app_name")} ${VERSION}`),
           h("span", { class: "ob-badge is-accent", style: "align-self:flex-start" }, RELEASE_NAME),
+          h("p", { style: "margin:0;font-weight:600" }, t("about_tagline")),
           h("p", { style: "margin:4px 0;color:var(--ob-subtext);line-height:1.5" }, t("about_desc")),
+          h("p", { style: "margin:4px 0;color:var(--ob-subtext);line-height:1.5;font-size:12.5px" }, t("about_disclaimer")),
           h("div", { style: "font-size:12px;color:var(--ob-muted)" }, t("about_licenses")),
         ),
       );

@@ -1,5 +1,5 @@
 /**
- * Obsidian 5.1.0 — Main Application Orchestrator.
+ * Obsidian — Main Application Orchestrator.
  * Connects ThemeEngine, LayoutEngine, ChromeController, PlaybackDock,
  * PlaybackCenter, CinematicView, CommandPalette, HistoryService, and Settings.
  */

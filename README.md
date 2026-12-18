@@ -1,45 +1,109 @@
-# Obsidian 5.1.1 — Layout Engine Recovery
+<h1 align="center">Obsidian</h1>
+<p align="center"><strong>Spotify, reimagined.</strong></p>
+<p align="center">A customizable Spotify Desktop experience for <a href="https://spicetify.app">Spicetify</a>.<br>Public beta · <code>6.0.0-beta.1</code></p>
 
-A cohesive, responsive Spotify Desktop experience for **Spicetify 2.46.7** on Windows 11, focused on layout stability, native compatibility, and refined visual craft.
+<p align="center"><img src="docs/screenshots/preview.png" alt="Obsidian cinematic Now Playing mode" width="720"></p>
 
-## Key Capabilities
-- **Authoritative Responsive Layout Engine**: Resizable, collapsible, and swappable Left Library & Right Playback Center sidebars (`grid-template-areas` without reparenting Spotify's React tree), automatic responsive collapse on narrow windows, and one-click layout reset.
-- **Compact Single-Row Playback Dock**: ~72–76px vertically centered bar (`Artwork | Metadata | Save | Shuffle | Prev | Play/Pause | Next | Repeat | Elapsed | Seek | Duration | Compact Volume | Utilities + Overflow Menu`), zero glowing borders, smooth rAF timeline updates.
-- **Repaired Playback Center**: Synchronized Now Playing, Lyrics, and Queue tabs (with async `PlayerAPI.getQueue()` fallback, explicit empty/error states, one-click native Spotify panel toggle, swap, cinematic, and collapse controls).
-- **Reliable Workspace Lifecycle**: Custom workspaces (Settings, Listening History) close immediately on Home click (even when already on `/`), Back/Forward, Search focus/input, Library clicks, Escape, or Close button.
-- **Unified Component System & Material Symbols Rounded**: 91 locally bundled official Material Symbols Rounded glyphs (zero external CDN), custom accessible Dropdowns (replacing native `<select>` popups), switches, sliders, and scrollbar-free context menus.
-- **Restored Home & Cohesive Artist/Album/Playlist Pages**: Tonal card hierarchy, consistent 12–16px spacing, preserved native virtualization and interactions.
-- **Cinematic Mode, Intelligent Shuffle, Playlist Intelligence, Local Listening History (IndexedDB), Sleep Timer, Focus Mode, Audio Profiles, Privacy Center, Diagnostics, and full `pl-PL` / `en-US` localization**.
+> **Public beta.** Obsidian works day to day on the setup it was developed on (see [Compatibility](#compatibility)), but it has had a limited test audience and Spotify changes its desktop app without notice. Expect rough edges and please [report them](#reporting-bugs).
 
-## Installation (Spicetify)
+Obsidian is a theme and enhancement layer for Spotify Desktop, installed through Spicetify. It is **not** an independent streaming client: Spotify's own player, account and catalogue are used unchanged. Obsidian is an unofficial modification and is not affiliated with, endorsed by or sponsored by Spotify, Microsoft or Spicetify.
+
+## Features
+
+- **Adaptive layout.** Resizable, collapsible and swappable sidebars with snapping, pull-to-collapse, optional full-height columns and a library rail that follows Spotify's own collapse.
+- **Playback dock and Playback Center.** A three-region transport bar, plus a side panel with Now Playing, synchronized Lyrics and Queue. Artist and album facts come from Spotify's own metadata and are shown only when Spotify provides them.
+- **Cinematic mode.** Full-screen TV, Lyrics, Artwork, Clock, Now Playing and Ambient screens, AMOLED or blurred-artwork backgrounds, auto-hiding controls and a floating control bar.
+- **Intelligent Shuffle and Playlist Intelligence.** Previewable shuffle strategies that only touch your queue when you click apply; duplicate and statistics analysis of a playlist.
+- **Local listening history.** Optional, stored only on your computer; exportable and deletable.
+- **Focus mode, sleep timer, mini player** (Picture-in-Picture), Spotify Connect device picker, command palette (`Ctrl+K`).
+- **Customization.** Presets (including light and AMOLED), custom colors and presets, typography, density, header styles, keyboard shortcuts, English and Polish interface, settings import/export.
+- **Cascadia Code** is the default typeface and ships with the theme (see [Fonts](#fonts)).
+
+Default shortcuts: `Ctrl+K` command palette · `Alt+O` settings · `Alt+L` cinematic · `Alt+P` Playback Center · `Alt+F` focus · `Alt+H` history · `Alt+S` shuffle preview.
+
+## Screenshots
+
+| Cinematic clock | Playback Center | Settings |
+|---|---|---|
+| <img src="docs/screenshots/cinematic-clock.png" width="260"> | <img src="docs/screenshots/playback-center.png" width="130"> | <img src="docs/screenshots/settings.png" width="260"> |
+
+Screenshots were taken from the running application (Polish interface). More are welcome via issues.
+
+## Requirements
+
+- Spotify Desktop installed the normal way (not the Microsoft Store build) and **Spicetify already installed and working** (`spicetify backup apply` run at least once). See the [Spicetify installation guide](https://spicetify.app/docs/getting-started).
+- Windows 11 is the only platform Obsidian has been tested on.
+
+## Installation (Windows, PowerShell)
+
+1. Download `obsidian-6.0.0-beta.1.zip` from the **Releases** page of this repository and extract it.
+2. In PowerShell, from the extracted folder:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+   .\install.ps1
+   ```
+
+   The script copies the theme to `<Spicetify user data>\Themes\Obsidian`, runs `spicetify config current_theme Obsidian color_scheme Obsidian inject_css 1 replace_colors 1 inject_theme_js 1` and then `spicetify backup apply`. An existing `Obsidian` folder is **moved** to `Obsidian.backup-<timestamp>`, never deleted. Use `-WhatIf` to preview, `-NoApply` to skip applying.
+
+Manual installation (any platform Spicetify supports; only Windows has been tested): copy `user.css`, `theme.js`, `color.ini` and `manifest.json` into `Themes/Obsidian` inside the folder printed by `spicetify path userdata`, then run
 
 ```powershell
-spicetify config current_theme Obsidian
-spicetify config color_scheme Obsidian
-spicetify config inject_theme_js 1
-spicetify apply
+spicetify config current_theme Obsidian color_scheme Obsidian inject_css 1 replace_colors 1 inject_theme_js 1
+spicetify backup apply
 ```
 
-## Build & Test from Source
+Obsidian does not require Node.js or npm. Marketplace installation is planned after the beta; see `docs/MARKETPLACE.md`.
+
+## Updating
+
+Download the newer release and run `install.ps1` again. Your settings, custom presets and listening history live in Spotify's own storage (see [Privacy](#privacy)) and are kept; older configuration versions are migrated automatically, with a backup copy.
+
+## Uninstalling and recovery
 
 ```powershell
-npm ci
-npm run typecheck
-npm test
-npm run build
+.\uninstall.ps1 -WhatIf     # preview
+.\uninstall.ps1             # switch to the default Spicetify theme and re-apply
+.\uninstall.ps1 -Restore    # spicetify restore: stock Spotify
+.\uninstall.ps1 -RemoveFiles   # also move Themes\Obsidian aside (never deleted)
 ```
 
-## Rollback
+If Spotify misbehaves after an update, run `spicetify restore` and then `spicetify backup apply`. To remove Obsidian's stored data see [Privacy](#privacy).
 
-Git checkpoints are available locally (`v5.0.0-archive`, `v4.0.0-baseline`), and previous configurations are backed up in `localStorage` under `obsidian:config:backup`.
+## Compatibility
 
-```powershell
-git checkout v4.0.0-baseline -- theme.js user.css color.ini manifest.json README.md CHANGELOG.md
-spicetify apply
-```
+Developed and manually verified on: Windows 11, Spotify Desktop `1.3.14.3042`, Spicetify `2.46.7`. Other Spotify or Spicetify versions, macOS and Linux have **not** been tested. Obsidian relies on Spotify's internal page structure and on Spicetify APIs; it detects missing APIs and falls back to the native Spotify controls, but a Spotify update can still break parts of the theme.
 
-## 5.3.0 highlights
+## Configuration
 
-Floating dock with three regions, Library tabs and a single collapse cycle, full-height columns (drag a column's bottom edge), Focus Mode with Pomodoro, custom Connect device picker, Picture-in-Picture mini player, cinematic island styles + clock settings, Basic/Advanced settings, font for the whole app, artist/album facts in the Playback Center (real Spotify data only).
+Open **Settings** with the gear button in the top bar or `Alt+O`. The *Basic* view shows the common options; *Advanced* shows everything. Settings can be exported and imported as JSON (imports are validated). The runtime exposes `window.__OBSIDIAN__` in Spotify's DevTools: `diagnostics()` (versions, layout measurements, queue state, counters; contains no tokens) and `hitTest()`.
 
-Runtime check: launch Spotify with `--remote-debugging-port=9222`, run `await __OBSIDIAN__.diagnostics()` and `__OBSIDIAN__.hitTest()` in DevTools. See `CHECKLIST-5.2.0.md` for verification status and known gaps.
+## Known limitations
+
+- Beta quality; verified mainly on one Windows machine and one Spotify account.
+- Spotify offers no API to unpin library items, to anchor its native popovers to custom controls, or to follow/unfollow artists from the Playback Center, so these are not provided.
+- The Picture-in-Picture mini player needs a click to open and its window dragging/vertical layout were not verified.
+- Moving playback to another Spotify Connect device is implemented but was not exercised during testing.
+- Very narrow windows rely on Spotify's own compact top bar.
+- Sidebar snapping and pull-to-collapse (side handles) were not exercised with a real mouse drag during testing.
+- The bundled font is large (about 290 KB of the 392 KB `user.css`).
+
+## Reporting bugs
+
+Open an issue on this repository with your Obsidian, Spotify and Spicetify versions, steps to reproduce and, if possible, the output of `await window.__OBSIDIAN__.diagnostics()` from Spotify's DevTools (it contains no credentials). See `CONTRIBUTING.md`.
+
+## Privacy
+
+No telemetry, analytics or accounts. Listening history stays on your computer in Spotify's local IndexedDB (`obsidian-history`); settings are in `localStorage` (`obsidian:*` keys). Obsidian talks only to Spotify through the already signed-in client (lyrics, artist/album facts, artwork from `i.scdn.co`); Google Fonts is contacted **only** if you choose a Google font. Details and how to delete everything: [`PRIVACY.md`](PRIVACY.md).
+
+## Fonts
+
+The default typeface is **Cascadia Code** © Microsoft Corporation (with Reserved Font Name Cascadia Code), licensed under the SIL Open Font License 1.1, bundled unmodified from the [official release](https://github.com/microsoft/cascadia-code/releases/tag/v2407.24) and embedded in `user.css`. Provenance and license: [`fonts/`](fonts/). System fonts and other options remain available in Settings → Typography.
+
+## Third-party software
+
+Material Symbols Rounded (Apache-2.0), esbuild (MIT), TypeScript (Apache-2.0); see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+## License
+
+MIT, see [`LICENSE`](LICENSE). Spotify is a trademark of Spotify AB. Obsidian is unofficial and unaffiliated.

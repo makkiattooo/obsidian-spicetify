@@ -1,3 +1,23 @@
+# Changelog
+
+## 6.0.0-beta.1 — Public Beta
+
+First public beta. Build on 5.3.0; no features were removed.
+
+**Release**
+- Version `6.0.0-beta.1`; About shows "Public Beta", tagline and an unofficial-modification disclaimer. `manifest.json` reduced to the Spicetify Marketplace theme schema.
+- **Cascadia Code is bundled**: the unmodified official variable WOFF2 (Microsoft, SIL OFL 1.1, v2407.24) is embedded in `user.css`; no CDN or OS-installed font is needed. Default typeface for new and existing users who never chose a font; explicit choices (including "system") are preserved. Custom typography no longer touches icon elements.
+- Google Fonts are now strictly opt-in: previews load only after pressing "Show previews"; choosing a Google font or pasting a link is the other trigger.
+- Production `theme.js` is minified (466 KB → 346 KB).
+- Added `npm run verify` / `npm run dist`, `install/install.ps1`, `install/uninstall.ps1` (never delete user data), README, CONTRIBUTING, SECURITY, PRIVACY, Marketplace notes.
+
+**Fixes**
+- Library-tab observer replaced instead of stacked when Spotify re-renders its filter chips (no growing observer count).
+- Layout diagnostics no longer report a false 2 px overlap when the library is hidden.
+- Light schemes: dark scrims on Home and filter chips, unreadable playlist header text.
+
+---
+
 ## 5.3.0 — Desktop Experience
 
 Verified at runtime on Spotify 1.3.14.3042 / Spicetify 2.46.7 (CDP) unless marked otherwise.

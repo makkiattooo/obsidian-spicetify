@@ -1,5 +1,5 @@
 /**
- * Obsidian 5.1.0 Playback Center — Repaired & Integrated with LayoutEngine.
+ * Obsidian Playback Center — Repaired & Integrated with LayoutEngine.
  * - Always attempts async PlayerAPI.getQueue() when Spicetify.Queue is empty.
  * - Header controls: Swap side, Cinematic mode, Native Spotify panel fallback, Collapse.
  * - Never renders an empty void: explicit loading, empty, error, or native fallback.

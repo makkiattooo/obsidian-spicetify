@@ -329,7 +329,7 @@ export function TextField(value: string, placeholder: string, onChange: (v: stri
 }
 
 /** Dropdown whose options are rendered in their own typeface; `onOpen` lets callers preload web fonts for the previews. */
-export function FontSelect(currentLabel: string, currentFamily: string, groups: { title: string; items: { label: string; family: string; active: boolean; onSelect: () => void }[] }[], label: string, onOpen?: () => void): HTMLElement {
+export function FontSelect(currentLabel: string, currentFamily: string, groups: { title: string; items: { label: string; family: string; active: boolean; keepOpen?: boolean; onSelect: () => void }[] }[], label: string, onOpen?: () => void): HTMLElement {
   const lblEl = h("span", { class: "ob-dropdown-lbl" }, currentLabel);
   if (currentFamily) lblEl.style.setProperty("font-family", currentFamily, "important");
   const btn = h("button", { type: "button", class: "ob-dropdown-trigger", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": label }, lblEl, icon("expand", { size: 16 }));
@@ -343,6 +343,11 @@ export function FontSelect(currentLabel: string, currentFamily: string, groups: 
     for (const g of groups) {
       items.push({ label: g.title, header: true, onSelect: () => {} });
       for (const it of g.items) items.push({ label: it.label, fontFamily: it.family, active: it.active, wide: true, onSelect: () => {
+        if (it.keepOpen) {
+          it.onSelect();
+          setTimeout(() => btn.click(), 500); // reopen so the freshly loaded previews are visible
+          return;
+        }
         lblEl.textContent = it.label;
         lblEl.style.setProperty("font-family", it.family, "important");
         it.onSelect();

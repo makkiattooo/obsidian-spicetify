@@ -1,5 +1,5 @@
 /**
- * Obsidian 5.1.0 Playback Dock — Compact Single-Row Architecture.
+ * Obsidian Playback Dock — Compact Single-Row Architecture.
  *
  * Horizontal order:
  * Artwork | Track metadata | Save | Shuffle | Prev | Play/Pause | Next | Repeat |

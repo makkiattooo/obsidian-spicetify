@@ -1,4 +1,4 @@
-# Obsidian 5.3.0 Architecture
+# Obsidian Architecture (6.0.0-beta.1)
 
 ## Directory Layout
 
@@ -6,7 +6,7 @@
 Obsidian/
 ├── src/
 │   ├── core/          # lifecycle.ts (Scope/Emitter), dom.ts (safe builder), color.ts, format.ts, keys.ts
-│   ├── state/         # config.ts (schema v7 + v3-v6 migrations), store.ts (ConfigStore + KV)
+│   ├── state/         # config.ts (schema v7 + v3-v6 migrations; new fields default safely), store.ts (ConfigStore + KV)
 │   ├── platform/      # selectors.ts (fallback registry), track.ts (normalizer), spotify.ts (adapter)
 │   ├── layout/        # engine.ts (authoritative responsive grid, resize handles, collapse, sidebar swap)
 │   ├── design-system/ # theme.ts (diffed CSS token engine + bounded artwork color cache)

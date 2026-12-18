@@ -383,6 +383,6 @@ html[data-ob-font-global="true"] {
   --font-family: var(--ob-font);
 }
 html[data-ob-font-global="true"] body,
-html[data-ob-font-global="true"] body *:not(svg):not(svg *):not(code):not(pre):not(kbd) {
+html[data-ob-font-global="true"] body *:not(svg):not(svg *):not(code):not(pre):not(kbd):not([class*="icon" i]):not([class*="Icon"]):not([class*="glyph" i]):not(i):not([data-encore-id="icon"]) {
   font-family: var(--ob-font) !important;
 }

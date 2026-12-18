@@ -1,5 +1,5 @@
 /**
- * Authoritative Responsive Layout Engine — Obsidian 5.1.1.
+ * Authoritative Responsive Layout Engine — Obsidian.
  *
  * - Synchronizes BOTH Obsidian CSS variables (--ob-left-w, --ob-right-w, --ob-left-gap,
  *   --ob-right-gap) AND Spotify's native variables (--left-sidebar-width,
@@ -237,7 +237,7 @@ export class LayoutEngine {
     const left = rect(".Root__nav-bar");
     const main = rect(".Root__main-view");
     const right = rect(".Root__right-sidebar");
-    const cols = [left, main, right].filter((r): r is { x: number; w: number; h: number } => !!r && r.w > 0).sort((a, b) => a.x - b.x);
+    const cols = [left, main, right].filter((r): r is { x: number; w: number; h: number } => !!r && r.w > 4).sort((a, b) => a.x - b.x);
     const overlaps: string[] = [];
     for (let i = 1; i < cols.length; i++) {
       const prevEnd = cols[i - 1].x + cols[i - 1].w;
