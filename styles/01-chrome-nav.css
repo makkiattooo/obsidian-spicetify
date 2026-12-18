@@ -161,8 +161,14 @@ html.ob-focus-mode .Root__right-sidebar:hover {
 .main-globalNav-searchSection {
   pointer-events: none;
 }
-.main-globalNav-searchContainer,
-.main-globalNav-searchContainer * {
+.main-globalNav-searchContainer {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+/* Only real controls inside the container take pointer events: Spotify overlays a click-through
+   decorative span on the input, and forcing pointer-events:auto on it (previous rule) stopped the
+   search field from ever receiving focus. */
+.main-globalNav-searchContainer :where(input, button, a, form, [role="button"], [role="combobox"]) {
   pointer-events: auto;
   -webkit-app-region: no-drag;
 }

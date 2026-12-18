@@ -330,6 +330,9 @@ export const pl: Record<string, string> = {
 
   // Settings categories
   settings_title: "Ustawienia Obsidian",
+  settings_mode: "Tryb ustawień",
+  settings_mode_basic: "Podstawowe",
+  settings_mode_advanced: "Zaawansowane",
   settings_search: "Szukaj w ustawieniach…",
   settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
   settings_reset_cat: "Resetuj sekcję",

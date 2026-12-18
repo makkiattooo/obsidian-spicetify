@@ -492,6 +492,9 @@
     preset_invalid: "Invalid preset JSON",
     // Settings categories
     settings_title: "Obsidian Settings",
+    settings_mode: "Settings mode",
+    settings_mode_basic: "Basic",
+    settings_mode_advanced: "Advanced",
     settings_search: "Search settings…",
     settings_no_results: "No settings match your search.",
     settings_reset_cat: "Reset section",
@@ -1007,6 +1010,9 @@
     preset_invalid: "Nieprawidłowy plik JSON presetu",
     // Settings categories
     settings_title: "Ustawienia Obsidian",
+    settings_mode: "Tryb ustawień",
+    settings_mode_basic: "Podstawowe",
+    settings_mode_advanced: "Zaawansowane",
     settings_search: "Szukaj w ustawieniach…",
     settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
     settings_reset_cat: "Resetuj sekcję",
@@ -2508,7 +2514,9 @@
       const perfMax = cfg.performanceMode === "maximum";
       const reduced = cfg.performanceMode === "reduced" || perfMax;
       const useDynAccent = !perfMax && !!this.dynamicHex && (activeName === "Dynamic" || cfg.dynamicAccent);
-      const accent = cfg.accentOverride || (useDynAccent ? this.dynamicHex : p.accent);
+      const rawAccent = cfg.accentOverride || (useDynAccent ? this.dynamicHex : p.accent);
+      let accent = rawAccent;
+      for (let i = 0; i < 12 && contrastRatio(accent, p.surface1) < 3; i++) accent = mix(accent, luminance(p.surface1) > 0.5 ? "#000000" : "#ffffff", 0.18);
       const accentRgb = hexToRgb(accent);
       const accentHover = mix(accent, "#ffffff", 0.16);
       const accentFg = onColor(accent);
@@ -5574,9 +5582,20 @@
     ["diagnostics", "diagnostics"],
     ["about", "info"]
   ];
+  var BASIC_CATS = /* @__PURE__ */ new Set(["layout", "appearance", "presets", "colors", "dock", "center", "cinematic", "shuffle", "sleep", "history", "language", "about"]);
+  var MODE_KEY = "obsidian:settings-mode";
+  var loadMode = () => {
+    try {
+      return localStorage.getItem(MODE_KEY) === "advanced" ? "advanced" : "basic";
+    } catch {
+      return "basic";
+    }
+  };
   function mountSettingsWorkspace(host, deps) {
     let activeCat = deps.initialCategory && CATEGORIES.some(([c]) => c === deps.initialCategory) ? deps.initialCategory : "layout";
     let searchQuery = "";
+    let mode = loadMode();
+    if (mode === "basic" && !BASIC_CATS.has(activeCat)) mode = "advanced";
     const searchInp = h("input", { type: "search", class: "ob-input", placeholder: t("settings_search"), "aria-label": t("settings_search") });
     const navEl = h("nav", { class: "ob-ws-nav", "aria-label": t("settings_title") });
     const titleEl = h("h1", null, "");
@@ -5585,6 +5604,24 @@
       renderBody();
     }, { iconName: "reset" });
     const contentEl = h("div", { class: "ob-ws-container" });
+    const modeBtns = /* @__PURE__ */ new Map();
+    const modeBar = h("div", { class: "ob-ws-mode", role: "group", "aria-label": t("settings_mode") });
+    for (const m of ["basic", "advanced"]) {
+      const b = h("button", { type: "button", class: "ob-ws-mode-btn", onClick: () => {
+        mode = m;
+        try {
+          localStorage.setItem(MODE_KEY, m);
+        } catch {
+        }
+        if (mode === "basic" && !BASIC_CATS.has(activeCat)) {
+          activeCat = "layout";
+          renderBody();
+        }
+        syncNav();
+      } }, t(`settings_mode_${m}`));
+      modeBtns.set(m, b);
+      modeBar.append(b);
+    }
     const navBtns = /* @__PURE__ */ new Map();
     for (const [id, ic] of CATEGORIES) {
       const b = h("button", { type: "button", class: "ob-ws-nav-btn", onClick: () => {
@@ -5602,7 +5639,14 @@
       renderBody();
     });
     const syncNav = () => {
-      for (const [id, b] of navBtns) b.classList.toggle("is-active", id === activeCat && !searchQuery);
+      for (const [id, b] of navBtns) {
+        b.classList.toggle("is-active", id === activeCat && !searchQuery);
+        b.hidden = mode === "basic" && !BASIC_CATS.has(id) && id !== activeCat;
+      }
+      for (const [m, b] of modeBtns) {
+        b.classList.toggle("is-active", m === mode);
+        b.setAttribute("aria-pressed", String(m === mode));
+      }
     };
     const u = (patch) => deps.store.update(patch);
     const buildRows = () => {
@@ -6003,6 +6047,7 @@
         { class: "ob-ws-sidebar" },
         h("div", { class: "ob-ws-brand" }, h("h2", null, t("app_name")), h("span", null, `v${VERSION}`)),
         searchInp,
+        modeBar,
         navEl
       ),
       h(

@@ -3,7 +3,7 @@
  * Diffs CSS custom properties and data-attributes so switching presets or
  * dragging sliders only touches changed variables — never rebuilds DOM.
  */
-import { dominantAccent, hexToRgb, mix, onColor } from "../core/color.ts";
+import { contrastRatio, dominantAccent, hexToRgb, luminance, mix, onColor } from "../core/color.ts";
 import { scheduleWrite, setAttr } from "../core/dom.ts";
 import { effectivePresetName, resolvePreset, type Config } from "../state/config.ts";
 
@@ -99,7 +99,11 @@ export class ThemeEngine {
     const reduced = cfg.performanceMode === "reduced" || perfMax;
 
     const useDynAccent = !perfMax && !!this.dynamicHex && (activeName === "Dynamic" || cfg.dynamicAccent);
-    const accent = cfg.accentOverride || (useDynAccent ? this.dynamicHex! : p.accent);
+    const rawAccent = cfg.accentOverride || (useDynAccent ? this.dynamicHex! : p.accent);
+    // An accent carried over from another preset (e.g. light grey on a light theme) makes buttons and
+    // active states invisible. Keep it readable against the surface it sits on (WCAG non-text 3:1).
+    let accent = rawAccent;
+    for (let i = 0; i < 12 && contrastRatio(accent, p.surface1) < 3; i++) accent = mix(accent, luminance(p.surface1) > 0.5 ? "#000000" : "#ffffff", 0.18);
     const accentRgb = hexToRgb(accent);
     const accentHover = mix(accent, "#ffffff", 0.16);
     const accentFg = onColor(accent);

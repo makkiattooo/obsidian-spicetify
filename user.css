@@ -477,8 +477,14 @@ html.ob-focus-mode .Root__right-sidebar:hover {
 .main-globalNav-searchSection {
   pointer-events: none;
 }
-.main-globalNav-searchContainer,
-.main-globalNav-searchContainer * {
+.main-globalNav-searchContainer {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+/* Only real controls inside the container take pointer events: Spotify overlays a click-through
+   decorative span on the input, and forcing pointer-events:auto on it (previous rule) stopped the
+   search field from ever receiving focus. */
+.main-globalNav-searchContainer :where(input, button, a, form, [role="button"], [role="combobox"]) {
   pointer-events: auto;
   -webkit-app-region: no-drag;
 }
@@ -2479,3 +2485,9 @@ html[data-ob-amoled="true"] .ob-cine-foot,
     align-items: flex-start;
   }
 }
+
+/* Basic / Advanced switch */
+.ob-ws-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; margin: var(--ob-s2) 0; border-radius: var(--ob-radius-sm); background-color: var(--ob-surface-2); }
+.ob-ws-mode-btn { height: 30px; border: 0; border-radius: calc(var(--ob-radius-sm) - 2px); background: transparent; color: var(--ob-subtext); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.ob-ws-mode-btn.is-active { background-color: var(--ob-surface-1); color: var(--ob-text); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.ob-ws-nav-btn[hidden] { display: none; }

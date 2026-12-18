@@ -64,6 +64,17 @@ const CATEGORIES: [string, IconName][] = [
   ["about", "info"],
 ];
 
+/** Categories shown in Basic mode; Advanced reveals everything. Search always covers all categories. */
+const BASIC_CATS = new Set(["layout", "appearance", "presets", "colors", "dock", "center", "cinematic", "shuffle", "sleep", "history", "language", "about"]);
+const MODE_KEY = "obsidian:settings-mode";
+const loadMode = (): "basic" | "advanced" => {
+  try {
+    return localStorage.getItem(MODE_KEY) === "advanced" ? "advanced" : "basic";
+  } catch {
+    return "basic";
+  }
+};
+
 interface SettingRow {
   cat: string;
   label: string;
@@ -74,6 +85,8 @@ interface SettingRow {
 export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): HTMLElement {
   let activeCat = deps.initialCategory && CATEGORIES.some(([c]) => c === deps.initialCategory) ? deps.initialCategory : "layout";
   let searchQuery = "";
+  let mode = loadMode();
+  if (mode === "basic" && !BASIC_CATS.has(activeCat)) mode = "advanced";
 
   const searchInp = h("input", { type: "search", class: "ob-input", placeholder: t("settings_search"), "aria-label": t("settings_search") });
   const navEl = h("nav", { class: "ob-ws-nav", "aria-label": t("settings_title") });
@@ -83,6 +96,19 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
     renderBody();
   }, { iconName: "reset" });
   const contentEl = h("div", { class: "ob-ws-container" });
+
+  const modeBtns = new Map<"basic" | "advanced", HTMLButtonElement>();
+  const modeBar = h("div", { class: "ob-ws-mode", role: "group", "aria-label": t("settings_mode") });
+  for (const m of ["basic", "advanced"] as const) {
+    const b = h("button", { type: "button", class: "ob-ws-mode-btn", onClick: () => {
+      mode = m;
+      try { localStorage.setItem(MODE_KEY, m); } catch { /* storage unavailable */ }
+      if (mode === "basic" && !BASIC_CATS.has(activeCat)) { activeCat = "layout"; renderBody(); }
+      syncNav();
+    } }, t(`settings_mode_${m}`));
+    modeBtns.set(m, b);
+    modeBar.append(b);
+  }
 
   const navBtns = new Map<string, HTMLButtonElement>();
   for (const [id, ic] of CATEGORIES) {
@@ -103,7 +129,14 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
   });
 
   const syncNav = () => {
-    for (const [id, b] of navBtns) b.classList.toggle("is-active", id === activeCat && !searchQuery);
+    for (const [id, b] of navBtns) {
+      b.classList.toggle("is-active", id === activeCat && !searchQuery);
+      b.hidden = mode === "basic" && !BASIC_CATS.has(id) && id !== activeCat;
+    }
+    for (const [m, b] of modeBtns) {
+      b.classList.toggle("is-active", m === mode);
+      b.setAttribute("aria-pressed", String(m === mode));
+    }
   };
 
   const u = (patch: Partial<Config>) => deps.store.update(patch);
@@ -446,6 +479,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
     h("aside", { class: "ob-ws-sidebar" },
       h("div", { class: "ob-ws-brand" }, h("h2", null, t("app_name")), h("span", null, `v${VERSION}`)),
       searchInp,
+      modeBar,
       navEl,
     ),
     h("div", { class: "ob-ws-main" },
