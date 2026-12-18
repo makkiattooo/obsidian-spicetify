@@ -57,6 +57,20 @@ await esbuild.build({
 // 3. CSS (ordered concatenation; files are numbered)
 const styleDir = join(root, "styles");
 const files = readdirSync(styleDir).filter((f) => f.endsWith(".css")).sort();
-const css = files.map((f) => `/* ---- ${f} ---- */\n${readFileSync(join(styleDir, f), "utf8").trim()}\n`).join("\n");
+// 2b. Bundled fonts: Cascadia Code (SIL OFL 1.1) embedded as data URIs so no external font CDN or file serving is needed.
+const RANGES = {
+  latin: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+  "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF",
+};
+const fontDir = join(root, "fonts");
+const fontFaces = existsSync(fontDir)
+  ? readdirSync(fontDir).filter((f) => /^cascadia-code-(latin|latin-ext)-(\d+)-normal\.woff2$/.test(f)).sort().map((f) => {
+      const [, subset, weight] = /^cascadia-code-(latin(?:-ext)?)-(\d+)-normal\.woff2$/.exec(f);
+      const b64 = readFileSync(join(fontDir, f)).toString("base64");
+      return `@font-face{font-family:"Cascadia Code";font-style:normal;font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${b64}) format("woff2");unicode-range:${RANGES[subset]}}`;
+    }).join("\n")
+  : "";
+
+const css = (fontFaces ? `/* ---- bundled fonts (Cascadia Code, OFL 1.1) ---- */\n${fontFaces}\n\n` : "") + files.map((f) => `/* ---- ${f} ---- */\n${readFileSync(join(styleDir, f), "utf8").trim()}\n`).join("\n");
 writeFileSync(join(root, "user.css"), `/* Obsidian ${pkg.version} — compiled from styles/ (do not edit; run npm run build). */\n${css}`);
 console.log(`theme.js + user.css (${files.length} style modules) written`);
