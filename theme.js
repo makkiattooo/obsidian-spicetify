@@ -569,6 +569,7 @@
     fonts_group_system: "Installed on this computer",
     fonts_group_google: "Google Fonts (downloaded online)",
     fonts_invalid: "Could not read that font. Use a fonts.google.com link or a font name.",
+    fonts_default: "Obsidian default",
     settings_search: "Search settings…",
     settings_no_results: "No settings match your search.",
     settings_reset_cat: "Reset section",
@@ -1172,6 +1173,7 @@
     fonts_group_system: "Zainstalowane na tym komputerze",
     fonts_group_google: "Google Fonts (pobierane online)",
     fonts_invalid: "Nie udało się odczytać czcionki. Użyj linku z fonts.google.com lub nazwy czcionki.",
+    fonts_default: "domyślna Obsidian",
     settings_search: "Szukaj w ustawieniach…",
     settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
     settings_reset_cat: "Resetuj sekcję",
@@ -2285,9 +2287,9 @@
     radius: 10,
     borders: false,
     ambientArtwork: false,
-    typography: "system",
+    typography: "custom",
     customFont: "",
-    fontFamily: "",
+    fontFamily: "Cascadia Code",
     fontCssUrl: "",
     fontEverywhere: true,
     focusHide: "dim",
@@ -2872,6 +2874,7 @@
     mono: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
     custom: '"Segoe UI Variable Text", "Segoe UI", sans-serif'
   };
+  var CASCADIA_FALLBACK = '"Cascadia Mono", Consolas, "Courier New", monospace';
   var MAX_COLOR_CACHE = 80;
   var ThemeEngine = class {
     lastVars = /* @__PURE__ */ new Map();
@@ -2986,7 +2989,7 @@
         "--ob-radius": `${cfg.radius}px`,
         "--ob-radius-sm": `${Math.max(4, Math.round(cfg.radius * 0.6))}px`,
         "--ob-radius-lg": `${Math.min(20, Math.round(cfg.radius * 1.4))}px`,
-        "--ob-font": cfg.fontFamily ? `"${cfg.fontFamily}", ${FONT_STACKS.system}` : cfg.typography === "custom" && cfg.customFont ? `"${cfg.customFont}", ${FONT_STACKS.system}` : FONT_STACKS[cfg.typography === "custom" ? "system" : cfg.typography],
+        "--ob-font": cfg.fontFamily ? `"${cfg.fontFamily}", ${cfg.fontFamily === "Cascadia Code" ? CASCADIA_FALLBACK : FONT_STACKS.system}` : cfg.typography === "custom" && cfg.customFont ? `"${cfg.customFont}", ${FONT_STACKS.system}` : FONT_STACKS[cfg.typography === "custom" ? "system" : cfg.typography],
         "--ob-focus-dim": `${cfg.focusDim}`,
         "--ob-center-art-max": `${cfg.centerArtMax}px`,
         "--ob-font-scale": `${cfg.fontScale / 100}`,
@@ -7017,9 +7020,9 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         { cat: "typography", label: t("s_typography"), desc: t("s_typography_desc"), render: () => {
           const cur = c.fontFamily || { system: "", inter: "Inter", geometric: "SF Pro Display", mono: "Cascadia Code", custom: c.customFont }[c.typography] || "";
           const pick2 = (f) => () => f ? u({ fontFamily: f.family, fontCssUrl: f.google ? googleCssUrl([f.family]) : "", typography: "custom" }) : u({ fontFamily: "", fontCssUrl: "", typography: "system" });
-          const item = (f) => ({ label: f.label, family: `"${f.family}", sans-serif`, active: f.family === cur, onSelect: pick2(f) });
+          const item = (f) => ({ label: f.family === "Cascadia Code" ? `${f.label} · ${t("fonts_default")}` : f.label, family: `"${f.family}", sans-serif`, active: f.family === cur, onSelect: pick2(f) });
           return FontSelect(
-            cur || t("opt_system_font"),
+            cur === "Cascadia Code" ? `Cascadia Code · ${t("fonts_default")}` : cur || t("opt_system_font"),
             cur ? `"${cur}", sans-serif` : "",
             [
               { title: t("fonts_group_system"), items: [{ label: t("opt_system_font"), family: FONT_SYSTEM, active: cur === "", onSelect: pick2(null) }, ...INSTALLED_FONTS.map(item)] },

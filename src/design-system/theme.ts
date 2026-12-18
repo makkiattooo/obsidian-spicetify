@@ -16,6 +16,9 @@ const FONT_STACKS: Record<Config["typography"], string> = {
   custom: '"Segoe UI Variable Text", "Segoe UI", sans-serif',
 };
 
+/** Obsidian's native typeface is Cascadia Code (ships with Windows Terminal / Windows 11); Consolas is the always-present fallback. */
+const CASCADIA_FALLBACK = '"Cascadia Mono", Consolas, "Courier New", monospace';
+
 const MAX_COLOR_CACHE = 80;
 
 export class ThemeEngine {
@@ -144,7 +147,7 @@ export class ThemeEngine {
       "--ob-radius": `${cfg.radius}px`,
       "--ob-radius-sm": `${Math.max(4, Math.round(cfg.radius * 0.6))}px`,
       "--ob-radius-lg": `${Math.min(20, Math.round(cfg.radius * 1.4))}px`,
-      "--ob-font": cfg.fontFamily ? `"${cfg.fontFamily}", ${FONT_STACKS.system}` : cfg.typography === "custom" && cfg.customFont ? `"${cfg.customFont}", ${FONT_STACKS.system}` : FONT_STACKS[cfg.typography === "custom" ? "system" : cfg.typography],
+      "--ob-font": cfg.fontFamily ? `"${cfg.fontFamily}", ${cfg.fontFamily === "Cascadia Code" ? CASCADIA_FALLBACK : FONT_STACKS.system}` : cfg.typography === "custom" && cfg.customFont ? `"${cfg.customFont}", ${FONT_STACKS.system}` : FONT_STACKS[cfg.typography === "custom" ? "system" : cfg.typography],
       "--ob-focus-dim": `${cfg.focusDim}`,
       "--ob-center-art-max": `${cfg.centerArtMax}px`,
       "--ob-font-scale": `${cfg.fontScale / 100}`,

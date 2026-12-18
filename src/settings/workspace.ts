@@ -204,9 +204,9 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
         const pick = (f: FontDef | null) => () => (f
           ? u({ fontFamily: f.family, fontCssUrl: f.google ? googleCssUrl([f.family]) : "", typography: "custom" })
           : u({ fontFamily: "", fontCssUrl: "", typography: "system" }));
-        const item = (f: FontDef) => ({ label: f.label, family: `"${f.family}", sans-serif`, active: f.family === cur, onSelect: pick(f) });
+        const item = (f: FontDef) => ({ label: f.family === "Cascadia Code" ? `${f.label} · ${t("fonts_default")}` : f.label, family: `"${f.family}", sans-serif`, active: f.family === cur, onSelect: pick(f) });
         return FontSelect(
-          cur || t("opt_system_font"),
+          cur === "Cascadia Code" ? `Cascadia Code · ${t("fonts_default")}` : cur || t("opt_system_font"),
           cur ? `"${cur}", sans-serif` : "",
           [
             { title: t("fonts_group_system"), items: [{ label: t("opt_system_font"), family: FONT_SYSTEM, active: cur === "", onSelect: pick(null) }, ...INSTALLED_FONTS.map(item)] },

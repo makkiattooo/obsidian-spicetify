@@ -28,6 +28,11 @@ describe("5.3.0 configuration: new fields are backward compatible", () => {
     assert.equal(cfg.fontEverywhere, true);
     assert.equal(cfg.centerShowNext, true);
   });
+  it("Cascadia Code is the native default typeface; an explicit system choice is kept", () => {
+    assert.equal(validateConfig({ schemaVersion: 7 }).fontFamily, "Cascadia Code");
+    assert.equal(validateConfig({ schemaVersion: 7, fontFamily: "" }).fontFamily, "");
+    assert.equal(DEFAULT_CONFIG.typography, "custom");
+  });
   it("clamps / rejects invalid values", () => {
     const cfg = validateConfig({ schemaVersion: 7, focusLength: 9999, focusBreak: -3, cinematicClockSize: 1, cinematicArtSize: 99999, customFont: 'Bad";}<script>', focusTimer: "nope", sidebarFullHeight: "diagonal" });
     assert.equal(cfg.focusLength, 180);

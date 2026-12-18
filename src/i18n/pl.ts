@@ -407,6 +407,7 @@ export const pl: Record<string, string> = {
   fonts_group_system: "Zainstalowane na tym komputerze",
   fonts_group_google: "Google Fonts (pobierane online)",
   fonts_invalid: "Nie udało się odczytać czcionki. Użyj linku z fonts.google.com lub nazwy czcionki.",
+  fonts_default: "domyślna Obsidian",
   settings_search: "Szukaj w ustawieniach…",
   settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
   settings_reset_cat: "Resetuj sekcję",

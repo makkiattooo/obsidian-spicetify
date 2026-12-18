@@ -393,6 +393,7 @@ export const en: Record<string, string> = {
   fonts_group_system: "Installed on this computer",
   fonts_group_google: "Google Fonts (downloaded online)",
   fonts_invalid: "Could not read that font. Use a fonts.google.com link or a font name.",
+  fonts_default: "Obsidian default",
   settings_search: "Search settings…",
   settings_no_results: "No settings match your search.",
   settings_reset_cat: "Reset section",
