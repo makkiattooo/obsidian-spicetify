@@ -25,7 +25,7 @@ describe("5.3.0 configuration: new fields are backward compatible", () => {
     assert.equal(cfg.focusTimer, DEFAULT_CONFIG.focusTimer);
     assert.equal(cfg.sidebarFullHeight, "none");
     assert.equal(cfg.cinematicIslandStyle, DEFAULT_CONFIG.cinematicIslandStyle);
-    assert.equal(cfg.fontGlobal, true);
+    assert.equal(cfg.fontEverywhere, true);
     assert.equal(cfg.centerShowNext, true);
   });
   it("clamps / rejects invalid values", () => {

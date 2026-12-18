@@ -202,7 +202,7 @@ export class ThemeEngine {
     setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
     setAttr(root, "data-ob-cine-artist", cfg.cinematicShowArtist ? "true" : "false");
     setAttr(root, "data-ob-scheme", luminance(p.bg) > 0.5 ? "light" : "dark");
-    setAttr(root, "data-ob-font-global", cfg.fontGlobal && cfg.typography !== "system" ? "true" : "false");
+    setAttr(root, "data-ob-font-global", cfg.fontEverywhere && cfg.typography !== "system" ? "true" : "false");
     setAttr(root, "data-ob-focus", cfg.focusHide);
     setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
     setAttr(root, "data-ob-progress", cfg.progressStyle);

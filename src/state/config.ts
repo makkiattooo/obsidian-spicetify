@@ -107,7 +107,7 @@ export interface Config {
   // typography
   typography: E<"typography">;
   customFont: string;
-  fontGlobal: boolean;
+  fontEverywhere: boolean;
   focusHide: E<"focusHide">;
   focusTimer: E<"focusTimer">;
   focusLength: number;
@@ -224,7 +224,7 @@ export const DEFAULT_CONFIG: Config = {
   ambientArtwork: false,
   typography: "system",
   customFont: "",
-  fontGlobal: true,
+  fontEverywhere: true,
   focusHide: "dim",
   focusTimer: "free",
   focusLength: 25,
@@ -483,7 +483,7 @@ export function validateConfig(raw: unknown): Config {
     ambientArtwork: bool(s.ambientArtwork, d.ambientArtwork),
     typography: pick(s.typography, ENUMS.typography, d.typography),
     customFont: typeof s.customFont === "string" ? s.customFont.replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 60) : d.customFont,
-    fontGlobal: bool(s.fontGlobal, d.fontGlobal),
+    fontEverywhere: bool(s.fontEverywhere, d.fontEverywhere),
     focusHide: pick(s.focusHide, ENUMS.focusHide, d.focusHide),
     focusTimer: pick(s.focusTimer, ENUMS.focusTimer, d.focusTimer),
     focusLength: Math.round(clamp(s.focusLength, 5, 180, d.focusLength)),
@@ -570,7 +570,7 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth", "sidebarFullHeight"],
   appearance: ["preset", "appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour", "radius", "borders", "ambientArtwork"],
   colors: ["accentOverride", "dynamicAccent"],
-  typography: ["typography", "fontScale", "customFont", "fontGlobal"],
+  typography: ["typography", "fontScale", "customFont", "fontEverywhere"],
   library: ["libraryMode", "libraryArtwork", "hidePodcasts", "density"],
   home: ["gridGap"],
   artists: ["artistHeader"],

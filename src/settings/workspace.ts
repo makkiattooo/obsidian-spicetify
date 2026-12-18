@@ -199,7 +199,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "colors", label: t("s_dynamicAccent"), desc: t("s_dynamicAccent_desc"), render: () => Switch(c.dynamicAccent, t("s_dynamicAccent"), (v) => u({ dynamicAccent: v })) },
       // Typography
       ...(c.typography === "custom" ? [{ cat: "typography", label: t("s_customFont"), desc: t("s_customFont_desc"), render: () => TextField(c.customFont, "Inter, Outfit, Segoe UI…", (v) => u({ customFont: v })) }] : []),
-      { cat: "typography", label: t("s_fontGlobal"), desc: t("s_fontGlobal_desc"), render: () => Switch(c.fontGlobal, t("s_fontGlobal"), (v) => u({ fontGlobal: v })) },
+      { cat: "typography", label: t("s_fontGlobal"), desc: t("s_fontGlobal_desc"), render: () => Switch(c.fontEverywhere, t("s_fontGlobal"), (v) => u({ fontEverywhere: v })) },
       { cat: "typography", label: t("s_typography"), render: () => Select(c.typography, [["system", t("opt_system_font")], ["inter", t("opt_inter")], ["geometric", t("opt_geometric")], ["mono", t("opt_mono")], ["custom", t("opt_custom_font")]], t("s_typography"), (v) => u({ typography: v })) },
       { cat: "typography", label: t("s_fontScale"), render: () => Slider(c.fontScale, 85, 125, 5, "%", t("s_fontScale"), (v) => u({ fontScale: v })) },
       // Library

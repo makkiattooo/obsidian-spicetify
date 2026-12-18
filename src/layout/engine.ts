@@ -125,9 +125,14 @@ export class LayoutEngine {
     const hook = (): boolean => {
       const lib = document.querySelector<HTMLElement>(".main-yourLibraryX-libraryContainer");
       if (!lib) return false;
+      // The rail state comes from the collapse button's label ("Collapse Your Library" = expanded,
+      // "Open Your Library" = rail). The old class-count heuristic also fired while dragging a track over
+      // the library (Spotify adds a drop-target class), which made the layout flip back and forth.
+      const EXPANDED = /zwi[ńn]|collapse|minimi|cerrar|schlie|r[ée]duire|riduci|свернуть|fechar|colaps/i;
+      const RAIL = /otw[óo]rz|open|abrir|[öo]ffnen|ouvrir|apri|развернуть|rozwi|expand/i;
       const read = () => {
-        // Collapsed rail adds one generated class next to "main-yourLibraryX-libraryContainer YourLibraryX".
-        const collapsed = lib.classList.length > 2;
+        const label = document.querySelector(".main-yourLibraryX-collapseButton button")?.getAttribute("aria-label") ?? "";
+        const collapsed = EXPANDED.test(label) ? false : RAIL.test(label) ? true : this.nativeIconOnly;
         if (collapsed !== this.nativeIconOnly) {
           this.nativeIconOnly = collapsed;
           document.documentElement.toggleAttribute("data-ob-left-icons", collapsed);
@@ -135,7 +140,12 @@ export class LayoutEngine {
         }
       };
       read();
-      this.scope.observe(lib, { attributes: true, attributeFilter: ["class"] }, read);
+      let rq = 0;
+      const header = lib.closest(".Root__nav-bar") ?? lib;
+      this.scope.observe(header, { subtree: true, attributes: true, attributeFilter: ["aria-label"] }, () => {
+        if (rq) return;
+        rq = requestAnimationFrame(() => { rq = 0; read(); });
+      });
       const nav = lib.closest<HTMLElement>(".Root__nav-bar");
       if (nav) {
         // Spotify's "Expand Your Library" makes the nav wider than its grid track (it overlays the main view on purpose).

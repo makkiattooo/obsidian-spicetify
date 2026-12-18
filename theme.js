@@ -561,6 +561,10 @@
     s_cineArtSize: "Artwork size",
     s_cineArtSize_desc: "Size of the cover in TV, Artwork, Now Playing and Ambient screens",
     s_cineShowArtist: "Show artist name",
+    center_drop_queue: "Drop to add to queue",
+    center_drop_none: "Nothing to add from this item",
+    center_drop_added: "Added to queue: {n}",
+    center_drop_failed: "Could not add to queue",
     settings_search: "Search settings…",
     settings_no_results: "No settings match your search.",
     settings_reset_cat: "Reset section",
@@ -1156,6 +1160,10 @@
     s_cineArtSize: "Rozmiar okładki",
     s_cineArtSize_desc: "Rozmiar okładki na ekranach TV, Okładka, Teraz odtwarzane i Ambient",
     s_cineShowArtist: "Pokaż nazwę wykonawcy",
+    center_drop_queue: "Upuść, aby dodać do kolejki",
+    center_drop_none: "Nie ma czego dodać z tego elementu",
+    center_drop_added: "Dodano do kolejki: {n}",
+    center_drop_failed: "Nie udało się dodać do kolejki",
     settings_search: "Szukaj w ustawieniach…",
     settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
     settings_reset_cat: "Resetuj sekcję",
@@ -2271,7 +2279,7 @@
     ambientArtwork: false,
     typography: "system",
     customFont: "",
-    fontGlobal: true,
+    fontEverywhere: true,
     focusHide: "dim",
     focusTimer: "free",
     focusLength: 25,
@@ -2525,7 +2533,7 @@
       ambientArtwork: bool(s.ambientArtwork, d.ambientArtwork),
       typography: pick(s.typography, ENUMS.typography, d.typography),
       customFont: typeof s.customFont === "string" ? s.customFont.replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 60) : d.customFont,
-      fontGlobal: bool(s.fontGlobal, d.fontGlobal),
+      fontEverywhere: bool(s.fontEverywhere, d.fontEverywhere),
       focusHide: pick(s.focusHide, ENUMS.focusHide, d.focusHide),
       focusTimer: pick(s.focusTimer, ENUMS.focusTimer, d.focusTimer),
       focusLength: Math.round(clamp(s.focusLength, 5, 180, d.focusLength)),
@@ -2611,7 +2619,7 @@
     layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth", "sidebarFullHeight"],
     appearance: ["preset", "appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour", "radius", "borders", "ambientArtwork"],
     colors: ["accentOverride", "dynamicAccent"],
-    typography: ["typography", "fontScale", "customFont", "fontGlobal"],
+    typography: ["typography", "fontScale", "customFont", "fontEverywhere"],
     library: ["libraryMode", "libraryArtwork", "hidePodcasts", "density"],
     home: ["gridGap"],
     artists: ["artistHeader"],
@@ -2929,7 +2937,7 @@
       setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
       setAttr(root, "data-ob-cine-artist", cfg.cinematicShowArtist ? "true" : "false");
       setAttr(root, "data-ob-scheme", luminance(p.bg) > 0.5 ? "light" : "dark");
-      setAttr(root, "data-ob-font-global", cfg.fontGlobal && cfg.typography !== "system" ? "true" : "false");
+      setAttr(root, "data-ob-font-global", cfg.fontEverywhere && cfg.typography !== "system" ? "true" : "false");
       setAttr(root, "data-ob-focus", cfg.focusHide);
       setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
       setAttr(root, "data-ob-progress", cfg.progressStyle);
@@ -3120,8 +3128,11 @@
       const hook = () => {
         const lib = document.querySelector(".main-yourLibraryX-libraryContainer");
         if (!lib) return false;
+        const EXPANDED = /zwi[ńn]|collapse|minimi|cerrar|schlie|r[ée]duire|riduci|свернуть|fechar|colaps/i;
+        const RAIL = /otw[óo]rz|open|abrir|[öo]ffnen|ouvrir|apri|развернуть|rozwi|expand/i;
         const read = () => {
-          const collapsed = lib.classList.length > 2;
+          const label = document.querySelector(".main-yourLibraryX-collapseButton button")?.getAttribute("aria-label") ?? "";
+          const collapsed = EXPANDED.test(label) ? false : RAIL.test(label) ? true : this.nativeIconOnly;
           if (collapsed !== this.nativeIconOnly) {
             this.nativeIconOnly = collapsed;
             document.documentElement.toggleAttribute("data-ob-left-icons", collapsed);
@@ -3129,7 +3140,15 @@
           }
         };
         read();
-        this.scope.observe(lib, { attributes: true, attributeFilter: ["class"] }, read);
+        let rq = 0;
+        const header = lib.closest(".Root__nav-bar") ?? lib;
+        this.scope.observe(header, { subtree: true, attributes: true, attributeFilter: ["aria-label"] }, () => {
+          if (rq) return;
+          rq = requestAnimationFrame(() => {
+            rq = 0;
+            read();
+          });
+        });
         const nav = lib.closest(".Root__nav-bar");
         if (nav) {
           this.scope.resize(nav, () => {
@@ -5722,6 +5741,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
           this.bodyEl
         );
         host.prepend(this.root);
+        this.wireDrop(this.root);
         this.setCenterActiveAttr(!this.nativeMode);
         this.updateTabButtons();
         this.renderActive();
@@ -5738,6 +5758,42 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       } finally {
         this.mounting = false;
       }
+    }
+    /** Drop tracks / albums / playlists dragged from anywhere in Spotify onto the panel to append them to the queue. */
+    wireDrop(root) {
+      const has = (e) => [...e.dataTransfer?.types ?? []].some((x) => x === "text/x-spotify-tracks" || x === "text/x-spotify-context");
+      const clear2 = () => root.classList.remove("is-drop");
+      root.setAttribute("data-drop-label", t("center_drop_queue"));
+      root.addEventListener("dragover", (e) => {
+        if (!has(e)) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+        root.classList.add("is-drop");
+      });
+      root.addEventListener("dragleave", (e) => {
+        if (e.target === root || !root.contains(e.relatedTarget)) clear2();
+      });
+      root.addEventListener("drop", async (e) => {
+        if (!has(e)) return;
+        e.preventDefault();
+        clear2();
+        const dt = e.dataTransfer;
+        const split = (v) => v.split(/[\s,]+/).filter((x) => /^spotify:(track|episode):[A-Za-z0-9]+$/.test(x));
+        let uris = split(dt?.getData("text/x-spotify-tracks") ?? "");
+        if (!uris.length) {
+          const ctx = dt?.getData("text/x-spotify-context") ?? "";
+          if (/^spotify:(album|playlist):/.test(ctx)) {
+            const tracks = await this.platform.contextTracks(ctx);
+            uris = (tracks ?? []).map((x) => x.uri).slice(0, 100);
+          }
+        }
+        if (!uris.length) {
+          this.platform.notify(t("center_drop_none"), true);
+          return;
+        }
+        const ok = await this.platform.addToQueue(uris);
+        this.platform.notify(ok ? t("center_drop_added", { n: uris.length }) : t("center_drop_failed"), !ok);
+      });
     }
     unmount() {
       this.stopLyricsSync();
@@ -6815,7 +6871,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         { cat: "colors", label: t("s_dynamicAccent"), desc: t("s_dynamicAccent_desc"), render: () => Switch(c.dynamicAccent, t("s_dynamicAccent"), (v) => u({ dynamicAccent: v })) },
         // Typography
         ...c.typography === "custom" ? [{ cat: "typography", label: t("s_customFont"), desc: t("s_customFont_desc"), render: () => TextField(c.customFont, "Inter, Outfit, Segoe UI…", (v) => u({ customFont: v })) }] : [],
-        { cat: "typography", label: t("s_fontGlobal"), desc: t("s_fontGlobal_desc"), render: () => Switch(c.fontGlobal, t("s_fontGlobal"), (v) => u({ fontGlobal: v })) },
+        { cat: "typography", label: t("s_fontGlobal"), desc: t("s_fontGlobal_desc"), render: () => Switch(c.fontEverywhere, t("s_fontGlobal"), (v) => u({ fontEverywhere: v })) },
         { cat: "typography", label: t("s_typography"), render: () => Select(c.typography, [["system", t("opt_system_font")], ["inter", t("opt_inter")], ["geometric", t("opt_geometric")], ["mono", t("opt_mono")], ["custom", t("opt_custom_font")]], t("s_typography"), (v) => u({ typography: v })) },
         { cat: "typography", label: t("s_fontScale"), render: () => Slider(c.fontScale, 85, 125, 5, "%", t("s_fontScale"), (v) => u({ fontScale: v })) },
         // Library

@@ -185,6 +185,7 @@ export class PlaybackCenter {
         this.bodyEl,
       );
       host.prepend(this.root);
+      this.wireDrop(this.root);
       this.setCenterActiveAttr(!this.nativeMode);
       this.updateTabButtons();
       this.renderActive();
@@ -204,6 +205,38 @@ export class PlaybackCenter {
     } finally {
       this.mounting = false;
     }
+  }
+
+  /** Drop tracks / albums / playlists dragged from anywhere in Spotify onto the panel to append them to the queue. */
+  private wireDrop(root: HTMLElement): void {
+    const has = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].some((x) => x === "text/x-spotify-tracks" || x === "text/x-spotify-context");
+    const clear = () => root.classList.remove("is-drop");
+    root.setAttribute("data-drop-label", t("center_drop_queue"));
+    root.addEventListener("dragover", (e) => {
+      if (!has(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      root.classList.add("is-drop");
+    });
+    root.addEventListener("dragleave", (e) => { if (e.target === root || !root.contains(e.relatedTarget as Node)) clear(); });
+    root.addEventListener("drop", async (e) => {
+      if (!has(e)) return;
+      e.preventDefault();
+      clear();
+      const dt = e.dataTransfer;
+      const split = (v: string) => v.split(/[\s,]+/).filter((x) => /^spotify:(track|episode):[A-Za-z0-9]+$/.test(x));
+      let uris = split(dt?.getData("text/x-spotify-tracks") ?? "");
+      if (!uris.length) {
+        const ctx = dt?.getData("text/x-spotify-context") ?? "";
+        if (/^spotify:(album|playlist):/.test(ctx)) {
+          const tracks = await this.platform.contextTracks(ctx);
+          uris = (tracks ?? []).map((x) => x.uri).slice(0, 100);
+        }
+      }
+      if (!uris.length) { this.platform.notify(t("center_drop_none"), true); return; }
+      const ok = await this.platform.addToQueue(uris);
+      this.platform.notify(ok ? t("center_drop_added", { n: uris.length }) : t("center_drop_failed"), !ok);
+    });
   }
 
   private unmount(): void {

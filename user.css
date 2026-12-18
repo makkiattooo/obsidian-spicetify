@@ -2132,6 +2132,15 @@ html[data-ob-center-active="true"] .Root__right-sidebar > :not(.ob-center):not(.
 .ob-queue-row.is-drop-before::before { top: -1px; }
 .ob-queue-row.is-drop-after::after { bottom: -1px; }
 
+/* Drop target: tracks/albums/playlists dragged onto the panel are appended to the queue */
+.ob-center { position: relative; }
+.ob-center.is-drop::after {
+  content: attr(data-drop-label); position: absolute; inset: 8px; z-index: 20; display: grid; place-items: center; text-align: center;
+  padding: 24px; border: 2px dashed var(--ob-accent); border-radius: var(--ob-radius); pointer-events: none;
+  background: color-mix(in srgb, var(--ob-surface-1) 82%, transparent); backdrop-filter: blur(4px);
+  font-weight: 700; font-size: 15px; animation: ob-fade-in var(--ob-dur-norm) var(--ob-ease) both;
+}
+
 /* ---- 07-cinematic.css ---- */
 /*
  * Cinematic Experience 3.0
