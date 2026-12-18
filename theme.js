@@ -1590,6 +1590,23 @@
         return false;
       }
     }
+    /* ---------------- artist metadata ---------------- */
+    artistCache = /* @__PURE__ */ new Map();
+    /** Real artist portrait via Spicetify.GraphQL (queryArtistOverview, the client's own session). Bounded cache. */
+    artistImage(uri) {
+      const id = trackId(uri);
+      const hit = this.artistCache.get(id);
+      if (hit) return hit;
+      const G = S()?.GraphQL;
+      const p = !id || typeof G?.Request !== "function" || !G?.Definitions?.queryArtistOverview ? Promise.resolve("") : Promise.resolve(G.Request(G.Definitions.queryArtistOverview, { uri, locale: "", includePrerelease: true })).then((r) => {
+        const src = r?.data?.artistUnion?.visuals?.avatarImage?.sources ?? [];
+        const pick2 = [...src].sort((x, y) => (x?.width ?? 0) - (y?.width ?? 0)).find((i) => (i?.width ?? 0) >= 160) ?? src[0];
+        return safeImageUrl(pick2?.url ?? "");
+      }).catch(() => "");
+      if (this.artistCache.size > 80) this.artistCache.delete(this.artistCache.keys().next().value);
+      this.artistCache.set(id, p);
+      return p;
+    }
     /* ---------------- queue ---------------- */
     queue() {
       const s = S();
@@ -4764,10 +4781,17 @@
         const p = this.platform.uriToPath(uri);
         if (p) this.platform.navigate(p);
       };
+      const artistAvatar = (uri) => {
+        const ph = h("span", { class: "ob-np-link-ic is-round" }, icon("artist", { size: 20 }));
+        this.platform.artistImage(uri).then((src) => {
+          if (src && ph.isConnected) ph.replaceWith(h("img", { class: "ob-np-link-art is-round", src, alt: "" }));
+        });
+        return ph;
+      };
       const artistRows = tr.artists.filter((a) => a.uri).map((a) => h(
         "button",
         { type: "button", class: "ob-np-link", title: a.name, onClick: () => go(a.uri) },
-        h("span", { class: "ob-np-link-ic" }, icon("artist", { size: 20 })),
+        artistAvatar(a.uri),
         h("span", { class: "ob-np-link-text" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), h("span", { class: "ob-np-link-name" }, a.name)),
         icon("chevronRight", { size: 20 })
       ));
@@ -4778,7 +4802,14 @@
         h("span", { class: "ob-np-link-text" }, h("span", { class: "ob-np-link-kicker" }, t("center_album")), h("span", { class: "ob-np-link-name" }, tr.album)),
         icon("chevronRight", { size: 20 })
       ) : null;
-      const links = h("div", { class: "ob-np-links" }, ...artistRows, albumRow);
+      const artistChips = tr.artists.filter((a) => a.uri).map((a) => h(
+        "button",
+        { type: "button", class: "ob-np-chip", title: a.name, onClick: () => go(a.uri) },
+        artistAvatar(a.uri),
+        h("span", { class: "ob-np-chip-name" }, a.name)
+      ));
+      const artistBlock = artistRows.length > 1 ? h("div", { class: "ob-np-artists" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), h("div", { class: "ob-np-chips" }, ...artistChips)) : artistRows[0] ?? null;
+      const links = h("div", { class: "ob-np-links" }, artistBlock, albumRow);
       const nextTrack = queue2.model.next;
       const upNextCard = nextTrack ? h(
         "div",

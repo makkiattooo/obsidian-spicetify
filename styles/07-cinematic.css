@@ -283,3 +283,24 @@ html.ob-fullscreen .ob-cine-top {
     width: 180px;
   }
 }
+
+/* Controls island: compact floating bar (hides with the rest of the chrome when idle) */
+.ob-cine-foot,
+.ob-cine:not([data-bg="amoled"]) .ob-cine-foot {
+  align-self: center;
+  width: min(760px, calc(100% - 48px));
+  margin: 0 auto var(--ob-s5);
+  padding: var(--ob-s3) var(--ob-s5);
+  gap: var(--ob-s2);
+  border-radius: 20px;
+  background: rgba(24, 24, 27, 0.72);
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+}
+html[data-ob-amoled="true"] .ob-cine-foot,
+.ob-cine[data-bg="amoled"] .ob-cine-foot {
+  background: rgba(18, 18, 20, 0.9);
+}
+.ob-cine-foot .ob-dock-seek-row { width: 100%; display: flex; align-items: center; gap: var(--ob-s3); }
+.ob-cine-foot .ob-dock-seek-row .ob-seek { flex: 1 1 auto; width: auto; min-width: 0; }

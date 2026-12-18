@@ -287,3 +287,15 @@ html[data-ob-center-active="true"] .Root__right-sidebar > :not(.ob-center):not(.
 .ob-np-link-kicker { font-size: 11px; color: var(--ob-subtext); text-transform: uppercase; letter-spacing: .06em; }
 .ob-np-link-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ob-np-link svg:last-child { color: var(--ob-subtext); flex: none; }
+.ob-np-link-ic.is-round, .ob-np-link-art.is-round { border-radius: 50%; }
+.ob-np-artists { padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.ob-np-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ob-np-chip {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+  padding: 4px 12px 4px 4px; border: 0; border-radius: 999px;
+  background-color: var(--ob-surface-2); color: var(--ob-text); cursor: pointer;
+  transition: background-color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-np-chip:hover { background-color: var(--ob-surface-3); }
+.ob-np-chip .ob-np-link-ic, .ob-np-chip .ob-np-link-art { width: 28px; height: 28px; background-color: var(--ob-surface-3); }
+.ob-np-chip-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

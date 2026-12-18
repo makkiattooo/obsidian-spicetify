@@ -4,6 +4,7 @@
  * capability first and fails soft (returns null/false) instead of throwing.
  */
 import { Emitter, type Disposer } from "../core/lifecycle.ts";
+import { safeImageUrl } from "../core/dom.ts";
 import { normalizeTrack, trackId, type Track } from "./track.ts";
 import { q, type SelectorKey } from "./selectors.ts";
 import { buildQueueModel, type QueueModel } from "../queue/parse.ts";
@@ -249,6 +250,28 @@ export class SpotifyPlatform {
       console.warn("[Obsidian] playInContext failed", e);
       return false;
     }
+  }
+
+  /* ---------------- artist metadata ---------------- */
+  private artistCache = new Map<string, Promise<string>>();
+  /** Real artist portrait via Spicetify.GraphQL (queryArtistOverview, the client's own session). Bounded cache. */
+  artistImage(uri: string): Promise<string> {
+    const id = trackId(uri);
+    const hit = this.artistCache.get(id);
+    if (hit) return hit;
+    const G = S()?.GraphQL;
+    const p: Promise<string> = !id || typeof G?.Request !== "function" || !G?.Definitions?.queryArtistOverview
+      ? Promise.resolve("")
+      : Promise.resolve(G.Request(G.Definitions.queryArtistOverview, { uri, locale: "", includePrerelease: true }))
+          .then((r: any) => {
+            const src: any[] = r?.data?.artistUnion?.visuals?.avatarImage?.sources ?? [];
+            const pick = [...src].sort((x, y) => (x?.width ?? 0) - (y?.width ?? 0)).find((i) => (i?.width ?? 0) >= 160) ?? src[0];
+            return safeImageUrl(pick?.url ?? "");
+          })
+          .catch(() => "");
+    if (this.artistCache.size > 80) this.artistCache.delete(this.artistCache.keys().next().value as string);
+    this.artistCache.set(id, p);
+    return p;
   }
 
   /* ---------------- queue ---------------- */

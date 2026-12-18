@@ -255,9 +255,16 @@ export class PlaybackCenter {
       const p = this.platform.uriToPath(uri);
       if (p) this.platform.navigate(p);
     };
+    const artistAvatar = (uri: string) => {
+      const ph = h("span", { class: "ob-np-link-ic is-round" }, icon("artist", { size: 20 }));
+      this.platform.artistImage(uri).then((src) => {
+        if (src && ph.isConnected) ph.replaceWith(h("img", { class: "ob-np-link-art is-round", src, alt: "" }));
+      });
+      return ph;
+    };
     const artistRows = tr.artists.filter((a) => a.uri).map((a) =>
       h("button", { type: "button", class: "ob-np-link", title: a.name, onClick: () => go(a.uri) },
-        h("span", { class: "ob-np-link-ic" }, icon("artist", { size: 20 })),
+        artistAvatar(a.uri),
         h("span", { class: "ob-np-link-text" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), h("span", { class: "ob-np-link-name" }, a.name)),
         icon("chevronRight", { size: 20 }),
       ));
@@ -268,7 +275,14 @@ export class PlaybackCenter {
           icon("chevronRight", { size: 20 }),
         )
       : null;
-    const links = h("div", { class: "ob-np-links" }, ...artistRows, albumRow);
+    // Several artists: one compact wrapped group of avatar chips instead of a tall list of rows.
+    const artistChips = tr.artists.filter((a) => a.uri).map((a) =>
+      h("button", { type: "button", class: "ob-np-chip", title: a.name, onClick: () => go(a.uri) },
+        artistAvatar(a.uri), h("span", { class: "ob-np-chip-name" }, a.name)));
+    const artistBlock = artistRows.length > 1
+      ? h("div", { class: "ob-np-artists" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), h("div", { class: "ob-np-chips" }, ...artistChips))
+      : artistRows[0] ?? null;
+    const links = h("div", { class: "ob-np-links" }, artistBlock, albumRow);
 
     const nextTrack = queue.model.next;
     const upNextCard = nextTrack
