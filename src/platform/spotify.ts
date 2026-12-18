@@ -132,14 +132,33 @@ export class SpotifyPlatform {
         P.removeEventListener?.("onprogress", prog);
       });
     }
+    this.hookLate();
+    // Spotify exposes Platform.History / PlayerAPI._events slightly after the Player API at startup;
+    // retry (bounded) instead of silently never subscribing (route changes then never closed workspaces).
+    if (!this.historyHooked || !this.queueHooked) {
+      let tries = 0;
+      const id = setInterval(() => {
+        this.hookLate();
+        if ((this.historyHooked && this.queueHooked) || ++tries >= 60) clearInterval(id);
+      }, 500);
+      this.unsubs.push(() => clearInterval(id));
+    }
+  }
+
+  private historyHooked = false;
+  private queueHooked = false;
+  private hookLate(): void {
+    const s = S();
     const H = s?.Platform?.History;
-    if (typeof H?.listen === "function") {
+    if (!this.historyHooked && typeof H?.listen === "function") {
       const un = H.listen((loc: any) => this.events.emit("route", String(loc?.pathname ?? "")));
+      this.historyHooked = true;
       if (typeof un === "function") this.unsubs.push(un);
     }
     // Queue change notifications: PlayerAPI event emitter where present.
     const ev = s?.Platform?.PlayerAPI?._events;
-    if (typeof ev?.addListener === "function") {
+    if (!this.queueHooked && typeof ev?.addListener === "function") {
+      this.queueHooked = true;
       // Queue/shuffle/repeat/context changes all arrive here; coalesce bursts, signature-dedupe emits.
       let timer: ReturnType<typeof setTimeout> | null = null;
       const onUpd = () => {
@@ -161,6 +180,8 @@ export class SpotifyPlatform {
   }
 
   disconnect(): void {
+    this.historyHooked = false;
+    this.queueHooked = false;
     for (const u of this.unsubs.splice(0)) {
       try {
         u();

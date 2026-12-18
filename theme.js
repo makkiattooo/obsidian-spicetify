@@ -497,6 +497,10 @@
     settings_mode_advanced: "Advanced",
     dock_mini: "Mini player",
     mini_unsupported: "Mini player needs a Chromium build with Picture-in-Picture windows.",
+    group_personalization: "Personalization",
+    group_spotify: "Spotify experience",
+    group_playback: "Playback",
+    group_application: "Application",
     settings_search: "Search settings…",
     settings_no_results: "No settings match your search.",
     settings_reset_cat: "Reset section",
@@ -1017,6 +1021,10 @@
     settings_mode_advanced: "Zaawansowane",
     dock_mini: "Mini odtwarzacz",
     mini_unsupported: "Mini odtwarzacz wymaga okna Picture-in-Picture w tej wersji Chromium.",
+    group_personalization: "Personalizacja",
+    group_spotify: "Spotify",
+    group_playback: "Odtwarzanie",
+    group_application: "Aplikacja",
     settings_search: "Szukaj w ustawieniach…",
     settings_no_results: "Brak ustawień pasujących do wyszukiwania.",
     settings_reset_cat: "Resetuj sekcję",
@@ -1486,13 +1494,29 @@
           P.removeEventListener?.("onprogress", prog);
         });
       }
+      this.hookLate();
+      if (!this.historyHooked || !this.queueHooked) {
+        let tries = 0;
+        const id = setInterval(() => {
+          this.hookLate();
+          if (this.historyHooked && this.queueHooked || ++tries >= 60) clearInterval(id);
+        }, 500);
+        this.unsubs.push(() => clearInterval(id));
+      }
+    }
+    historyHooked = false;
+    queueHooked = false;
+    hookLate() {
+      const s = S();
       const H = s?.Platform?.History;
-      if (typeof H?.listen === "function") {
+      if (!this.historyHooked && typeof H?.listen === "function") {
         const un = H.listen((loc) => this.events.emit("route", String(loc?.pathname ?? "")));
+        this.historyHooked = true;
         if (typeof un === "function") this.unsubs.push(un);
       }
       const ev = s?.Platform?.PlayerAPI?._events;
-      if (typeof ev?.addListener === "function") {
+      if (!this.queueHooked && typeof ev?.addListener === "function") {
+        this.queueHooked = true;
         let timer = null;
         const onUpd = () => {
           if (timer) return;
@@ -1514,6 +1538,8 @@
       }
     }
     disconnect() {
+      this.historyHooked = false;
+      this.queueHooked = false;
       for (const u of this.unsubs.splice(0)) {
         try {
           u();
@@ -4590,7 +4616,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       });
       const utils = h("div", { class: "ob-dock-utils" }, this.timerBadge, lyricsBtn, queueBtn, cinematicBtn, miniBtn, connectBtn, overflowBtn);
       const trackGroup = h("div", { class: "ob-dock-track" }, artBtn, meta, this.favBtn);
-      this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, transport, timeline, volGroup, utils);
+      this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, h("div", { class: "ob-dock-center" }, transport, timeline), h("div", { class: "ob-dock-right" }, volGroup, utils));
     }
     onArtworkClick() {
       const action = this.store.get().artworkClickAction;
@@ -5802,6 +5828,12 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       return "basic";
     }
   };
+  var GROUPS = [
+    ["personalization", ["appearance", "presets", "colors", "typography", "layout"]],
+    ["spotify", ["home", "library", "artists", "albums", "playlists"]],
+    ["playback", ["dock", "center", "cinematic", "shuffle", "audio", "sleep"]],
+    ["application", ["general", "accessibility", "shortcuts", "performance", "privacy", "history", "storage", "io", "language", "diagnostics", "about"]]
+  ];
   function mountSettingsWorkspace(host, deps) {
     let activeCat = deps.initialCategory && CATEGORIES.some(([c]) => c === deps.initialCategory) ? deps.initialCategory : "layout";
     let searchQuery = "";
@@ -5834,16 +5866,25 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
       modeBar.append(b);
     }
     const navBtns = /* @__PURE__ */ new Map();
-    for (const [id, ic] of CATEGORIES) {
-      const b = h("button", { type: "button", class: "ob-ws-nav-btn", onClick: () => {
-        activeCat = id;
-        searchQuery = "";
-        searchInp.value = "";
-        syncNav();
-        renderBody();
-      } }, icon(ic, { size: 16 }), t(`cat_${id}`));
-      navBtns.set(id, b);
-      navEl.append(b);
+    const groupEls = [];
+    const iconOf = new Map(CATEGORIES);
+    for (const [gid, ids] of GROUPS) {
+      const head = h("div", { class: "ob-ws-group" }, t(`group_${gid}`));
+      navEl.append(head);
+      groupEls.push({ head, ids });
+      for (const id of ids) {
+        const ic = iconOf.get(id);
+        if (!ic) continue;
+        const b = h("button", { type: "button", class: "ob-ws-nav-btn", onClick: () => {
+          activeCat = id;
+          searchQuery = "";
+          searchInp.value = "";
+          syncNav();
+          renderBody();
+        } }, icon(ic, { size: 20 }), t(`cat_${id}`));
+        navBtns.set(id, b);
+        navEl.append(b);
+      }
     }
     searchInp.addEventListener("input", () => {
       searchQuery = searchInp.value.trim().toLowerCase();
@@ -5854,6 +5895,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
         b.classList.toggle("is-active", id === activeCat && !searchQuery);
         b.hidden = mode === "basic" && !BASIC_CATS.has(id) && id !== activeCat;
       }
+      for (const g of groupEls) g.head.hidden = g.ids.every((id) => navBtns.get(id)?.hidden);
       for (const [m, b] of modeBtns) {
         b.classList.toggle("is-active", m === mode);
         b.setAttribute("aria-pressed", String(m === mode));

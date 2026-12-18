@@ -75,6 +75,13 @@ const loadMode = (): "basic" | "advanced" => {
   }
 };
 
+const GROUPS: [string, string[]][] = [
+  ["personalization", ["appearance", "presets", "colors", "typography", "layout"]],
+  ["spotify", ["home", "library", "artists", "albums", "playlists"]],
+  ["playback", ["dock", "center", "cinematic", "shuffle", "audio", "sleep"]],
+  ["application", ["general", "accessibility", "shortcuts", "performance", "privacy", "history", "storage", "io", "language", "diagnostics", "about"]],
+];
+
 interface SettingRow {
   cat: string;
   label: string;
@@ -111,16 +118,25 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
   }
 
   const navBtns = new Map<string, HTMLButtonElement>();
-  for (const [id, ic] of CATEGORIES) {
-    const b = h("button", { type: "button", class: "ob-ws-nav-btn", onClick: () => {
-      activeCat = id;
-      searchQuery = "";
-      searchInp.value = "";
-      syncNav();
-      renderBody();
-    } }, icon(ic, { size: 16 }), t(`cat_${id}`));
-    navBtns.set(id, b);
-    navEl.append(b);
+  const groupEls: { head: HTMLElement; ids: string[] }[] = [];
+  const iconOf = new Map(CATEGORIES);
+  for (const [gid, ids] of GROUPS) {
+    const head = h("div", { class: "ob-ws-group" }, t(`group_${gid}`));
+    navEl.append(head);
+    groupEls.push({ head, ids });
+    for (const id of ids) {
+      const ic = iconOf.get(id);
+      if (!ic) continue;
+      const b = h("button", { type: "button", class: "ob-ws-nav-btn", onClick: () => {
+        activeCat = id;
+        searchQuery = "";
+        searchInp.value = "";
+        syncNav();
+        renderBody();
+      } }, icon(ic, { size: 20 }), t(`cat_${id}`));
+      navBtns.set(id, b);
+      navEl.append(b);
+    }
   }
 
   searchInp.addEventListener("input", () => {
@@ -133,6 +149,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       b.classList.toggle("is-active", id === activeCat && !searchQuery);
       b.hidden = mode === "basic" && !BASIC_CATS.has(id) && id !== activeCat;
     }
+    for (const g of groupEls) g.head.hidden = g.ids.every((id) => navBtns.get(id)?.hidden);
     for (const [m, b] of modeBtns) {
       b.classList.toggle("is-active", m === mode);
       b.setAttribute("aria-pressed", String(m === mode));

@@ -769,6 +769,26 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
   letter-spacing: -0.02em;
 }
 
+/* ---- Entity pages (album / playlist / artist): controlled artwork accent (5.2.0) ---- */
+.main-entityHeader-backgroundColor {
+  /* Artwork colour is only an accent: blended into the surface so text keeps contrast on any cover. */
+  background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 38%, var(--ob-surface-1)) !important;
+  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, var(--ob-surface-1) 100%) !important;
+}
+.main-entityHeader-metaData { gap: 0; row-gap: 4px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+/* One clean "·" per divider (Spotify renders two glyphs per separator) */
+.main-entityHeader-metaData .main-entityHeader-divider { font-size: 0 !important; margin: 0 !important; }
+.main-entityHeader-metaData .main-entityHeader-divider::after { content: "·"; font-size: 13px; margin-inline: 8px; opacity: .6; }
+.main-entityHeader-metaData .main-avatar-image { width: 24px; height: 24px; border-radius: 50%; }
+.main-entityHeader-subtitle, .main-entityHeader-subtitleContainer { opacity: .85; }
+
+/* Track list: calmer rows, clear hover / active states */
+.main-trackList-trackListRow { border-radius: var(--ob-radius-sm); transition: background-color var(--ob-dur-fast) var(--ob-ease); }
+.main-trackList-trackListRow:hover { background-color: var(--ob-surface-2); }
+.main-trackList-trackListRow[aria-selected="true"] { background-color: var(--ob-surface-3); }
+.main-trackList-trackListHeaderRow { border-bottom: 1px solid var(--ob-border-subtle); letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
+.main-trackList-playingIcon, .main-trackList-rowPlayPauseButton { color: var(--ob-accent); }
+
 /* ---- 04-menus-controls.css ---- */
 /*
  * Unified Component System: Context Menus, Custom Dropdowns, Popover Menus,
@@ -1466,6 +1486,28 @@ html[data-ob-progress="pill"] .ob-seek {
   .ob-dock-vol-slider {
     display: none;
   }
+}
+
+/* ---- 5.2.0 three-region transport bar: LEFT track | CENTER transport + timeline | RIGHT volume + tools ---- */
+.ob-dock {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(300px, 640px) minmax(200px, 1fr);
+  align-items: center;
+  column-gap: var(--ob-s5);
+}
+.ob-dock-track { justify-self: start; max-width: 100%; min-width: 0; }
+.ob-dock-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; width: 100%; }
+.ob-dock-center .ob-dock-timeline { width: 100%; max-width: none; flex: none; }
+.ob-dock-center .ob-dock-transport { gap: 6px; }
+.ob-dock-center .ob-dock-play { width: 48px; height: 48px; }
+.ob-dock-right { display: flex; align-items: center; justify-content: flex-end; gap: var(--ob-s3); min-width: 0; }
+@media (max-width: 1120px) {
+  .ob-dock { grid-template-columns: minmax(160px, 1fr) minmax(260px, 520px) auto; column-gap: var(--ob-s3); }
+  .ob-dock-right .ob-dock-vol { display: none; }
+}
+@media (max-width: 780px) {
+  .ob-dock { grid-template-columns: 1fr auto; grid-template-rows: auto auto; row-gap: var(--ob-s2); height: auto; }
+  .ob-dock-center { grid-column: 1 / -1; grid-row: 2; }
 }
 
 /* ---- 06-center.css ---- */
@@ -2515,3 +2557,36 @@ html.ob-cine-open body > *:not(.ob-cine) * { -webkit-app-region: no-drag !import
 .ob-ws-mode-btn { height: 30px; border: 0; border-radius: calc(var(--ob-radius-sm) - 2px); background: transparent; color: var(--ob-subtext); font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .ob-ws-mode-btn.is-active { background-color: var(--ob-surface-1); color: var(--ob-text); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .ob-ws-nav-btn[hidden] { display: none; }
+
+/* ---- Settings: finished-app polish (5.2.0) ---- */
+.ob-ws-sidebar { width: 264px; padding: var(--ob-s4) var(--ob-s3); gap: var(--ob-s3); background-color: var(--ob-surface-1); }
+.ob-ws-brand h2 { font-size: 18px; letter-spacing: -0.01em; }
+.ob-ws-group {
+  margin: var(--ob-s4) var(--ob-s3) var(--ob-s1);
+  font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ob-muted);
+}
+.ob-ws-group[hidden] { display: none; }
+.ob-ws-nav-btn { position: relative; padding: 9px var(--ob-s3); font-size: 13.5px; }
+.ob-ws-nav-btn.is-active { background-color: var(--ob-surface-2); color: var(--ob-text); font-weight: 600; }
+.ob-ws-nav-btn.is-active::before {
+  content: ""; position: absolute; inset-block: 8px; inset-inline-start: 0; width: 3px; border-radius: 2px; background-color: var(--ob-accent);
+}
+.ob-ws-header { padding: var(--ob-s5) var(--ob-s7, 40px); border-bottom: 0; }
+.ob-ws-header h1 { font-size: 26px; letter-spacing: -0.02em; }
+.ob-ws-scroll { padding: 0 var(--ob-s7, 40px) var(--ob-s7, 40px); scrollbar-gutter: stable; }
+.ob-ws-container { max-width: 760px; margin: 0; gap: var(--ob-s4); }
+
+.ob-section { background-color: transparent; border: 0; border-radius: 0; overflow: visible; }
+.ob-setting-row {
+  min-height: 64px; padding: var(--ob-s4) var(--ob-s4);
+  border-bottom: 1px solid var(--ob-border-subtle);
+  border-radius: var(--ob-radius-sm);
+  transition: background-color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-setting-row:hover { background-color: var(--ob-surface-2); }
+.ob-setting-row:last-child { border-bottom: 1px solid var(--ob-border-subtle); }
+.ob-setting-label { font-size: 14.5px; font-weight: 600; }
+.ob-setting-desc { font-size: 12.5px; color: var(--ob-subtext); line-height: 1.45; max-width: 52ch; }
+.ob-slider-wrap { min-width: 260px; gap: var(--ob-s3); }
+.ob-slider-val { min-width: 52px; text-align: end; font-weight: 600; color: var(--ob-text); font-variant-numeric: tabular-nums; }
+.ob-ws-mode { margin: 0 var(--ob-s2); }

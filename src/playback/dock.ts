@@ -241,7 +241,7 @@ export class PlaybackDock {
     const utils = h("div", { class: "ob-dock-utils" }, this.timerBadge, lyricsBtn, queueBtn, cinematicBtn, miniBtn, connectBtn, overflowBtn);
 
     const trackGroup = h("div", { class: "ob-dock-track" }, artBtn, meta, this.favBtn);
-    this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, transport, timeline, volGroup, utils);
+    this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, h("div", { class: "ob-dock-center" }, transport, timeline), h("div", { class: "ob-dock-right" }, volGroup, utils));
   }
 
   private onArtworkClick(): void {

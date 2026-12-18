@@ -408,3 +408,36 @@
 .ob-ws-mode-btn { height: 30px; border: 0; border-radius: calc(var(--ob-radius-sm) - 2px); background: transparent; color: var(--ob-subtext); font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .ob-ws-mode-btn.is-active { background-color: var(--ob-surface-1); color: var(--ob-text); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .ob-ws-nav-btn[hidden] { display: none; }
+
+/* ---- Settings: finished-app polish (5.2.0) ---- */
+.ob-ws-sidebar { width: 264px; padding: var(--ob-s4) var(--ob-s3); gap: var(--ob-s3); background-color: var(--ob-surface-1); }
+.ob-ws-brand h2 { font-size: 18px; letter-spacing: -0.01em; }
+.ob-ws-group {
+  margin: var(--ob-s4) var(--ob-s3) var(--ob-s1);
+  font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ob-muted);
+}
+.ob-ws-group[hidden] { display: none; }
+.ob-ws-nav-btn { position: relative; padding: 9px var(--ob-s3); font-size: 13.5px; }
+.ob-ws-nav-btn.is-active { background-color: var(--ob-surface-2); color: var(--ob-text); font-weight: 600; }
+.ob-ws-nav-btn.is-active::before {
+  content: ""; position: absolute; inset-block: 8px; inset-inline-start: 0; width: 3px; border-radius: 2px; background-color: var(--ob-accent);
+}
+.ob-ws-header { padding: var(--ob-s5) var(--ob-s7, 40px); border-bottom: 0; }
+.ob-ws-header h1 { font-size: 26px; letter-spacing: -0.02em; }
+.ob-ws-scroll { padding: 0 var(--ob-s7, 40px) var(--ob-s7, 40px); scrollbar-gutter: stable; }
+.ob-ws-container { max-width: 760px; margin: 0; gap: var(--ob-s4); }
+
+.ob-section { background-color: transparent; border: 0; border-radius: 0; overflow: visible; }
+.ob-setting-row {
+  min-height: 64px; padding: var(--ob-s4) var(--ob-s4);
+  border-bottom: 1px solid var(--ob-border-subtle);
+  border-radius: var(--ob-radius-sm);
+  transition: background-color var(--ob-dur-fast) var(--ob-ease);
+}
+.ob-setting-row:hover { background-color: var(--ob-surface-2); }
+.ob-setting-row:last-child { border-bottom: 1px solid var(--ob-border-subtle); }
+.ob-setting-label { font-size: 14.5px; font-weight: 600; }
+.ob-setting-desc { font-size: 12.5px; color: var(--ob-subtext); line-height: 1.45; max-width: 52ch; }
+.ob-slider-wrap { min-width: 260px; gap: var(--ob-s3); }
+.ob-slider-val { min-width: 52px; text-align: end; font-weight: 600; color: var(--ob-text); font-variant-numeric: tabular-nums; }
+.ob-ws-mode { margin: 0 var(--ob-s2); }

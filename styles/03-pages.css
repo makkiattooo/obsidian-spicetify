@@ -173,3 +173,23 @@ html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
   line-height: 1.05 !important;
   letter-spacing: -0.02em;
 }
+
+/* ---- Entity pages (album / playlist / artist): controlled artwork accent (5.2.0) ---- */
+.main-entityHeader-backgroundColor {
+  /* Artwork colour is only an accent: blended into the surface so text keeps contrast on any cover. */
+  background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 38%, var(--ob-surface-1)) !important;
+  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, var(--ob-surface-1) 100%) !important;
+}
+.main-entityHeader-metaData { gap: 0; row-gap: 4px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+/* One clean "·" per divider (Spotify renders two glyphs per separator) */
+.main-entityHeader-metaData .main-entityHeader-divider { font-size: 0 !important; margin: 0 !important; }
+.main-entityHeader-metaData .main-entityHeader-divider::after { content: "·"; font-size: 13px; margin-inline: 8px; opacity: .6; }
+.main-entityHeader-metaData .main-avatar-image { width: 24px; height: 24px; border-radius: 50%; }
+.main-entityHeader-subtitle, .main-entityHeader-subtitleContainer { opacity: .85; }
+
+/* Track list: calmer rows, clear hover / active states */
+.main-trackList-trackListRow { border-radius: var(--ob-radius-sm); transition: background-color var(--ob-dur-fast) var(--ob-ease); }
+.main-trackList-trackListRow:hover { background-color: var(--ob-surface-2); }
+.main-trackList-trackListRow[aria-selected="true"] { background-color: var(--ob-surface-3); }
+.main-trackList-trackListHeaderRow { border-bottom: 1px solid var(--ob-border-subtle); letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
+.main-trackList-playingIcon, .main-trackList-rowPlayPauseButton { color: var(--ob-accent); }

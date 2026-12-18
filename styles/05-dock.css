@@ -269,3 +269,25 @@ html[data-ob-progress="pill"] .ob-seek {
     display: none;
   }
 }
+
+/* ---- 5.2.0 three-region transport bar: LEFT track | CENTER transport + timeline | RIGHT volume + tools ---- */
+.ob-dock {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(300px, 640px) minmax(200px, 1fr);
+  align-items: center;
+  column-gap: var(--ob-s5);
+}
+.ob-dock-track { justify-self: start; max-width: 100%; min-width: 0; }
+.ob-dock-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; width: 100%; }
+.ob-dock-center .ob-dock-timeline { width: 100%; max-width: none; flex: none; }
+.ob-dock-center .ob-dock-transport { gap: 6px; }
+.ob-dock-center .ob-dock-play { width: 48px; height: 48px; }
+.ob-dock-right { display: flex; align-items: center; justify-content: flex-end; gap: var(--ob-s3); min-width: 0; }
+@media (max-width: 1120px) {
+  .ob-dock { grid-template-columns: minmax(160px, 1fr) minmax(260px, 520px) auto; column-gap: var(--ob-s3); }
+  .ob-dock-right .ob-dock-vol { display: none; }
+}
+@media (max-width: 780px) {
+  .ob-dock { grid-template-columns: 1fr auto; grid-template-rows: auto auto; row-gap: var(--ob-s2); height: auto; }
+  .ob-dock-center { grid-column: 1 / -1; grid-row: 2; }
+}
