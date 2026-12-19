@@ -206,7 +206,10 @@ export class TitlebarGuard {
   dispose(): void {
     if (this.raf && typeof cancelAnimationFrame !== "undefined") cancelAnimationFrame(this.raf);
     this.raf = 0;
-    document.querySelectorAll(".ob-nodrag").forEach((e) => e.classList.remove("ob-nodrag"));
+    if (typeof document !== "undefined") {
+      document.querySelectorAll(".ob-nodrag").forEach((e) => e.classList.remove("ob-nodrag"));
+      document.documentElement.style.removeProperty("--ob-caption-w");
+    }
     this.scope.dispose();
   }
 }

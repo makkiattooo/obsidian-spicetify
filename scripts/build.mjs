@@ -79,6 +79,11 @@ const fontFaces = existsSync(fontFile)
   ? `@font-face{font-family:"Cascadia Code";font-style:normal;font-weight:200 700;font-display:swap;src:url(data:font/woff2;base64,${readFileSync(fontFile).toString("base64")}) format("woff2")}`
   : "";
 
-const css = (fontFaces ? `/* ---- bundled fonts (Cascadia Code, OFL 1.1) ---- */\n${fontFaces}\n\n` : "") + files.map((f) => `/* ---- ${f} ---- */\n${readFileSync(join(styleDir, f), "utf8").trim()}\n`).join("\n");
+const rawCss = files.map((f) => `/* ---- ${f} ---- */\n${readFileSync(join(styleDir, f), "utf8").trim()}\n`).join("\n");
+const isDev = process.argv.includes("--dev");
+const transformedCss = isDev
+  ? rawCss
+  : (await esbuild.transform(rawCss, { loader: "css", minify: true, target: "chrome120", legalComments: "none" })).code;
+const css = (fontFaces ? `/* ---- bundled fonts (Cascadia Code, OFL 1.1) ---- */\n${fontFaces}\n` : "") + transformedCss;
 writeFileSync(join(root, "user.css"), `/* Obsidian ${pkg.version} — compiled from styles/ (do not edit; run npm run build). */\n${css}`);
-console.log(`theme.js + user.css (${files.length} style modules) written`);
+console.log(`theme.js + user.css (${files.length} style modules, CSS ${(transformedCss.length / 1024).toFixed(1)} KB + font ${(fontFaces.length / 1024).toFixed(1)} KB) written`);

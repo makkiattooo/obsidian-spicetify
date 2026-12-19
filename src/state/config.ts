@@ -4,8 +4,8 @@ import type { DashboardHeaderConfig, DashboardLayout, HomeMode } from "../dashbo
 import { DEFAULT_PERSONALIZATION, type PersonalizationPrefs } from "../home/context.ts";
 import type { TimeRangePreset } from "../history/analytics.ts";
 
-export const VERSION = "6.1.0-beta.4";
-export const RELEASE_NAME = "Home & Insights Update";
+export const VERSION = "6.1.0-beta.5";
+export const RELEASE_NAME = "Performance & Lifecycle Update";
 export const SCHEMA_VERSION = 7;
 export const STORAGE_KEY = "obsidian:config:v7";
 export const BACKUP_KEY = "obsidian:config:backup";

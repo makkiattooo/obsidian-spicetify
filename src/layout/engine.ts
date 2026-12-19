@@ -28,6 +28,8 @@ export class LayoutEngine {
   private rightMax = false;
   private lastGeom: LayoutGeometry | null = null;
   private nativeIconOnly = false;
+  private prevRootVars = new Map<string, string>();
+  private prevTopVars = new Map<string, string>();
   private vtResolve: (() => void) | null = null;
   private vtActive = false;
   private vLeft: HTMLElement | null = null;
@@ -200,8 +202,18 @@ export class LayoutEngine {
       const root = document.documentElement;
       const top = document.querySelector<HTMLElement>(".Root__top-container");
       const setVar = (k: string, v: string) => {
+        if (!this.prevRootVars.has(k)) {
+          const prev = typeof root.style.getPropertyValue === "function" ? root.style.getPropertyValue(k) : "";
+          this.prevRootVars.set(k, prev);
+        }
         root.style.setProperty(k, v);
-        top?.style.setProperty(k, v);
+        if (top) {
+          if (!this.prevTopVars.has(k)) {
+            const prev = typeof top.style.getPropertyValue === "function" ? top.style.getPropertyValue(k) : "";
+            this.prevTopVars.set(k, prev);
+          }
+          top.style.setProperty(k, v);
+        }
       };
       setVar("--ob-left-w", `${g.leftWidth}px`);
       setVar("--ob-right-w", `${g.rightWidth}px`);
@@ -587,7 +599,28 @@ export class LayoutEngine {
     this.vLeft?.remove();
     this.vRight?.remove();
     this.vLeft = this.vRight = null;
-    document.documentElement.classList.remove("ob-is-resizing", "ob-is-resizing-v");
+    if (typeof document !== "undefined") {
+      const root = document.documentElement;
+      const top = document.querySelector<HTMLElement>(".Root__top-container");
+      root.classList.remove("ob-is-resizing", "ob-is-resizing-v");
+      for (const [k, prev] of this.prevRootVars.entries()) {
+        if (prev) root.style.setProperty(k, prev);
+        else root.style.removeProperty(k);
+      }
+      this.prevRootVars.clear();
+      if (top) {
+        for (const [k, prev] of this.prevTopVars.entries()) {
+          if (prev) top.style.setProperty(k, prev);
+          else top.style.removeProperty(k);
+        }
+      }
+      this.prevTopVars.clear();
+      const attrs = [
+        "data-ob-swap", "data-ob-fullh", "data-ob-left-collapsed", "data-ob-right-collapsed",
+        "data-ob-left-max", "data-ob-right-max",
+      ];
+      for (const a of attrs) root.removeAttribute(a);
+    }
     this.scope.dispose();
   }
 }

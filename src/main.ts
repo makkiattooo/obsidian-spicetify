@@ -35,6 +35,27 @@ import { ObsidianHome } from "./dashboard/home.ts";
 import { openPlaylistIntelligenceModal, openShufflePreviewModal } from "./playlists/panel.ts";
 import { buildSanitizedReport } from "./diagnostics/view.ts";
 
+export type LifecycleState = "idle" | "preparing" | "initializing" | "ready" | "disposing" | "failed";
+
+export interface ObsidianAppOptions {
+  kv?: KV;
+  platform?: SpotifyPlatform;
+  db?: HistoryDB;
+  /** Require --ob-css-ready: 1 before mounting custom UI (default: true in browser, false in Node tests). */
+  requireCss?: boolean;
+  /** Max wait in ms for CSS readiness before transitioning to 'failed' (default: 10000). */
+  cssTimeoutMs?: number;
+}
+
+function isCssReady(): boolean {
+  if (typeof document === "undefined" || typeof getComputedStyle !== "function") return true;
+  try {
+    return getComputedStyle(document.documentElement).getPropertyValue("--ob-css-ready").trim() === "1";
+  } catch {
+    return false;
+  }
+}
+
 export class ObsidianApp {
   readonly scope = new Scope("obsidian-app");
   readonly store: ConfigStore;
@@ -59,8 +80,35 @@ export class ObsidianApp {
 
   private activeWs: WorkspaceId | null = null;
   private wsEl: HTMLElement | null = null;
+  private _state: LifecycleState = "idle";
+  private readonly stateListeners = new Set<(next: LifecycleState, prev: LifecycleState) => void>();
+  private readonly requireCss: boolean;
+  private readonly cssTimeoutMs: number;
 
-  constructor(opts: { kv?: KV; platform?: SpotifyPlatform; db?: HistoryDB } = {}) {
+  get state(): LifecycleState { return this._state; }
+
+  onStateChange(fn: (next: LifecycleState, prev: LifecycleState) => void): () => void {
+    this.stateListeners.add(fn);
+    return () => { this.stateListeners.delete(fn); };
+  }
+
+  private setState(next: LifecycleState): void {
+    if (this._state === next) return;
+    const prev = this._state;
+    this._state = next;
+    if (typeof document !== "undefined") {
+      if (next === "idle") document.documentElement.removeAttribute("data-ob-state");
+      else document.documentElement.setAttribute("data-ob-state", next);
+    }
+    for (const fn of this.stateListeners) {
+      try { fn(next, prev); } catch { /* ignore */ }
+    }
+  }
+
+  constructor(opts: ObsidianAppOptions = {}) {
+    const isBrowser = typeof window !== "undefined" && typeof (globalThis as any).process === "undefined";
+    this.requireCss = opts.requireCss ?? isBrowser;
+    this.cssTimeoutMs = opts.cssTimeoutMs ?? 10_000;
     const kv = opts.kv ?? defaultKV();
     const loaded = loadConfig(kv);
     this.store = new ConfigStore(loaded.config, kv);
@@ -144,6 +192,79 @@ export class ObsidianApp {
   }
 
   start(): void {
+    if (this._state === "preparing" || this._state === "initializing" || this._state === "ready") return;
+    if (this.scope.isDisposed) return;
+
+    this.setState("preparing");
+
+    if (this.requireCss && !isCssReady()) {
+      this.waitForCssReady(
+        () => this.beginInitializing(),
+        () => {
+          this.profiler.recordModule("css-readiness", "failed", this.cssTimeoutMs, new Error("Obsidian CSS did not become ready before timeout"));
+          this.setState("failed");
+        },
+      );
+      return;
+    }
+
+    this.beginInitializing();
+  }
+
+  private waitForCssReady(onReady: () => void, onTimeout: () => void): void {
+    let settled = false;
+    let rafId = 0;
+    let mo: MutationObserver | null = null;
+    let timerId = this.scope.timeout(() => {
+      if (settled || this.scope.isDisposed) return;
+      settled = true;
+      timerId = 0;
+      cleanup();
+      onTimeout();
+    }, this.cssTimeoutMs);
+
+    const cleanup = () => {
+      if (rafId && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      mo?.disconnect();
+      mo = null;
+      if (timerId) {
+        clearTimeout(timerId);
+        timerId = 0;
+      }
+    };
+
+    const check = () => {
+      if (settled || this.scope.isDisposed) return;
+      if (isCssReady()) {
+        settled = true;
+        cleanup();
+        onReady();
+        return;
+      }
+      if (typeof requestAnimationFrame === "function") {
+        rafId = requestAnimationFrame(check);
+      }
+    };
+
+    if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+      mo = new MutationObserver(check);
+      if (document.head) mo.observe(document.head, { childList: true });
+      if (document.body) mo.observe(document.body, { childList: true });
+    }
+    this.scope.add(() => {
+      settled = true;
+      cleanup();
+    });
+    check();
+  }
+
+  private beginInitializing(): void {
+    if (this.scope.isDisposed || this._state === "disposing") return;
+    this.setState("initializing");
+
     const cfg = this.store.get();
     setLocale(detectLocale(cfg.language, this.platform.spotifyLocale(), typeof navigator !== "undefined" ? navigator.language : null));
     this.profiler.setEnabled(cfg.profiling);
@@ -159,6 +280,7 @@ export class ObsidianApp {
       this.scope.add(() => mq.removeEventListener?.("change", onMq));
     }
 
+    // Phase 1 (sync): essential theme, layout, platform, navigation & playback dock
     this.bootModule("theme", () => this.theme.applyNow(cfg));
     this.bootModule("layout", () => this.layout.init());
     this.bootModule("platform", () => this.platform.connect());
@@ -166,15 +288,59 @@ export class ObsidianApp {
     const setRoute = (p: string) => document.documentElement.setAttribute("data-ob-route", p.split("/").filter(Boolean).find((x) => !/^intl-/.test(x)) ?? "home");
     setRoute(this.platform.route());
     this.scope.add(this.platform.events.on("route", setRoute));
-    this.bootModule("history", () => this.history.init());
     this.bootModule("chrome", () => this.chrome.init());
-    this.bootModule("titlebar", () => this.titlebar.init());
-    this.bootModule("toasts", () => this.toasts.init());
-    this.bootModule("sidebar", () => this.sidebar.init());
-    this.bootModule("libtabs", () => this.libTabs.init());
     this.bootModule("dock", () => this.dock.init());
-    this.bootModule("center", () => this.center.init());
-    this.bootModule("home", () => this.home.init());
+
+    // Phase 2 (cooperative, cancellable slices): split non-critical modules across frames
+    // so initial paint & Marketplace theme switching never block the main thread in one long task.
+    const slices: Array<() => void> = [
+      () => {
+        this.bootModule("history", () => this.history.init());
+        this.bootModule("titlebar", () => this.titlebar.init());
+        this.bootModule("toasts", () => this.toasts.init());
+      },
+      () => {
+        this.bootModule("sidebar", () => this.sidebar.init());
+        this.bootModule("libtabs", () => this.libTabs.init());
+      },
+      () => {
+        this.bootModule("center", () => this.center.init());
+      },
+      () => {
+        this.bootModule("home", () => this.home.init());
+      },
+    ];
+
+    if (typeof requestAnimationFrame === "function") {
+      let idx = 0;
+      let rafId = 0;
+      const runNext = () => {
+        if (this.scope.isDisposed || this._state === "disposing") return;
+        const fn = slices[idx++];
+        if (fn) {
+          fn();
+          if (idx < slices.length) {
+            rafId = requestAnimationFrame(runNext);
+          } else if (!this.scope.isDisposed && this._state === "initializing") {
+            this.setState("ready");
+          }
+        }
+      };
+      rafId = requestAnimationFrame(runNext);
+      this.scope.add(() => {
+        if (rafId) cancelAnimationFrame(rafId);
+      });
+    } else {
+      for (const fn of slices) {
+        if (this.scope.isDisposed) return;
+        fn();
+      }
+      if (!this.scope.isDisposed && this._state === "initializing") {
+        this.setState("ready");
+      }
+    }
+
+    this.watchMarketplaceTeardown();
 
     this.scope.add(this.store.events.on("change", ({ next, keys }) => {
       if (keys.includes("language")) this.applyLocale(next.language);
@@ -219,6 +385,26 @@ export class ObsidianApp {
     if (typeof window !== "undefined") {
       this.scope.on(window, "beforeunload", () => this.dispose());
     }
+  }
+
+  /**
+   * When running inside Spicetify Marketplace, watch for Marketplace removing or replacing
+   * style.marketplaceCSS.marketplaceUserCSS (theme switch or uninstall) and cleanly dispose Obsidian.
+   */
+  private watchMarketplaceTeardown(): void {
+    if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;
+    const mpStyle = document.querySelector("style.marketplaceCSS.marketplaceUserCSS");
+    if (!mpStyle || !document.body) return;
+    const mo = new MutationObserver(() => {
+      if (this.scope.isDisposed) return;
+      const cur = document.querySelector("style.marketplaceCSS.marketplaceUserCSS");
+      if (!cur || !isCssReady()) {
+        mo.disconnect();
+        this.dispose();
+      }
+    });
+    mo.observe(document.body, { childList: true });
+    this.scope.add(() => mo.disconnect());
   }
 
   toggleWorkspace(id: WorkspaceId): void {
@@ -320,6 +506,8 @@ export class ObsidianApp {
   }
 
   dispose(): void {
+    if (this._state === "disposing" || (this._state === "idle" && this.scope.isDisposed)) return;
+    this.setState("disposing");
     this.closeWorkspace();
     this.home.dispose();
     this.palette.dispose();
@@ -337,9 +525,19 @@ export class ObsidianApp {
     this.timer.dispose();
     this.history.dispose();
     this.platform.disconnect();
+    this.theme.dispose();
     this.profiler.dispose();
     this.store.flush();
     this.scope.dispose();
+    if (typeof document !== "undefined") {
+      const root = document.documentElement;
+      const attrs = [...(root.attributes ?? [])]
+        .map((a) => (typeof a === "object" && a && "name" in a ? a.name : Array.isArray(a) ? a[0] : ""))
+        .filter((n): n is string => typeof n === "string" && n.startsWith("data-ob-"));
+      for (const a of attrs) root.removeAttribute(a);
+      for (const a of ["data-ob-route", "data-ob-center-active", "data-ob-home-mode"]) root.removeAttribute(a);
+    }
+    this.setState("idle");
   }
 }
 
@@ -356,6 +554,7 @@ function bootstrap(): void {
     (window as any).__OBSIDIAN__ = {
       version: VERSION,
       releaseName: RELEASE_NAME,
+      state: () => app.state,
       openSettings: (cat?: string) => app.openWorkspace("settings", cat),
       openHistory: () => app.openWorkspace("history"),
       openInsights: () => app.openWorkspace("insights"),

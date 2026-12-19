@@ -25,6 +25,7 @@ const MAX_COLOR_CACHE = 80;
 
 export class ThemeEngine {
   private lastVars = new Map<string, string>();
+  private prevVars = new Map<string, string>();
   private colorCache = new Map<string, string>();
   private dynamicHex: string | null = null;
   private reqSeq = 0;
@@ -186,6 +187,10 @@ export class ThemeEngine {
     };
 
     for (const [k, v] of Object.entries(vars)) {
+      if (!this.prevVars.has(k)) {
+        const prev = typeof root.style.getPropertyValue === "function" ? root.style.getPropertyValue(k) : "";
+        this.prevVars.set(k, prev);
+      }
       if (this.lastVars.get(k) !== v) {
         root.style.setProperty(k, v);
         this.lastVars.set(k, v);
@@ -217,5 +222,30 @@ export class ThemeEngine {
     setAttr(root, "data-ob-focus-ring", cfg.focusRing);
     setAttr(root, "data-ob-scrollbar", cfg.scrollbarStyle);
     setAttr(root, "data-ob-ambient", cfg.ambientArtwork && !perfMax ? "true" : "false");
+  }
+
+  /** Removes all inline CSS variables, data-ob-* attributes, and managed font links applied to :root. */
+  dispose(): void {
+    if (typeof document === "undefined") {
+      this.lastVars.clear();
+      return;
+    }
+    const root = document.documentElement;
+    for (const [k, prev] of this.prevVars.entries()) {
+      if (prev) root.style.setProperty(k, prev);
+      else root.style.removeProperty(k);
+    }
+    this.prevVars.clear();
+    this.lastVars.clear();
+    const attrs = [
+      "data-ob-preset", "data-ob-amoled", "data-ob-perf", "data-ob-density", "data-ob-library",
+      "data-ob-hide-podcasts", "data-ob-artist-hdr", "data-ob-album-hdr", "data-ob-playlist-hdr",
+      "data-ob-playlist-layout", "data-ob-col-album", "data-ob-col-date", "data-ob-cine-island",
+      "data-ob-fullh", "data-ob-cine-artist", "data-ob-scheme", "data-ob-font-global",
+      "data-ob-focus", "data-ob-dock", "data-ob-progress", "data-ob-center", "data-ob-focus-ring",
+      "data-ob-scrollbar", "data-ob-ambient",
+    ];
+    for (const a of attrs) root.removeAttribute(a);
+    setManagedCss("ob-font-css", "");
   }
 }

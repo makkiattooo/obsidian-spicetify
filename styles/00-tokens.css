@@ -1,4 +1,6 @@
 :root {
+  /* CSS readiness marker checked by ObsidianApp before mounting custom UI */
+  --ob-css-ready: 1;
   /* Core palette (synchronized by ThemeEngine) */
   --ob-bg: #09090b;
   --ob-bg-rgb: 9, 9, 11;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.1.0-beta.5 — Performance & Lifecycle Update (pre-release)
+
+- **Explicit lifecycle state machine & CSS readiness gate:** Added `idle → preparing → initializing → ready → disposing → failed` states (`data-ob-state`, `window.__OBSIDIAN__.state()`) and a `--ob-css-ready: 1` CSS readiness check in `src/main.ts` so custom UI never mounts before Obsidian's stylesheet is effective, preventing FOUC, oversized artwork, and duplicated controls. Failed CSS loads transition cleanly to `failed` and leave native Spotify intact.
+- **Cooperative non-blocking bootstrap:** Split non-critical initialization (`history`, `titlebar`, `toasts`, `sidebar`, `libtabs`, `center`, `home`) into cancellable animation-frame slices while keeping critical theme, layout, platform, chrome, and dock synchronous (<10 ms median).
+- **Complete teardown & Marketplace switch detection:** Added `ThemeEngine.dispose()` and extended `LayoutEngine.dispose()`, `TitlebarGuard.dispose()`, and `ObsidianApp.dispose()` to restore previously existing Spotify/Marketplace inline CSS variables (`--spice-*`, `--left-sidebar-width`, `--right-sidebar-width`) and remove all Obsidian-owned `data-ob-*` attributes, `--ob-*` variables, and managed font links. Added a lightweight `MutationObserver` on `style.marketplaceCSS.marketplaceUserCSS` so switching away from Obsidian in Spicetify Marketplace triggers automatic clean teardown.
+- **Safe CSS minification:** Enabled `esbuild` CSS minification in `scripts/build.mjs`, reducing pure CSS rules from `162.5 KB` to `127.6 KB` (`-21.5%`, total `user.css` `447.5 KB → 412.7 KB`) while preserving bundled `CascadiaCode.woff2` (`285.1 KB`, offline, SHA-256 verified) and all 15 languages.
+- **Regression tests:** Added lifecycle transition, CSS readiness gate, failure timeout, idempotency, cancellation, CSS variable restoration, and Marketplace teardown observer tests in `tests/unit/bootstrap-async.test.ts` (`146/146` tests passing).
+
 ## 6.1.0-beta.4 — Signature Cascadia Code Typography & Responsive Polish (pre-release)
 
 - **Restored Cascadia Code as Obsidian's default typeface:** Bundled `CascadiaCode.woff2` is enabled immediately on clean installs (`fontFamily: "Cascadia Code"`, `fontEverywhere: true`) and restored for users upgrading from `beta.3` via `typographyRev: 2`, while preserving any explicitly chosen custom font and live font switching.
