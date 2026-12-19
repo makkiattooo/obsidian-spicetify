@@ -36,7 +36,11 @@
   --ob-radius-sm: 6px;
   --ob-radius-lg: 14px;
   --ob-radius-pill: 999px;
-  --ob-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --ob-font: "Cascadia Code", "Cascadia Mono", Consolas, "Courier New", "Noto Sans", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", monospace;
+  --encore-body-font-stack: var(--ob-font);
+  --encore-title-font-stack: var(--ob-font);
+  --encore-display-font-stack: var(--ob-font);
+  --font-family: var(--ob-font);
   --ob-font-scale: 1;
   --ob-ease: cubic-bezier(0.2, 0, 0, 1);
   --ob-dur-fast: 100ms;
@@ -383,6 +387,8 @@ html[data-ob-font-global="true"] {
   --font-family: var(--ob-font);
 }
 html[data-ob-font-global="true"] body,
-html[data-ob-font-global="true"] body *:not(svg):not(svg *):not(code):not(pre):not(kbd):not([class*="icon" i]):not([class*="Icon"]):not([class*="glyph" i]):not(i):not([data-encore-id="icon"]) {
+html[data-ob-font-global="true"] body *:not(svg):not(svg *):not(code):not(pre):not(kbd):not([class*="icon" i]):not([class*="Icon"]):not([class*="glyph" i]):not(i):not([data-encore-id="icon"]),
+html[data-ob-font-global="true"] svg text,
+html[data-ob-font-global="true"] svg tspan {
   font-family: var(--ob-font) !important;
 }

@@ -1,6 +1,13 @@
 # Changelog
 
-## 6.1.0-beta.3 — Home Lyrics, Spotify Connect, Lifecycle & Insights Reliability (pre-release)
+## 6.1.0-beta.4 — Signature Cascadia Code Typography & Responsive Polish (pre-release)
+
+- **Restored Cascadia Code as Obsidian's default typeface:** Bundled `CascadiaCode.woff2` is enabled immediately on clean installs (`fontFamily: "Cascadia Code"`, `fontEverywhere: true`) and restored for users upgrading from `beta.3` via `typographyRev: 2`, while preserving any explicitly chosen custom font and live font switching.
+- **Unified application-wide typography:** Applied `--ob-font` to `:root`, Spotify Encore font stacks (`--encore-*-font-stack`), SVG chart text, Home (`--oh-font`), Insights, and Spotify's native search suggestions / recent searches dropdown.
+- **Responsive Now Playing hero controls:** Grouped transport controls in `.oh-hero-transport` (`flex-wrap: nowrap`) so Shuffle, Previous, Play, Next, and Repeat never wrap onto separate rows when both sidebars are expanded.
+- **Tests:** Added permanent typography regression guard (`tests/unit/typography-guard.test.ts`); 140/140 tests passing.
+
+## 6.1.0-beta.3 — Home Lyrics, Spotify Connect, Insights i18n & Presentation (pre-release)
 
 **Home Lyrics & multi-provider fallback**
 - Fixed the Home Lyrics module passing a bare track ID instead of a `spotify:track:` URI to `platform.lyrics()`, which previously caused every track to show *"No lyrics available."*

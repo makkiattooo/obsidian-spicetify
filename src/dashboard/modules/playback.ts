@@ -71,14 +71,16 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
             ctx.instance.config.showAlbum !== false && tr.album ? h("p", { className: "oh-hero-album oh-trunc" }, tr.album) : null,
             h("div", { className: "oh-prog-wrap" }, curEl, bar, durEl),
             h("div", { className: "oh-hero-controls" },
-              iconBtn(t("home.action.shuffle"), "shuffle", () => ctx.deps.platform.toggleShuffle(), snap.shuffle),
-              iconBtn(t("home.action.previous"), "prev", () => ctx.deps.platform.prev()),
-              ppButton(ctx, snap.isPaused, true),
-              iconBtn(t("home.action.next"), "next", () => ctx.deps.platform.next()),
-              iconBtn(t("home.action.repeat"), snap.repeat === 2 ? "repeatOne" : "repeat", () => ctx.deps.platform.cycleRepeat(), snap.repeat > 0),
+              h("div", { className: "oh-hero-transport" },
+                iconBtn(t("home.action.shuffle"), "shuffle", () => ctx.deps.platform.toggleShuffle(), snap.shuffle),
+                iconBtn(t("home.action.previous"), "prev", () => ctx.deps.platform.prev()),
+                ppButton(ctx, snap.isPaused, true),
+                iconBtn(t("home.action.next"), "next", () => ctx.deps.platform.next()),
+                iconBtn(t("home.action.repeat"), snap.repeat === 2 ? "repeatOne" : "repeat", () => ctx.deps.platform.cycleRepeat(), snap.repeat > 0)),
               h("span", { className: "oh-spacer" }),
-              albumPath ? h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => ctx.deps.platform.navigate(albumPath) }, icon("album", { size: 16 }), h("span", {}, t("home.action.openAlbum"))) : null,
-              h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => ctx.deps.openCinematic() }, icon("cinematic", { size: 16 }), h("span", {}, t("home.action.cinematic"))))));
+              h("div", { className: "oh-hero-actions" },
+                albumPath ? h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => ctx.deps.platform.navigate(albumPath) }, icon("album", { size: 16 }), h("span", {}, t("home.action.openAlbum"))) : null,
+                h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => ctx.deps.openCinematic() }, icon("cinematic", { size: 16 }), h("span", {}, t("home.action.cinematic")))))));
         update();
         // duration/position can settle a moment after the track-change event: re-sync from the same state the native bar reads
         scope.timeout(() => update(), 350);

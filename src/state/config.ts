@@ -4,7 +4,7 @@ import type { DashboardHeaderConfig, DashboardLayout, HomeMode } from "../dashbo
 import { DEFAULT_PERSONALIZATION, type PersonalizationPrefs } from "../home/context.ts";
 import type { TimeRangePreset } from "../history/analytics.ts";
 
-export const VERSION = "6.1.0-beta.3";
+export const VERSION = "6.1.0-beta.4";
 export const RELEASE_NAME = "Home & Insights Update";
 export const SCHEMA_VERSION = 7;
 export const STORAGE_KEY = "obsidian:config:v7";
@@ -288,9 +288,9 @@ export const DEFAULT_CONFIG: Config = {
   ambientArtwork: false,
   typography: "system",
   customFont: "",
-  fontFamily: "",
+  fontFamily: "Cascadia Code",
   fontCssUrl: "",
-  fontEverywhere: false,
+  fontEverywhere: true,
   focusHide: "dim",
   focusTimer: "free",
   focusLength: 25,
@@ -527,10 +527,11 @@ const KNOWN = new Set<string>(Object.keys(DEFAULT_CONFIG));
 export function validateConfig(raw: unknown): Config {
   const { data: s } = migrate(raw);
   const d = DEFAULT_CONFIG;
-  // One-time typography migration: the old default (Cascadia Code everywhere) becomes the proportional default;
-  // an explicit choice of any other font is untouched. Monospace stays available as a preference and for numbers.
-  const oldTypography = !(Number(s.typographyRev) >= 1);
-  const legacyMono = oldTypography && s.fontFamily === "Cascadia Code";
+  // Typography rev 2: restore Obsidian's signature bundled Cascadia Code as the default typeface.
+  // Users whose font was auto-cleared by rev 1 (typographyRev === 1 with empty fontFamily and fontEverywhere === false)
+  // are restored to Cascadia Code; any explicit custom font choice is preserved untouched.
+  const rev = Number(s.typographyRev) || 0;
+  const restoreDefaultCascadia = rev < 2 && (s.fontFamily === "" || s.fontFamily === undefined) && s.fontEverywhere === false;
   const customPresets = validateCustomPresets(s.customPresets);
   const names = [...Object.keys(BUILTIN_PRESETS), ...Object.keys(customPresets)];
   const w = (s.shuffleWeights && typeof s.shuffleWeights === "object" ? s.shuffleWeights : {}) as Record<string, unknown>;
@@ -566,12 +567,12 @@ export function validateConfig(raw: unknown): Config {
     radius: clamp(s.radius, 0, 20, d.radius),
     borders: bool(s.borders, d.borders),
     ambientArtwork: bool(s.ambientArtwork, d.ambientArtwork),
-    typography: legacyMono ? "system" : pick(s.typography, ENUMS.typography, d.typography),
+    typography: pick(s.typography, ENUMS.typography, d.typography),
     customFont: typeof s.customFont === "string" ? s.customFont.replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 60) : d.customFont,
-    fontFamily: legacyMono ? "" : typeof s.fontFamily === "string" ? s.fontFamily.replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 80) : d.fontFamily,
+    fontFamily: restoreDefaultCascadia ? d.fontFamily : typeof s.fontFamily === "string" ? s.fontFamily.replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 80) : d.fontFamily,
     fontCssUrl: typeof s.fontCssUrl === "string" && /^https:\/\/fonts\.googleapis\.com\/css2\?[A-Za-z0-9=&:;@+,.%_-]{1,2000}$/.test(s.fontCssUrl) ? s.fontCssUrl : "",
-    fontEverywhere: legacyMono ? false : bool(s.fontEverywhere, d.fontEverywhere),
-    typographyRev: 1,
+    fontEverywhere: restoreDefaultCascadia ? true : bool(s.fontEverywhere, d.fontEverywhere),
+    typographyRev: 2,
     focusHide: pick(s.focusHide, ENUMS.focusHide, d.focusHide),
     focusTimer: pick(s.focusTimer, ENUMS.focusTimer, d.focusTimer),
     focusLength: Math.round(clamp(s.focusLength, 5, 180, d.focusLength)),
@@ -690,7 +691,7 @@ export function validateConfig(raw: unknown): Config {
       : {},
     dashboardDensity: pick(s.dashboardDensity, ENUMS.density, d.dashboardDensity),
     dashboardBorders: pick(s.dashboardBorders, ENUMS.dashboardBorders, d.dashboardBorders),
-    dashboardFont: oldTypography && s.dashboardFont === "sans" ? "theme" : pick(s.dashboardFont, ENUMS.dashboardFont, d.dashboardFont),
+    dashboardFont: pick(s.dashboardFont, ENUMS.dashboardFont, d.dashboardFont),
     dashboardHeader: (() => {
       const dh = (s.dashboardHeader && typeof s.dashboardHeader === "object" ? s.dashboardHeader : {}) as Record<string, unknown>;
       return {

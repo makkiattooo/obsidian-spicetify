@@ -26,21 +26,20 @@ describe("5.3.0 configuration: new fields are backward compatible", () => {
     assert.equal(cfg.focusTimer, DEFAULT_CONFIG.focusTimer);
     assert.equal(cfg.sidebarFullHeight, "none");
     assert.equal(cfg.cinematicIslandStyle, DEFAULT_CONFIG.cinematicIslandStyle);
-    assert.equal(cfg.fontEverywhere, false);
+    assert.equal(cfg.fontEverywhere, true);
     assert.equal(cfg.centerShowNext, true);
   });
-  it("proportional sans is the default typeface; the old Cascadia default migrates once, explicit choices are kept", () => {
-    assert.equal(validateConfig({ schemaVersion: 7 }).fontFamily, "");
-    assert.equal(DEFAULT_CONFIG.typography, "system");
-    assert.equal(DEFAULT_CONFIG.fontEverywhere, false);
-    const migrated = validateConfig({ schemaVersion: 7, fontFamily: "Cascadia Code", typography: "custom", fontEverywhere: true, dashboardFont: "sans" });
-    assert.equal(migrated.fontFamily, "");
-    assert.equal(migrated.fontEverywhere, false);
-    assert.equal(migrated.dashboardFont, "theme");
-    assert.equal(migrated.typographyRev, 1);
-    const again = validateConfig({ ...migrated, fontFamily: "Cascadia Code", fontEverywhere: true });
-    assert.equal(again.fontFamily, "Cascadia Code", "after migration an explicit Cascadia choice is respected");
-    assert.equal(validateConfig({ schemaVersion: 7, fontFamily: "JetBrains Mono", typographyRev: 0 }).fontFamily, "JetBrains Mono");
+  it("Cascadia Code is the default typeface everywhere; rev-1 cleared defaults restore cleanly while explicit choices are kept", () => {
+    assert.equal(validateConfig({ schemaVersion: 7 }).fontFamily, "Cascadia Code");
+    assert.equal(DEFAULT_CONFIG.fontFamily, "Cascadia Code");
+    assert.equal(DEFAULT_CONFIG.fontEverywhere, true);
+    const restored = validateConfig({ schemaVersion: 7, fontFamily: "", fontEverywhere: false, typographyRev: 1 });
+    assert.equal(restored.fontFamily, "Cascadia Code");
+    assert.equal(restored.fontEverywhere, true);
+    assert.equal(restored.typographyRev, 2);
+    const explicitClear = validateConfig({ ...restored, fontFamily: "", fontEverywhere: false });
+    assert.equal(explicitClear.fontFamily, "", "after rev 2 an explicit system-sans choice is respected");
+    assert.equal(validateConfig({ schemaVersion: 7, fontFamily: "JetBrains Mono", typographyRev: 1 }).fontFamily, "JetBrains Mono");
   });
   it("clamps / rejects invalid values", () => {
     const cfg = validateConfig({ schemaVersion: 7, focusLength: 9999, focusBreak: -3, cinematicClockSize: 1, cinematicArtSize: 99999, customFont: 'Bad";}<script>', focusTimer: "nope", sidebarFullHeight: "diagonal" });

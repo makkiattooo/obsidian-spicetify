@@ -36,7 +36,7 @@
   --oh-fs-body: calc(14px * var(--oh-fs));
   --oh-fs-small: calc(12.5px * var(--oh-fs));
   --oh-fs-stat: calc(clamp(20px, 1.25vw, 26px) * var(--oh-fs));
-  --oh-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "Noto Sans", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", sans-serif;
+  --oh-font: var(--ob-font, "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, monospace);
   --oh-mono: "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, monospace;
   font-family: var(--oh-font);
   color: var(--oh-text);
@@ -215,7 +215,9 @@ html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-
 .oh-hero-title { margin: 0; font-size: calc(clamp(24px, 2.6vw, 34px) * var(--oh-fs)); line-height: 1.15; font-weight: 750; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .oh-hero-artist { margin: 0; font-size: calc(17px * var(--oh-fs)); font-weight: 600; color: rgba(255, 255, 255, 0.92); }
 .oh-hero-album { margin: 0; font-size: var(--oh-fs-body); color: rgba(255, 255, 255, 0.7); }
-.oh-hero-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--oh-sp-1); margin-top: var(--oh-sp-2); }
+.oh-hero-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--oh-sp-2); margin-top: var(--oh-sp-2); }
+.oh-hero-transport { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 2px; flex-shrink: 0; }
+.oh-hero-actions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--oh-sp-2); }
 .oh-hero .oh-btn-ghost { color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.1); }
 .oh-hero .oh-btn-ghost:hover { background: rgba(255, 255, 255, 0.2); color: #fff; }
 .oh-hero .oh-btn-play { background: #fff; color: #0a0a0c; }
