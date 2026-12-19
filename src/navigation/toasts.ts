@@ -1,7 +1,7 @@
 /**
  * Toast positioning: Spotify's notistack container is placed with a fixed bottom offset that ignores the real
  * playback bar, leaving ~116 px of dead space. This measures the actual bar (any dock layout / sidebar width / window
- * size) and publishes CSS variables, so a toast sits 14 px above the player and is centred over the main content.
+ * size) and publishes CSS variables, so a toast sits 14 px above the player and is centred over the whole window.
  * Event-driven (ResizeObserver + window resize), no polling.
  */
 import { Scope } from "../core/lifecycle.ts";
@@ -52,16 +52,9 @@ export class ToastDock {
   private update(): void {
     const root = document.documentElement;
     const bar = document.querySelector(".Root__now-playing-bar");
-    const main = document.querySelector(".Root__main-view");
     this.watch(bar);
-    this.watch(main);
     const top = ToastDock.barTop(document);
     if (top !== null) root.style.setProperty("--ob-toast-bottom", `${Math.max(CLEARANCE - CONTAINER_INSET, Math.round(window.innerHeight - top + CLEARANCE - CONTAINER_INSET))}px`);
-    const mr = main?.getBoundingClientRect();
-    if (mr && mr.width > 0) {
-      root.style.setProperty("--ob-toast-left", `${Math.round(mr.left)}px`);
-      root.style.setProperty("--ob-toast-width", `${Math.round(mr.width)}px`);
-    }
     this.stats.updates++;
   }
 

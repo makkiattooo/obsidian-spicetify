@@ -9,6 +9,8 @@ import { fmtDuration, fmtPct } from "../../core/format.ts";
 import { locale, t, tp } from "../../i18n/index.ts";
 import type { RankedItem } from "../../history/analytics.ts";
 import type { ModuleDefinition, ModuleRenderContext } from "../types.ts";
+import { mountHeatmap } from "../heatmap.ts";
+import { denseDaily } from "../../insights/series.ts";
 import { mountChart, niceDurationMax, type ChartHandle } from "../chart.ts";
 import { emptyBlock, mediaRow, statTile } from "../kit.ts";
 import { RANGE_FIELD, bindAnalytics, defineModule, limitField, openEntity } from "./shared.ts";
@@ -113,8 +115,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     size: [12, 3, 4, 2, 12, 4], config: [RANGE_FIELD], defaults: { range: "90d" }, deps: ["history"],
     render: (ctx) => bindAnalytics(ctx, "90d", (a, root) => {
       if (!a.calendarHeatmap.length) { replace(root, emptyBlock(t("home.mod.noActivity"), "calendar")); return; }
-      replace(root, h("div", { className: "oh-heat" }, ...a.calendarHeatmap.slice(-120).map((c) =>
-        h("i", { className: `oh-heat-cell l${c.level}`, title: `${c.dayKey} · ${fmtDuration(c.listenedMs)}` }))));
+      replace(root, mountHeatmap(denseDaily(a, Date.now(), 182)));
     }),
   }),
 

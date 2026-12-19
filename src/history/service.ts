@@ -51,7 +51,7 @@ export class HistoryService {
   readonly worker = new AnalyticsWorker();
   /** Cancels the previous in-flight worker computation of the same window when a newer one is requested. */
   private inFlightWorker = new Map<string, () => void>();
-  readonly stats = { dbQueries: 0, cacheHits: 0, cacheMisses: 0, computeMs: 0, computes: 0, liveEmits: 0, workerRuns: 0, workerFallbacks: 0 };
+  readonly stats = { dbQueries: 0, cacheHits: 0, cacheMisses: 0, computeMs: 0, computes: 0, liveEmits: 0, workerRuns: 0, workerFallbacks: 0, deviceSwitches: 0 };
   private signalsCache: Map<string, TrackSignals & { firstPlayed: number }> | null = null;
   private analyticsCache = new Map<string, { ts: number; data: FullAnalytics }>();
   private accountHash = "default";
@@ -109,7 +109,28 @@ export class HistoryService {
         durationMs: snap.track.durationMs || this.platform.duration(),
         kind: snap.track.isEpisode ? "episode" : snap.track.isLocal ? "local" : "music",
       };
+      const dev = this.platform.connectDevice?.() ?? null;
+      deviceKey = dev?.id ?? null;
+      if (dev) { info.device = dev.local ? "local" : "remote"; info.deviceName = dev.name; }
       this.tracker.start(info, this.platform.progress(), !snap.isPaused, Date.now(), mono());
+      this.savePending();
+    };
+
+    // Connect: when playback moves to another device mid-track, close the listen on the old device (reason
+    // "devicechange") and open a new one on the new device. Clocks are split at the switch, so the same seconds
+    // are never counted twice and seconds played elsewhere are not attributed to this device.
+    let deviceKey: string | null = null;
+    const checkDevice = (progressMs: number) => {
+      const dev = this.platform.connectDevice?.() ?? null;
+      if (!dev || dev.id === deviceKey) return;
+      deviceKey = dev.id;
+      const p = this.tracker.pending;
+      if (!p) return;
+      const info = { ...p.info, device: dev.local ? "local" as const : "remote" as const, deviceName: dev.name };
+      const playing = p.playing;
+      this.tracker.finish("devicechange", Date.now());
+      this.tracker.start(info, progressMs, playing, Date.now(), mono());
+      this.stats.deviceSwitches++;
       this.savePending();
     };
 
@@ -125,6 +146,7 @@ export class HistoryService {
     this.scope.add(
       this.platform.events.on("progress", (ms) => {
         if (!this.store.get().historyEnabled) return;
+        checkDevice(ms);
         this.tracker.progress(ms, Date.now(), mono());
         this.emitLive();
       }),

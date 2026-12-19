@@ -1,5 +1,30 @@
 # Changelog
 
+## 6.1.0-beta.3 — Home Lyrics, Spotify Connect, Lifecycle & Insights Reliability (pre-release)
+
+**Home Lyrics & multi-provider fallback**
+- Fixed the Home Lyrics module passing a bare track ID instead of a `spotify:track:` URI to `platform.lyrics()`, which previously caused every track to show *"No lyrics available."*
+- Added a multi-provider fallback chain: Spotify `color-lyrics/v2` → **LRCLIB** (`/api/get` and `/api/search`) → **lrc.red** (`/match.json` + TTML), with dedicated parsers (`parseLrc`, `parsePlainLyrics`, `parseTtml`).
+- Upgraded the Home Lyrics module with synchronized line highlighting, automatic container-only scrolling, click-to-seek, manual-scroll pause with *Resume sync*, immediate updates on track/playback changes, and distinct states for loading, unavailable media, missing lyrics, and retryable provider errors.
+
+**Spotify Connect & accessibility**
+- Added `aria-hidden="true"` and `inert = true` to the hidden native `.main-nowPlayingBar-nowPlayingBar` while Obsidian's dock is mounted (restored on unmount), removing duplicate controls from the accessibility tree and keyboard Tab order while preserving native clicks and anchors.
+- Added `ConnectTransferAPI` support in `transferDevice()` and upgraded the Home Connect module to use `connectTransfer()` and localized device type labels across all 15 languages.
+- Added remote track-change detection (`PlayerAPI._events` `"update"`) and `positionAsOfTimestamp + timestamp` progress fallback for Spotify Connect remote playback.
+- Split mid-track Spotify Connect hand-offs cleanly in listening analytics so playback time is never double-counted.
+
+**Runtime & Insights reliability**
+- Fixed the negative active-timer counter (`timers: -118`) in `Scope.timeout()` where naturally fired timeouts were decremented a second time on `scope.dispose()`.
+- Replaced untracked `setTimeout` calls in `PlaybackDock` with `scope.timeout()`.
+- Rebuilt Insights charts, heatmap, and series rendering; improved native popover and toast centering.
+
+**Localization & documentation**
+- Localized all new Home Lyrics states and 13 Spotify Connect device types across all 15 supported languages (100% raw key parity).
+- Documented `lrclib.net` and `lrc.red` fallback lyrics lookups in `PRIVACY.md` and updated `scripts/verify.mjs` host allowlist.
+- Rebuilt `README.md` with complete product presentation and updated installation/Marketplace instructions.
+
+**Tests**: 132 unit and integration tests passing (`npm run check`).
+
 ## 6.1.0-beta.2 — Home, sidebars and live analytics (pre-release)
 
 **Home**

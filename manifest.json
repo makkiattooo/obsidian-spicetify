@@ -1,7 +1,7 @@
 {
   "name": "Obsidian",
-  "description": "Spotify, reimagined. A customizable Spotify Desktop experience: adaptive layouts, refined playback controls, immersive cinematic modes, intelligent shuffle, local listening history and extensive appearance customization. Public beta.",
-  "preview": "docs/screenshots/desktop.png",
+  "description": "Spotify, reimagined. A customizable Spotify Desktop experience for Spicetify: 50-module Home dashboard, live local Insights & listening history, multi-provider synchronized lyrics, Spotify Connect, adaptive sidebars, Cinema Mode, and 15 languages. Public beta.",
+  "preview": "docs/screenshots/hero-vogue.png",
   "readme": "README.md",
   "usercss": "user.css",
   "schemes": "color.ini",

@@ -9,6 +9,8 @@ import { icon } from "../../icons/index.ts";
 import { t } from "../../i18n/index.ts";
 import type { ModuleDefinition, ModuleRenderContext } from "../types.ts";
 import { artwork, emptyBlock, mediaRow, skeleton } from "../kit.ts";
+import { activeLineIndex, isInstrumental, ProgressClock } from "../../playback/lyricsSync.ts";
+import type { LyricsResult } from "../../platform/spotify.ts";
 import { artistNames, defineModule } from "./shared.ts";
 
 function onSong(ctx: ModuleRenderContext, scope: Scope, draw: () => void, extra: ("playpause" | "queue")[] = ["playpause"]): void {
@@ -214,20 +216,202 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
       const scope = new Scope("mod:lyrics");
       const root = h("div", { className: "oh-lyrics" });
       replace(ctx.container, root);
+
+      const clock = new ProgressClock();
       let req = 0;
-      const load = async () => {
-        const my = ++req;
-        const snap = ctx.deps.platform.snapshot();
-        if (!snap.track) { replace(root, emptyBlock(t("home.mod.lyricsPlay"), "lyrics")); return; }
-        replace(root, skeleton(4));
-        const res = await ctx.deps.platform.lyrics(snap.track.id);
-        if (my !== req) return;
-        if (res.status !== "synced" && res.status !== "unsynced") { replace(root, emptyBlock(t("home.mod.lyricsNone"), "lyrics")); return; }
-        replace(root, ...res.lines.slice(0, 80).map((l) => h("p", { className: "oh-lyric-line" }, l.text || "♪")));
+      let currentUri = "";
+      let currentRes: LyricsResult | null = null;
+      let scrollEl: HTMLElement | null = null;
+      let resumeBtn: HTMLButtonElement | null = null;
+      let lineEls: HTMLButtonElement[] = [];
+      let lastActiveIdx = -2;
+      let manualScroll = false;
+      let syncTimer: (() => void) | null = null;
+
+      const stopSync = () => {
+        syncTimer?.();
+        syncTimer = null;
       };
+
+      const tick = (forceScroll = false) => {
+        if (!currentRes || currentRes.status !== "synced" || !lineEls.length) return;
+        const ms = clock.get();
+        const offset = ctx.deps.store.get().cinematicOffsetMs ?? 0;
+        const idx = activeLineIndex(currentRes.lines, ms, offset);
+        if (idx === lastActiveIdx && !forceScroll) return;
+        lastActiveIdx = idx;
+        for (let i = 0; i < lineEls.length; i++) {
+          lineEls[i].classList.toggle("is-active", i === idx);
+          lineEls[i].classList.toggle("is-past", idx >= 0 && i < idx);
+        }
+        if (!manualScroll && scrollEl && idx >= 0 && !isInstrumental(currentRes.lines, idx, ms)) {
+          const el = lineEls[idx];
+          const target = Math.max(0, el.offsetTop - scrollEl.clientHeight / 2 + el.clientHeight / 2);
+          if (typeof scrollEl.scrollTo === "function") {
+            scrollEl.scrollTo({ top: target, behavior: forceScroll ? "auto" : "smooth" });
+          } else {
+            scrollEl.scrollTop = target;
+          }
+        }
+      };
+
+      const load = async (force = false) => {
+        const snap = ctx.deps.platform.snapshot();
+        const tr = snap.track;
+        if (!tr) {
+          req++;
+          stopSync();
+          currentUri = "";
+          currentRes = null;
+          lineEls = [];
+          scrollEl = null;
+          resumeBtn = null;
+          replace(root, emptyBlock(t("home.mod.lyricsPlay"), "lyrics"));
+          return;
+        }
+        if (!force && tr.uri === currentUri && currentRes && currentRes.status !== "error") {
+          clock.set(ctx.deps.platform.progress(), !snap.isPaused);
+          tick();
+          return;
+        }
+        const my = ++req;
+        stopSync();
+        currentUri = tr.uri;
+        currentRes = null;
+        lineEls = [];
+        scrollEl = null;
+        resumeBtn = null;
+        lastActiveIdx = -2;
+        manualScroll = false;
+
+        replace(
+          root,
+          h(
+            "div",
+            { className: "oh-lyrics-loading", role: "status", "aria-live": "polite" },
+            skeleton(4),
+            h("span", { className: "oh-muted" }, t("home.mod.lyricsLoading")),
+          ),
+        );
+
+        const res = await ctx.deps.platform.lyrics(tr.uri, tr);
+        if (my !== req) return;
+        currentRes = res;
+
+        if (res.status === "unavailable") {
+          replace(root, emptyBlock(t("home.mod.lyricsUnavailable"), "lyrics"));
+          return;
+        }
+        if (res.status === "error") {
+          replace(
+            root,
+            h(
+              "div",
+              { className: "oh-empty oh-lyrics-error" },
+              icon("error", { size: 28 }),
+              h("p", {}, t("home.mod.lyricsError")),
+              h(
+                "button",
+                { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => void load(true) },
+                icon("refresh", { size: 16 }),
+                h("span", {}, t("home.mod.lyricsRetry")),
+              ),
+            ),
+          );
+          return;
+        }
+        if (res.status !== "synced" && res.status !== "unsynced") {
+          replace(root, emptyBlock(t("home.mod.lyricsNone"), "lyrics"));
+          return;
+        }
+
+        const isSynced = res.status === "synced";
+        lineEls = res.lines.map((l) =>
+          h(
+            "button",
+            {
+              className: `oh-lyric-line${isSynced ? " is-synced" : ""}`,
+              type: "button",
+              onClick: () => {
+                if (!isSynced) return;
+                manualScroll = false;
+                if (resumeBtn) resumeBtn.hidden = true;
+                ctx.deps.platform.seek(l.startMs);
+                clock.set(l.startMs, !ctx.deps.platform.snapshot().isPaused);
+                tick(true);
+              },
+            },
+            l.text || "♪",
+          ),
+        );
+
+        scrollEl = h("div", { className: "oh-lyrics-scroll" }, ...lineEls);
+        resumeBtn = isSynced
+          ? h(
+              "button",
+              {
+                className: "oh-btn oh-btn-ghost oh-lyrics-resume",
+                type: "button",
+                hidden: true,
+                onClick: () => {
+                  manualScroll = false;
+                  if (resumeBtn) resumeBtn.hidden = true;
+                  tick(true);
+                },
+              },
+              icon("refresh", { size: 16 }),
+              h("span", {}, t("center_lyrics_resume")),
+            )
+          : null;
+
+        if (isSynced) {
+          const onUserScroll = () => {
+            manualScroll = true;
+            if (resumeBtn) resumeBtn.hidden = false;
+          };
+          scrollEl.addEventListener("wheel", onUserScroll, { passive: true });
+          scrollEl.addEventListener("touchmove", onUserScroll, { passive: true });
+        }
+
+        const header = !isSynced
+          ? h("div", { className: "oh-lyrics-bar" }, h("span", { className: "oh-badge" }, t("center_lyrics_unsynced")))
+          : resumeBtn
+            ? h("div", { className: "oh-lyrics-bar" }, resumeBtn)
+            : null;
+
+        replace(root, header, scrollEl);
+
+        if (isSynced) {
+          const latest = ctx.deps.platform.snapshot();
+          clock.set(ctx.deps.platform.progress(), !latest.isPaused);
+          tick(true);
+          syncTimer = scope.interval(() => tick(), 200);
+        }
+      };
+
       void load();
       scope.add(ctx.deps.platform.events.on("song", () => void load()));
-      return () => { req++; scope.dispose(); };
+      scope.add(
+        ctx.deps.platform.events.on("playpause", (snap) => {
+          if (snap.track?.uri && snap.track.uri !== currentUri) {
+            void load();
+            return;
+          }
+          clock.set(ctx.deps.platform.progress(), !snap.isPaused);
+          tick();
+        }),
+      );
+      scope.add(
+        ctx.deps.platform.events.on("progress", (ms) => {
+          clock.set(ms, !ctx.deps.platform.snapshot().isPaused);
+          tick();
+        }),
+      );
+      return () => {
+        req++;
+        stopSync();
+        scope.dispose();
+      };
     },
   }),
 
@@ -238,11 +422,21 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
       const scope = new Scope("mod:connect");
       const root = h("div", { className: "oh-list" }, skeleton(2));
       replace(ctx.container, root);
+      const deviceTypeLabel = (raw: string): string => {
+        const key = `device.type.${raw.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
+        const label = t(key);
+        return label !== key ? label : t("device.type.unknown");
+      };
       const load = async () => {
         const devices = await ctx.deps.platform.connectDevices();
         if (!devices.length) { replace(root, emptyBlock(t("home.mod.noDevices"), "connect")); return; }
-        replace(root, ...devices.map((d) => h("button", { className: `oh-device${d.active ? " is-active" : ""}`, type: "button", onClick: async () => { await ctx.deps.platform.transferDevice(d.id); ctx.deps.history.tracker.deviceChanged(Date.now()); void load(); } },
-          icon("connect", { size: 20 }), h("span", { className: "oh-row-meta" }, h("span", { className: "oh-row-title oh-trunc" }, d.name), h("span", { className: "oh-row-sub" }, d.type)),
+        replace(root, ...devices.map((d) => h("button", { className: `oh-device${d.active ? " is-active" : ""}`, type: "button", disabled: d.disabled, onClick: async () => {
+          const ok = await ctx.deps.platform.connectTransfer(d);
+          if (!ok) ctx.deps.platform.notify(t("dock_transfer_failed"), true);
+          ctx.deps.history.tracker.deviceChanged(Date.now());
+          void load();
+        } },
+          icon("connect", { size: 20 }), h("span", { className: "oh-row-meta" }, h("span", { className: "oh-row-title oh-trunc" }, d.name), h("span", { className: "oh-row-sub" }, deviceTypeLabel(d.type))),
           d.active ? h("span", { className: "oh-badge" }, t("home.mod.active")) : null)));
       };
       void load();

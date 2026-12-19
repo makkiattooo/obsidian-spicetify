@@ -43,17 +43,19 @@ export class Scope {
   }
 
   timeout(fn: () => void, ms: number): number {
+    let done = false;
     const id = setTimeout(() => {
+      if (done) return;
+      done = true;
       counters.timers--;
       fn();
     }, ms) as unknown as number;
     counters.timers++;
-    let cleared = false;
     this.add(() => {
-      if (!cleared) {
+      if (!done) {
+        done = true;
         clearTimeout(id);
         counters.timers--;
-        cleared = true;
       }
     });
     return id;

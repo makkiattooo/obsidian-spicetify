@@ -477,3 +477,7 @@
 .ob-sleep-custom-lbl { font-weight: 600; margin-inline-end: auto; }
 .ob-sleep-stepper { display: inline-flex; align-items: center; gap: var(--ob-s2); }
 .ob-sleep-custom-val { min-width: 72px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Setting rows may carry an icon in front of the label (e.g. sidebar shortcuts) */
+.ob-setting-label:has(> svg) { display: inline-flex; align-items: center; gap: 10px; }
+.ob-setting-label > svg { flex: none; opacity: 0.75; }

@@ -359,9 +359,7 @@ export class PlaybackCenter {
 
     this.bodyEl.append(art, h("div", null, title, sub), links);
     this.npInsights?.dispose();
-    this.npInsights = new NowPlayingInsights({ platform: this.platform, history: this.history, store: this.store }, tr);
-    this.bodyEl.append(this.npInsights.el);
-    this.npInsights.start();
+    this.npInsights = null;
     if (upNextCard) this.bodyEl.append(upNextCard);
   }
 

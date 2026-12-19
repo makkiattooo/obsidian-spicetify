@@ -8,6 +8,8 @@ Obsidian runs entirely inside your Spotify Desktop client. It has **no telemetry
 |---|---|---|
 | Spotify (through the client's own signed-in session: `Spicetify.GraphQL`, `CosmosAsync`, `spclient.wg.spotify.com`, `api.spotify.com`) | During normal use | Synchronized lyrics, artist/album facts, recently played, new releases, search picker, queue and Connect device list. Obsidian never reads, stores or transmits your authentication tokens or cookies. |
 | `i.scdn.co` (Spotify's image CDN) | Artwork display | Cover and artist images |
+| `lrclib.net`, `lrc.red` | **Only as fallback** when Spotify's lyrics endpoint returns no lyrics or fails | Synchronized/plain lyrics lookup using only public track metadata (title, artist, album, duration). No user account identifiers, cookies or Spotify tokens are sent. |
+| `api.github.com` | **Only when you click "Check for updates"** in Settings → Diagnostics | Queries public GitHub Releases for `makkiattooo/obsidian-spicetify` to compare semantic versions and show release notes. Never runs automatically in the background. |
 | `fonts.googleapis.com` / `fonts.gstatic.com` | **Only if you opt in**: you pick a Google font, paste a Google Fonts link, or press "Show previews" in Settings → Typography | Download the font stylesheet and files. Google can see your IP address. The default Cascadia Code font is bundled and needs no request. |
 
 No other hosts are contacted. `npm run verify` checks the production bundle against this list.

@@ -110,6 +110,7 @@ export class SpotifyPlatform {
   private lyricsCache = new Map<string, LyricsResult>();
   private lyricsReq = new Map<string, Promise<LyricsResult>>();
   private lastQueueSig = "";
+  private lastTrackUri = "";
 
   static isReady(): boolean {
     const s = S();
@@ -146,8 +147,10 @@ export class SpotifyPlatform {
     if (P?.addEventListener) {
       const song = () => {
         this.lastQueueSig = "";
+        const snap = this.snapshot();
+        this.lastTrackUri = snap.track?.uri ?? "";
         this.prefetchArtists();
-        this.events.emit("song", this.snapshot());
+        this.events.emit("song", snap);
         this.refreshQueue();
       };
       const pp = () => this.events.emit("playpause", this.snapshot());
@@ -229,6 +232,15 @@ export class SpotifyPlatform {
       // Queue/shuffle/repeat/context changes all arrive here; coalesce bursts, signature-dedupe emits.
       let timer: ReturnType<typeof setTimeout> | null = null;
       const onUpd = () => {
+        // Spotify Connect remote track changes can arrive on PlayerAPI "update" before/without "songchange".
+        const snap = this.snapshot();
+        const uri = snap.track?.uri ?? "";
+        if (uri && uri !== this.lastTrackUri) {
+          this.lastTrackUri = uri;
+          this.lastQueueSig = "";
+          this.prefetchArtists();
+          this.events.emit("song", snap);
+        }
         if (timer) return;
         timer = setTimeout(() => { timer = null; this.refreshQueue(); }, 120);
       };
@@ -278,7 +290,19 @@ export class SpotifyPlatform {
     };
   }
   progress(): number {
-    return safe(() => Number(S()?.Player?.getProgress?.()) || 0, 0);
+    const direct = safe(() => Number(S()?.Player?.getProgress?.()) || 0, 0);
+    if (direct > 0) return direct;
+    // Spotify Connect remote playback can report position via positionAsOfTimestamp + timestamp.
+    return safe(() => {
+      const data = S()?.Player?.data ?? S()?.Platform?.PlayerAPI?._state;
+      const base = Number(data?.positionAsOfTimestamp);
+      if (!Number.isFinite(base) || base < 0) return 0;
+      if (data?.isPaused) return base;
+      const ts = Number(data?.timestamp);
+      const elapsed = Number.isFinite(ts) && ts > 0 ? Math.max(0, Date.now() - ts) : 0;
+      const dur = Number(data?.duration) || 0;
+      return dur > 0 ? Math.min(dur, base + elapsed) : base + elapsed;
+    }, 0);
   }
   /**
    * Playback duration, from the SAME field the native bottom bar renders (Player.data.duration, the stream length).
@@ -312,6 +336,10 @@ export class SpotifyPlatform {
   async transferDevice(deviceId: string): Promise<boolean> {
     const s = S();
     try {
+      if (typeof s?.Platform?.ConnectTransferAPI?.transferPlayback === "function") {
+        await s.Platform.ConnectTransferAPI.transferPlayback(deviceId, undefined);
+        return true;
+      }
       if (typeof s?.Platform?.ConnectAPI?.transferToDevice === "function") {
         await s.Platform.ConnectAPI.transferToDevice(deviceId);
         return true;
@@ -373,6 +401,22 @@ export class SpotifyPlatform {
 
   /* ---------------- Spotify Connect (real devices; the native popover cannot be anchored to our hidden bar) ---------------- */
   /** Devices from Platform.ConnectDevicesAPI (name, type, active, enabled). Empty when the API is unavailable. */
+  /**
+   * The Spotify Connect device that is actually playing right now. `local` is false when playback runs on another
+   * device (phone, speaker, other PC) and this client only mirrors/controls it. null = unknown (capability missing).
+   */
+  connectDevice(): { id: string; name: string; local: boolean } | null {
+    try {
+      const d = S()?.Platform?.ConnectAPI?.state?.activeDevice;
+      if (!d || typeof d !== "object") return null;
+      const id = String(d.connectStateId || d.id || "");
+      if (!id) return null;
+      return { id, name: sanitizeText(d.name ?? "", 80) || "—", local: !!d.isLocal };
+    } catch {
+      return null;
+    }
+  }
+
   async connectDevices(): Promise<{ id: string; name: string; type: string; active: boolean; local: boolean; disabled: boolean }[]> {
     const D = S()?.Platform?.ConnectDevicesAPI;
     if (typeof D?.getDevices !== "function") return [];
@@ -694,23 +738,60 @@ export class SpotifyPlatform {
   }
 
   /* ---------------- lyrics ---------------- */
-  async lyrics(uri: string): Promise<LyricsResult> {
-    const id = trackId(uri);
-    if (!id || !uri.startsWith("spotify:track:")) return { status: "unavailable" };
+  async lyrics(uriOrTrack: string | Track, trackMeta?: Track | null): Promise<LyricsResult> {
+    const rawUri = typeof uriOrTrack === "string" ? uriOrTrack.trim() : uriOrTrack?.uri ?? "";
+    const meta: Track | null = typeof uriOrTrack === "object" && uriOrTrack ? uriOrTrack : trackMeta ?? null;
+    if (!rawUri) return { status: "unavailable" };
+    // Reject non-track Spotify URIs (episodes, local files, ads) immediately.
+    if (rawUri.startsWith("spotify:") && !rawUri.startsWith("spotify:track:")) return { status: "unavailable" };
+    const id = rawUri.startsWith("spotify:track:")
+      ? trackId(rawUri)
+      : /^[A-Za-z0-9]{22}$/.test(rawUri)
+        ? rawUri
+        : "";
+    if (!id) return { status: "unavailable" };
+
     const cached = this.lyricsCache.get(id);
     if (cached) return cached;
     const inflight = this.lyricsReq.get(id);
     if (inflight) return inflight;
+
+    const resolvedMeta = meta ?? (this.snapshot().track?.id === id ? this.snapshot().track : null);
     const s = S();
-    if (typeof s?.CosmosAsync?.get !== "function") return { status: "unavailable" };
     const p = (async (): Promise<LyricsResult> => {
-      try {
-        const res = await s.CosmosAsync.get(`https://spclient.wg.spotify.com/color-lyrics/v2/track/${id}?format=json&vocalRemoval=false&market=from_token`);
-        return parseLyrics(res);
-      } catch (e: any) {
-        const code = Number(e?.status ?? e?.code);
-        return code === 404 ? { status: "none" } : { status: "error" };
+      let hadError = false;
+      let hadNone = false;
+
+      // 1. Primary provider: Spotify color-lyrics/v2 via CosmosAsync
+      if (typeof s?.CosmosAsync?.get === "function") {
+        try {
+          const res = await s.CosmosAsync.get(`https://spclient.wg.spotify.com/color-lyrics/v2/track/${id}?format=json&vocalRemoval=false&market=from_token`);
+          const parsed = parseLyrics(res);
+          if (parsed.status === "synced" || parsed.status === "unsynced") return parsed;
+          hadNone = true;
+        } catch (e: any) {
+          const code = Number(e?.status ?? e?.code);
+          if (code === 404) hadNone = true;
+          else hadError = true;
+        }
       }
+
+      // 2. Fallback providers (LRCLIB, then lrc.red) when track metadata is available
+      if (resolvedMeta && resolvedMeta.title) {
+        const lrcLib = await fetchLrclibLyrics(resolvedMeta);
+        if (lrcLib.status === "synced" || lrcLib.status === "unsynced") return lrcLib;
+        if (lrcLib.status === "error") hadError = true;
+        else if (lrcLib.status === "none") hadNone = true;
+
+        const lrcRed = await fetchLrcRedLyrics(resolvedMeta);
+        if (lrcRed.status === "synced" || lrcRed.status === "unsynced") return lrcRed;
+        if (lrcRed.status === "error") hadError = true;
+        else if (lrcRed.status === "none") hadNone = true;
+      }
+
+      if (hadNone) return { status: "none" };
+      if (hadError) return { status: "error" };
+      return { status: "unavailable" };
     })();
     this.lyricsReq.set(id, p);
     const r = await p;
@@ -990,4 +1071,196 @@ export function parseLyrics(res: any): LyricsResult {
   });
   if (synced && lines.every((l) => l.startMs === 0)) return { status: "unsynced", lines, provider: String(ly.provider ?? "spotify") };
   return { status: synced ? "synced" : "unsynced", lines, provider: String(ly.provider ?? "spotify") };
+}
+
+/** Parses an LRC timestamp like "01:23.45" or "1:02:03.456" into milliseconds. */
+function parseTimeTag(raw: string): number | null {
+  const parts = raw.trim().split(":");
+  if (parts.length === 1) {
+    const sec = Number(parts[0]);
+    return Number.isFinite(sec) && sec >= 0 ? Math.round(sec * 1000) : null;
+  }
+  if (parts.length === 2) {
+    const min = Number(parts[0]), sec = Number(parts[1]);
+    return Number.isFinite(min) && Number.isFinite(sec) ? Math.round((min * 60 + sec) * 1000) : null;
+  }
+  if (parts.length === 3) {
+    const hr = Number(parts[0]), min = Number(parts[1]), sec = Number(parts[2]);
+    return Number.isFinite(hr) && Number.isFinite(min) && Number.isFinite(sec) ? Math.round((hr * 3600 + min * 60 + sec) * 1000) : null;
+  }
+  return null;
+}
+
+/** Pure parser for LRC synchronized lyrics (unit-tested). */
+export function parseLrc(lrc: string, provider = "lrclib"): LyricsResult {
+  if (!lrc || typeof lrc !== "string") return { status: "none" };
+  const lines: LyricLine[] = [];
+  const tagRe = /\[(\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?)\]/g;
+  for (const rawLine of lrc.split(/\r?\n/)) {
+    const times: number[] = [];
+    let m: RegExpExecArray | null;
+    tagRe.lastIndex = 0;
+    while ((m = tagRe.exec(rawLine)) !== null) {
+      const ms = parseTimeTag(m[1].replace(",", "."));
+      if (ms !== null) times.push(ms);
+    }
+    if (!times.length) continue;
+    const text = rawLine.replace(tagRe, "").replace(/[\u0000-\u001f]/g, "").trim();
+    for (const startMs of times) {
+      lines.push({ startMs, endMs: null, text, syllables: null });
+    }
+  }
+  if (!lines.length) return { status: "none" };
+  lines.sort((a, b) => a.startMs - b.startMs);
+  return { status: "synced", lines, provider };
+}
+
+/** Pure parser for plain (unsynchronized) lyrics text. */
+export function parsePlainLyrics(plain: string, provider = "lrclib"): LyricsResult {
+  if (!plain || typeof plain !== "string") return { status: "none" };
+  const raw = plain.split(/\r?\n/).map((l) => l.replace(/[\u0000-\u001f]/g, "").trim());
+  while (raw.length && !raw[0]) raw.shift();
+  while (raw.length && !raw[raw.length - 1]) raw.pop();
+  if (!raw.length) return { status: "none" };
+  const lines: LyricLine[] = raw.map((text) => ({ startMs: 0, endMs: null, text, syllables: null }));
+  return { status: "unsynced", lines, provider };
+}
+
+/** Pure parser for TTML word/line-synced lyrics (e.g. lrc.red). Works in both DOM and Node. */
+export function parseTtml(xml: string, provider = "lrc.red"): LyricsResult {
+  if (!xml || typeof xml !== "string") return { status: "none" };
+  const lines: LyricLine[] = [];
+  const pRe = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
+  const attr = (attrs: string, name: string): string => {
+    const m = new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, "i").exec(attrs);
+    return m ? m[1] : "";
+  };
+  let pm: RegExpExecArray | null;
+  while ((pm = pRe.exec(xml)) !== null) {
+    const pAttrs = pm[1];
+    const body = pm[2];
+    const startMs = parseTimeTag(attr(pAttrs, "begin"));
+    const endMs = parseTimeTag(attr(pAttrs, "end"));
+    if (startMs === null) continue;
+
+    const syllables: { startMs: number; text: string }[] = [];
+    const spanRe = /<span\b([^>]*)>([^<]*)<\/span>/gi;
+    let sm: RegExpExecArray | null;
+    while ((sm = spanRe.exec(body)) !== null) {
+      const sMs = parseTimeTag(attr(sm[1], "begin"));
+      const sTxt = decodeEntities(sm[2]).replace(/[\u0000-\u001f]/g, "");
+      if (sMs !== null && sTxt) syllables.push({ startMs: sMs, text: sTxt });
+    }
+    const text = decodeEntities(body.replace(/<[^>]+>/g, ""))
+      .replace(/[\u0000-\u001f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!text && !syllables.length) continue;
+    lines.push({
+      startMs,
+      endMs: endMs !== null && endMs > startMs ? endMs : null,
+      text,
+      syllables: syllables.length ? syllables : null,
+    });
+  }
+  if (!lines.length) return { status: "none" };
+  lines.sort((a, b) => a.startMs - b.startMs);
+  return { status: "synced", lines, provider };
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 5000): Promise<Response> {
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, ctrl ? { ...init, signal: ctrl.signal } : init);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function durationMatches(candidateSec: unknown, trackDurationMs: number, toleranceSec = 5): boolean {
+  if (!trackDurationMs || trackDurationMs <= 0) return true;
+  const sec = Number(candidateSec);
+  if (!Number.isFinite(sec) || sec <= 0) return true;
+  return Math.abs(sec - trackDurationMs / 1000) <= toleranceSec;
+}
+
+/** Fallback provider 1: LRCLIB (lrclib.net). */
+export async function fetchLrclibLyrics(track: Pick<Track, "title" | "artists" | "album" | "durationMs">): Promise<LyricsResult> {
+  if (typeof fetch !== "function" || !track.title) return { status: "unavailable" };
+  const artist = track.artists[0]?.name ?? "";
+  const headers = { "Lrclib-Client": "Obsidian" };
+
+  try {
+    const params = new URLSearchParams({ track_name: track.title });
+    if (artist) params.set("artist_name", artist);
+    if (track.album) params.set("album_name", track.album);
+    if (track.durationMs > 0) params.set("duration", String(Math.round(track.durationMs / 1000)));
+
+    const res = await fetchWithTimeout(`https://lrclib.net/api/get?${params.toString()}`, { headers });
+    if (res.ok) {
+      const data: any = await res.json();
+      if (data?.syncedLyrics) {
+        const parsed = parseLrc(data.syncedLyrics, "lrclib");
+        if (parsed.status === "synced") return parsed;
+      }
+      if (data?.plainLyrics) {
+        const parsed = parsePlainLyrics(data.plainLyrics, "lrclib");
+        if (parsed.status === "unsynced") return parsed;
+      }
+      if (data?.instrumental) return { status: "none" };
+    } else if (res.status !== 404) {
+      return { status: "error" };
+    }
+
+    // Secondary LRCLIB search when exact /api/get returns 404
+    const sp = new URLSearchParams({ track_name: track.title });
+    if (artist) sp.set("artist_name", artist);
+    const sRes = await fetchWithTimeout(`https://lrclib.net/api/search?${sp.toString()}`, { headers });
+    if (!sRes.ok) return sRes.status === 404 ? { status: "none" } : { status: "error" };
+    const list: any[] = await sRes.json();
+    if (!Array.isArray(list) || !list.length) return { status: "none" };
+
+    const valid = list.filter((it) => durationMatches(it?.duration, track.durationMs));
+    const pool = valid.length ? valid : list;
+    const syncedHit = pool.find((it) => typeof it?.syncedLyrics === "string" && it.syncedLyrics.trim());
+    if (syncedHit) {
+      const parsed = parseLrc(syncedHit.syncedLyrics, "lrclib");
+      if (parsed.status === "synced") return parsed;
+    }
+    const plainHit = pool.find((it) => typeof it?.plainLyrics === "string" && it.plainLyrics.trim());
+    if (plainHit) {
+      const parsed = parsePlainLyrics(plainHit.plainLyrics, "lrclib");
+      if (parsed.status === "unsynced") return parsed;
+    }
+    return { status: "none" };
+  } catch {
+    return { status: "error" };
+  }
+}
+
+/** Fallback provider 2: lrc.red (match.json + /s/{isrc}.ttml). */
+export async function fetchLrcRedLyrics(track: Pick<Track, "title" | "artists" | "album" | "durationMs">): Promise<LyricsResult> {
+  if (typeof fetch !== "function" || !track.title) return { status: "unavailable" };
+  const artist = track.artists[0]?.name ?? "";
+
+  try {
+    const params = new URLSearchParams({ track: track.title });
+    if (artist) params.set("artist", artist);
+    const matchRes = await fetchWithTimeout(`https://lrc.red/match.json?${params.toString()}`);
+    if (!matchRes.ok) return matchRes.status === 404 ? { status: "none" } : { status: "error" };
+    const matchData: any = await matchRes.json();
+    const hits: any[] = Array.isArray(matchData?.hits) ? matchData.hits : [];
+    if (!hits.length) return { status: "none" };
+
+    const hit = hits.find((h) => h?.isrc && durationMatches(h?.duration, track.durationMs)) ?? hits.find((h) => h?.isrc);
+    if (!hit?.isrc) return { status: "none" };
+
+    const ttmlRes = await fetchWithTimeout(`https://lrc.red/s/${encodeURIComponent(String(hit.isrc))}.ttml`);
+    if (!ttmlRes.ok) return ttmlRes.status === 404 ? { status: "none" } : { status: "error" };
+    const xml = await ttmlRes.text();
+    return parseTtml(xml, "lrc.red");
+  } catch {
+    return { status: "error" };
+  }
 }

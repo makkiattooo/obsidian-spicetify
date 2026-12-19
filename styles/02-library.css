@@ -107,7 +107,17 @@ html[data-ob-hide-podcasts="true"] section[aria-label*="podcast"] {
 .ob-lib-tab:hover { color: var(--ob-text); }
 .ob-lib-tab.is-active { color: var(--ob-text); }
 .ob-lib-tab.is-active::after { content: ""; position: absolute; inset-inline: 10px; bottom: -1px; height: 2px; border-radius: 2px; background-color: var(--ob-accent); }
-.ob-lib-tabs { mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
+/* Row = [prev arrow][scroller][next arrow]; arrows appear only when there is content on that side and never widen the sidebar */
+.ob-lib-tabrow { position: relative; display: flex; align-items: stretch; min-width: 0; max-width: 100%; border-bottom: 1px solid var(--ob-border-subtle); }
+.ob-lib-tabrow > .ob-lib-tabs { flex: 1 1 auto; min-width: 0; border-bottom: 0; overscroll-behavior-x: contain; scroll-behavior: smooth; }
+.ob-lib-arrow { position: absolute; top: 0; bottom: 1px; z-index: 2; width: 26px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; color: var(--ob-text); cursor: pointer; background: linear-gradient(to right, var(--ob-bg-1, #0d0d10) 40%, transparent); }
+.ob-lib-arrow[hidden] { display: none; }
+.ob-lib-arrow-prev { left: 0; }
+.ob-lib-arrow-next { right: 0; background: linear-gradient(to left, var(--ob-bg-1, #0d0d10) 40%, transparent); }
+.ob-lib-arrow-prev svg { transform: rotate(180deg); }
+.ob-lib-arrow:hover { color: var(--ob-accent); }
+.ob-lib-arrow:focus-visible { outline: 2px solid var(--ob-accent); outline-offset: -2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .ob-lib-tabrow > .ob-lib-tabs { scroll-behavior: auto; } }
 
 /* "+" create button: a real circle, no text */
 .main-yourLibraryX-header button[aria-label="Utwórz"], .main-yourLibraryX-header button[aria-label="Create"] {

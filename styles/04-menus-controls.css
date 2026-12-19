@@ -453,9 +453,10 @@ html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-
 .notistack-SnackbarContainer {
   position: fixed !important;
   bottom: var(--ob-toast-bottom, calc(var(--ob-dock-height, 88px) + 28px)) !important;
-  left: var(--ob-toast-left, 0px) !important;
-  right: auto !important;
-  width: var(--ob-toast-width, 100%) !important;
+  /* centred on the whole window, never on the main view: opening/closing/resizing a sidebar must not move it sideways */
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
   transform: none !important;
   align-items: center !important;
   pointer-events: none;

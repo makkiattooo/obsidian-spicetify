@@ -9,6 +9,7 @@ import type { ThemeEngine } from "../design-system/theme.ts";
 import type { Profiler } from "../performance/profiler.ts";
 import { SCHEMA_VERSION, VERSION, type Config } from "../state/config.ts";
 import { Button } from "../components/ui.ts";
+import { checkForUpdates, defaultChannelFor, type UpdateChannel } from "../core/updater.ts";
 
 export interface DiagnosticsDeps {
   cfg: Config;
@@ -72,8 +73,48 @@ export function renderDiagnosticsPanel(d: DiagnosticsDeps): HTMLElement {
     }
   }, { variant: "primary", iconName: "copy" });
 
+  let channel: UpdateChannel = defaultChannelFor(VERSION);
+  const updateStatus = h("div", { style: "font-size:12.5px;color:var(--ob-subtext);margin-top:8px;white-space:pre-wrap" }, t("update_idle"));
+  const updateActions = h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" });
+  const channelSel = h("select", { class: "ob-input", style: "width:auto;padding:4px 8px;font-size:12.5px", "aria-label": t("update_channel") },
+    h("option", { value: "beta", selected: channel === "beta" }, t("update_channel_beta")),
+    h("option", { value: "stable", selected: channel === "stable" }, t("update_channel_stable")),
+  ) as HTMLSelectElement;
+  channelSel.addEventListener("change", () => { channel = channelSel.value === "stable" ? "stable" : "beta"; });
+
+  const checkBtn = Button(t("update_check"), async () => {
+    updateStatus.textContent = t("loading");
+    updateActions.replaceChildren();
+    const res = await checkForUpdates(channel, VERSION);
+    if (res.status === "error") {
+      updateStatus.textContent = `${t("update_error")} (${res.message})`;
+      return;
+    }
+    if (res.status === "up-to-date") {
+      updateStatus.textContent = t("update_up_to_date", { v: VERSION });
+      return;
+    }
+    const { latest } = res;
+    const notes = latest.notes ? `\n\n${latest.notes.slice(0, 600)}${latest.notes.length > 600 ? "…" : ""}` : "";
+    updateStatus.textContent = `${t("update_available", { v: latest.version })}\n${t("update_install_hint")}${notes}`;
+    updateActions.append(
+      Button(t("update_open_release"), () => { window.open(latest.htmlUrl, "_blank", "noopener,noreferrer"); }, { variant: "primary", iconName: "refresh" }),
+      ...(latest.downloadUrl ? [Button(t("update_download_zip"), () => { window.open(latest.downloadUrl!, "_blank", "noopener,noreferrer"); }, { variant: "ghost" })] : []),
+    );
+  }, { variant: "ghost", iconName: "refresh" });
+
+  const updateCard = h("div", { class: "ob-card" },
+    h("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap" },
+      h("div", { class: "ob-card-title", style: "margin:0" }, t("update_title")),
+      h("div", { style: "display:flex;align-items:center;gap:8px" }, channelSel, checkBtn),
+    ),
+    updateStatus,
+    updateActions,
+  );
+
   wrap.append(
     h("div", { style: "display:flex;justify-content:flex-end" }, copyBtn),
+    updateCard,
     h("div", { class: "ob-section" },
       row(t("diag_version"), VERSION),
       row(t("diag_schema"), `v${SCHEMA_VERSION}`),

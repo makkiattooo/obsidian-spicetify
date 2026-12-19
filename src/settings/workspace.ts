@@ -89,6 +89,7 @@ interface SettingRow {
   cat: string;
   label: string;
   desc?: string;
+  icon?: IconName;
   render: () => HTMLElement;
 }
 
@@ -96,7 +97,7 @@ interface SettingRow {
 function npSectionsEditor(list: Config["nowPlayingSections"], save: (v: Config["nowPlayingSections"]) => void): HTMLElement {
   const move = (i: number, d: -1 | 1) => { const a = list.map((x) => ({ ...x })); const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; save(a); };
   const patch = (i: number, p: Partial<Config["nowPlayingSections"][number]>) => save(list.map((x, k) => (k === i ? { ...x, ...p } : { ...x })));
-  return h("div", { class: "ob-np-editor" }, ...list.map((s, i) => h("div", { class: "ob-np-editor-row" },
+  return h("div", { class: "ob-np-editor" }, h("div", { class: "ob-np-editor-row ob-np-editor-head", "aria-hidden": "true" }, h("span", { class: "ob-np-editor-name" }, ""), h("span", { class: "ob-np-col" }, t("set.np.show")), h("span", { class: "ob-np-col" }, t("set.np.collapsed")), h("span", { class: "ob-np-col2" }, ""), h("span", { class: "ob-np-col2" }, "")), ...list.map((s, i) => h("div", { class: "ob-np-editor-row" },
     h("span", { class: "ob-np-editor-name" }, t(`np.s.${s.id}`)),
     Switch(s.enabled, `${t("set.np.show")}: ${t(`np.s.${s.id}`)}`, (v) => patch(i, { enabled: v })),
     Switch(s.collapsed, `${t("set.np.collapsed")}: ${t(`np.s.${s.id}`)}`, (v) => patch(i, { collapsed: v })),
@@ -207,7 +208,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       // Layout & Sidebars
       // Obsidian section in the library sidebar
       { cat: "layout", label: t("set.sb.enabled"), desc: t("set.sb.enabled_desc"), render: () => Switch(c.sidebarSection.enabled, t("set.sb.enabled"), (v) => us({ enabled: v })) },
-      { cat: "layout", label: t("set.sb.items"), render: () => h("div", { class: "ob-set-chips" }, ...(["home", "insights", "history", "shuffle", "settings", "customize"] as const).map((k) => Switch(c.sidebarSection[k], t(k === "customize" ? "sb.customize" : `sb.${k}`), (v) => us({ [k]: v } as Partial<Config["sidebarSection"]>)))) },
+      ...(([["home", "homePage", "sb.home"], ["insights", "insights", "sb.insights"], ["history", "history", "sb.history"], ["shuffle", "smartShuffle", "sb.shuffle"], ["settings", "settings", "sb.settings"], ["customize", "edit", "sb.customize"]]) as [keyof Config["sidebarSection"], IconName, string][]).map(([k, ic, lk]): SettingRow => ({ cat: "layout", label: t(lk), icon: ic, render: () => Switch(c.sidebarSection[k] as boolean, t(lk), (v) => us({ [k]: v } as Partial<Config["sidebarSection"]>)) })),
       { cat: "layout", label: t("set.sb.stats"), desc: t("set.sb.stats_desc"), render: () => Switch(c.sidebarSection.stats, t("set.sb.stats"), (v) => us({ stats: v })) },
       { cat: "layout", label: t("set.sb.streak"), render: () => Switch(c.sidebarSection.streak, t("set.sb.streak"), (v) => us({ streak: v })) },
       { cat: "layout", label: t("layout_swap"), desc: t("layout_swap_desc"), render: () => Switch(c.sidebarSwap, t("layout_swap"), (v) => u({ sidebarSwap: v })) },
@@ -393,7 +394,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
 
   const renderRow = (r: SettingRow) =>
     h("div", { class: "ob-setting-row" },
-      h("div", { class: "ob-setting-info" }, h("span", { class: "ob-setting-label" }, r.label), r.desc ? h("span", { class: "ob-setting-desc" }, r.desc) : null),
+      h("div", { class: "ob-setting-info" }, h("span", { class: "ob-setting-label" }, r.icon ? icon(r.icon, { size: 16 }) : null, r.label), r.desc ? h("span", { class: "ob-setting-desc" }, r.desc) : null),
       r.render(),
     );
 

@@ -317,3 +317,17 @@ html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-now
   pointer-events: none !important;
   z-index: -1;
 }
+
+/* Spotify Connect "listening on <device>" bar.
+   Native layout: absolutely positioned inside a 0-px wrapper that sits on the window's bottom edge, so the 112-px dock
+   covered it. Anchor it to the top edge of the whole playback bar instead (the bar is the positioned ancestor). */
+.Root__now-playing-bar { position: relative; }
+html .Root__now-playing-bar .main-nowPlayingBar-container { position: static !important; }
+.Root__now-playing-bar .main-connectBar-connectBar {
+  top: auto !important;
+  bottom: 100% !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: var(--ob-z-dock, 40);
+  pointer-events: none;
+}

@@ -114,7 +114,10 @@ const ev = (id: string, ms: number, startTs: number, uri = "spotify:track:p"): L
 describe("HistoryService live overlay", () => {
   it("listening time advances during playback, before the track is finalised, and never double counts", async () => {
     const base = Date.now();
-    const db = fakeDb([ev("old@1", 60_000, base - 3600_000)], 30);
+    // "earlier today" must really be today: a fixed "one hour ago" lands on yesterday shortly after midnight
+    const dayStart = new Date(base); dayStart.setHours(0, 0, 0, 0);
+    const oldStart = Math.max(dayStart.getTime(), base - 3600_000 - 120_000);
+    const db = fakeDb([ev("old@1", 60_000, oldStart)], 30);
     const { svc } = setup(db);
     const total = async () => (await svc.getAnalytics("today", { includeComparison: false })).overview.totalListenedMs;
     assert.equal(await total(), 60_000);
@@ -206,5 +209,25 @@ describe("live DOM helpers", () => {
     assert.equal(niceDurationMax(9_720_000), 3 * 60 * 60_000);
     assert.equal(niceDurationMax(1), 15 * 60_000);
     assert.equal(niceDurationMax(5 * 3600_000), 6 * 3600_000);
+  });
+
+  it("a Connect hand-off mid-track splits the listen by device: two events, tagged, no overlapping time", async () => {
+    const base = Date.now() - 600_000;
+    const db = fakeDb([], 0);
+    const { svc } = setup(db);
+    const info = { uri: "spotify:track:handoff", trackId: "handoff", title: "H", artists: [{ name: "Z", uri: "spotify:artist:z" }], album: "", albumUri: "", contextUri: "", durationMs: 200_000, kind: "music" as const };
+    svc.tracker.start({ ...info, device: "local", deviceName: "PC" }, 0, true, base, 1000);
+    for (let i = 1; i <= 20; i++) svc.tracker.progress(i * 1000, base + i * 1000, 1000 + i * 1000);
+    svc.tracker.finish("devicechange", base + 20_000);
+    svc.tracker.start({ ...info, device: "remote", deviceName: "Phone" }, 20_000, true, base + 20_000, 21_000);
+    for (let i = 1; i <= 10; i++) svc.tracker.progress(20_000 + i * 1000, base + 20_000 + i * 1000, 21_000 + i * 1000);
+    svc.tracker.finish("stopped", base + 30_000);
+    await new Promise((r) => setTimeout(r, 30));
+    const rows = db.rows.filter((r) => r.uri === "spotify:track:handoff");
+    assert.equal(rows.length, 2, "one event per device");
+    assert.deepEqual(rows.map((r) => r.device), ["local", "remote"]);
+    assert.deepEqual(rows.map((r) => r.deviceName), ["PC", "Phone"]);
+    assert.equal(rows.reduce((n, r) => n + r.listenedMs, 0), 30_000, "time is split, never counted twice");
+    assert.ok(rows[0].endTs <= rows[1].startTs, "the two listens do not overlap");
   });
 });

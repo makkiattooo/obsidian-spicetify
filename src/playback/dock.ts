@@ -30,6 +30,7 @@ export interface DockCallbacks {
 export class PlaybackDock {
   private scope = new Scope("playback-dock");
   private root: HTMLElement | null = null;
+  private nativeBar: HTMLElement | null = null;
   private clock = new ProgressClock();
   private draggingSeek = false;
   private raf = 0;
@@ -104,8 +105,22 @@ export class PlaybackDock {
     if (!host) return;
     this.build();
     host.append(this.root!);
+    this.setNativeBarInert(host, true);
     this.updateState(this.platform.snapshot());
     this.paintTimer();
+  }
+
+  private setNativeBarInert(host: HTMLElement | null, hidden: boolean): void {
+    const bar = (host?.querySelector?.(".main-nowPlayingBar-nowPlayingBar") as HTMLElement | null) ?? this.nativeBar;
+    if (!bar) return;
+    this.nativeBar = hidden ? bar : null;
+    if (hidden) {
+      bar.setAttribute("aria-hidden", "true");
+      (bar as any).inert = true;
+    } else {
+      bar.removeAttribute("aria-hidden");
+      (bar as any).inert = false;
+    }
   }
 
   private unmount(): void {
@@ -113,6 +128,7 @@ export class PlaybackDock {
       cancelAnimationFrame(this.raf);
       this.raf = 0;
     }
+    this.setNativeBarInert(null, false);
     this.root?.remove();
     this.root = null;
   }
@@ -139,7 +155,7 @@ export class PlaybackDock {
     this.favIcon = icon("favorite", { size: 20 });
     this.favBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", "aria-label": t("dock_favorite_add"), onClick: () => {
       this.platform.toggleHeart();
-      setTimeout(() => this.updateState(this.platform.snapshot()), 120);
+      this.scope.timeout(() => this.updateState(this.platform.snapshot()), 120);
     } }, this.favIcon);
 
     // 4-8. Transport controls: Shuffle | Prev | Play/Pause | Next | Repeat
@@ -148,7 +164,7 @@ export class PlaybackDock {
       if (this.store.get().shuffleMode !== "native") this.cb.openShufflePreview();
       else {
         this.platform.toggleShuffle();
-        setTimeout(() => this.updateState(this.platform.snapshot()), 100);
+        this.scope.timeout(() => this.updateState(this.platform.snapshot()), 100);
       }
     } }, this.shuffleIcon);
 
@@ -162,7 +178,7 @@ export class PlaybackDock {
     this.repeatIcon = icon("repeat", { size: 20 });
     this.repeatBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_repeat_off"), "aria-label": t("dock_repeat_off"), onClick: () => {
       this.platform.cycleRepeat();
-      setTimeout(() => this.updateState(this.platform.snapshot()), 100);
+      this.scope.timeout(() => this.updateState(this.platform.snapshot()), 100);
     } }, this.repeatIcon);
 
     const transport = h("div", { class: "ob-dock-transport" }, this.shuffleBtn, prevBtn, this.playBtn, nextBtn, this.repeatBtn);
@@ -193,7 +209,7 @@ export class PlaybackDock {
     this.volIcon = icon("volume", { size: 20 });
     this.volBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_mute"), "aria-label": t("dock_mute"), onClick: () => {
       this.platform.toggleMute();
-      setTimeout(() => this.updateState(this.platform.snapshot()), 80);
+      this.scope.timeout(() => this.updateState(this.platform.snapshot()), 80);
     } }, this.volIcon);
     this.volInput = h("input", { type: "range", class: "ob-seek ob-dock-vol-slider", min: 0, max: 100, value: 100, "aria-label": t("dock_volume") });
     this.volInput.addEventListener("input", () => {

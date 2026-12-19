@@ -38,9 +38,11 @@ describe("native popovers & toasts (regressions found in the real client)", () =
     assert.ok(!/(background|color|border)[^;]*var\(--ob-s[1-8]\)/.test(block.replace(/padding[^;]*;/g, "")));
   });
 
-  it("toasts are positioned from measured variables, centred over the main view, with reduced-motion respected", () => {
+  it("toasts are positioned from the measured player height only and centred on the whole window (no sidebar-dependent offset), with reduced-motion respected", () => {
     const c = rule(".notistack-SnackbarContainer {");
-    assert.ok(c.includes("var(--ob-toast-bottom") && c.includes("var(--ob-toast-left") && c.includes("var(--ob-toast-width"));
+    assert.ok(c.includes("var(--ob-toast-bottom"));
+    const blk = c.slice(c.indexOf(".notistack-SnackbarContainer {"), c.indexOf("}", c.indexOf(".notistack-SnackbarContainer {")));
+    assert.ok(/left: 0 !important/.test(blk) && /right: 0 !important/.test(blk) && !/--ob-toast-left|--ob-toast-width/.test(blk), "toast container must span the window");
     assert.ok(css.includes("@media (prefers-reduced-motion: reduce) { .notistack-Snackbar { animation: none; } }"));
   });
 

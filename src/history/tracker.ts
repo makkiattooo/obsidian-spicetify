@@ -37,6 +37,9 @@ export type EndReason = "trackchange" | "completed" | "interrupted" | "stopped" 
 
 export interface ListenEvent {
   id: string;
+  /** Where the music actually played: this desktop client or another Connect device (set when known). */
+  device?: "local" | "remote";
+  deviceName?: string;
   uri: string;
   trackId: string;
   title: string;
@@ -64,6 +67,8 @@ export interface ListenEvent {
 }
 
 export interface TrackInfo {
+  device?: "local" | "remote";
+  deviceName?: string;
   uri: string;
   trackId: string;
   title: string;
@@ -288,6 +293,8 @@ export class ListenTracker {
 
     const ev: ListenEvent = {
       id: `${c.info.uri}@${c.startTs}`,
+      device: c.info.device,
+      deviceName: c.info.deviceName,
       uri: c.info.uri,
       trackId: c.info.trackId,
       title: c.info.title,
