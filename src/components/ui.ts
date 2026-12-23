@@ -60,7 +60,16 @@ export interface MenuItem {
 
 let activeMenuClose: (() => void) | null = null;
 
-export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "left" | "right" = "left", preferUp = false): () => void {
+/** Context menu at the pointer (or at the focused element when it was opened from the keyboard). */
+export function openContextMenu(ev: MouseEvent, items: MenuItem[]): () => void {
+  const target = (ev.target as HTMLElement | null) ?? document.body;
+  const r = target.getBoundingClientRect?.();
+  const byKeyboard = ev.clientX === 0 && ev.clientY === 0 && r;
+  const point = byKeyboard ? { x: r.left + 12, y: r.bottom } : { x: ev.clientX, y: ev.clientY };
+  return openPopoverMenu(target, items, "left", false, point);
+}
+
+export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "left" | "right" = "left", preferUp = false, point?: { x: number; y: number }): () => void {
   activeMenuClose?.();
   const menu = h("div", { class: "ob-menu", role: "menu" });
   const btns: HTMLButtonElement[] = [];
@@ -69,7 +78,7 @@ export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "
     document.removeEventListener("pointerdown", onOutside, true);
     document.removeEventListener("keydown", onKey, true);
     menu.remove();
-    anchor.setAttribute("aria-expanded", "false");
+    if (!point) anchor.setAttribute("aria-expanded", "false");
     if (activeMenuClose === close) activeMenuClose = null;
   };
   activeMenuClose = close;
@@ -103,30 +112,30 @@ export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "
   });
 
   document.body.append(menu);
-  anchor.setAttribute("aria-expanded", "true");
+  if (!point) anchor.setAttribute("aria-expanded", "true");
 
   // Position safely inside viewport
-  const rect = anchor.getBoundingClientRect?.() ?? { left: 12, right: 200, top: 40, bottom: 76, width: 180, height: 36 };
+  const rect = point ? { left: point.x, right: point.x, top: point.y, bottom: point.y, width: 0, height: 0 } : anchor.getBoundingClientRect?.() ?? { left: 12, right: 200, top: 40, bottom: 76, width: 180, height: 36 };
   const vw = typeof window !== "undefined" ? window.innerWidth || 1280 : 1280;
   const vh = typeof window !== "undefined" ? window.innerHeight || 800 : 800;
   const wide = items.some((i) => i.wide);
   const mw = Math.min(wide ? 360 : 280, Math.max(rect.width, wide ? 300 : 190));
-  const estH = Math.min(wide ? 460 : 320, items.length * 38 + 12);
   if (wide) { menu.style.maxHeight = "min(460px, calc(100vh - 24px))"; menu.style.maxWidth = "min(360px, calc(100vw - 16px))"; }
+  menu.style.minWidth = `${Math.round(mw)}px`;
+  const estH = menu.offsetHeight || Math.min(wide ? 460 : 320, items.length * 38 + 12); // real height once it is in the page
   let left = align === "right" ? rect.right - mw : rect.left;
   left = Math.max(8, Math.min(vw - mw - 8, left));
   const openUp = preferUp || (rect.bottom + estH > vh - 12 && rect.top > estH);
   const top = openUp ? Math.max(8, rect.top - estH - 6) : Math.min(vh - estH - 8, rect.bottom + 6);
   menu.style.left = `${Math.round(left)}px`;
   menu.style.top = `${Math.round(top)}px`;
-  menu.style.minWidth = `${Math.round(mw)}px`;
 
-  let idx = Math.max(0, items.findIndex((i) => i.active));
+  let idx = Math.max(0, btns.findIndex((b) => b.classList.contains("is-active")));
   btns[idx]?.focus?.();
 
   const onOutside = (e: Event) => {
     const target = e.target as Node | null;
-    if (target && !menu.contains(target) && !anchor.contains(target)) close();
+    if (target && !menu.contains(target) && (point || !anchor.contains(target))) close();
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -150,6 +159,13 @@ export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "
       e.preventDefault();
       idx = btns.length - 1;
       btns[idx]?.focus?.();
+    } else if (e.key === "Tab") {
+      close(); // a menu is one tab stop: Tab leaves it
+    } else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const k = e.key.toLocaleLowerCase();
+      const from = btns.slice(idx + 1).concat(btns.slice(0, idx + 1));
+      const hit = from.find((b) => b.textContent?.trim().toLocaleLowerCase().startsWith(k));
+      if (hit) { e.preventDefault(); e.stopPropagation(); idx = btns.indexOf(hit); hit.focus?.(); }
     }
   };
   document.addEventListener("pointerdown", onOutside, true);
@@ -206,6 +222,19 @@ export function Segmented<T extends string>(value: T, options: readonly [T, stri
     btns.push(b);
     wrap.append(b);
   }
+  const rove = () => btns.forEach((x) => { x.tabIndex = x.classList.contains("is-active") ? 0 : -1; });
+  rove();
+  if (!btns.some((x) => x.tabIndex === 0) && btns[0]) btns[0].tabIndex = 0;
+  wrap.addEventListener("keydown", (e) => {
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const at = Math.max(0, btns.indexOf(document.activeElement as HTMLButtonElement));
+    const nextBtn = btns[(at + step + btns.length) % btns.length];
+    nextBtn.click();
+    nextBtn.focus();
+  });
+  wrap.addEventListener("click", rove);
   return wrap;
 }
 
@@ -229,6 +258,17 @@ export function ColorControl(value: string, placeholder: string, onChange: (v: s
   return h("div", { class: "ob-color-wrap" }, picker, text);
 }
 
+/** Keeps Tab inside `root` while a modal surface is open. */
+export function trapTab(e: KeyboardEvent, root: HTMLElement): void {
+  if (e.key !== "Tab") return;
+  const items = [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter((el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1], cur = document.activeElement;
+  if (!root.contains(cur)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && cur === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
+}
+
 /** Accessible modal dialog with Escape, outside click, and focus restoration. */
 export function openModal(opts: {
   title: string;
@@ -248,7 +288,7 @@ export function openModal(opts: {
       e.preventDefault();
       e.stopPropagation();
       close();
-    }
+    } else trapTab(e, backdrop);
   };
   const closeBtn = IconButton("close", t("close"), close, { size: 20 });
   const dialog = h(

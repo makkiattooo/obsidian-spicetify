@@ -66,19 +66,36 @@ export function sanitizeText(v: unknown, max = 500): string {
 export function safeImageUrl(v: unknown): string {
   if (typeof v !== "string") return "";
   if (v.startsWith("spotify:image:")) return `https://i.scdn.co/image/${v.slice(14).replace(/[^a-zA-Z0-9]/g, "")}`;
+  // Playlists without their own cover: Spotify sends the four album covers it would tile.
+  const tiles = /^spotify:mosaic:((?:[a-f0-9]{40}:?){4})$/i.exec(v);
+  if (tiles) return `https://mosaic.scdn.co/300/${tiles[1].replaceAll(":", "")}`;
   if (/^https:\/\/[a-z0-9.-]+\.(scdn\.co|spotifycdn\.com|spotify\.com)\//i.test(v)) return v;
   return "";
 }
 
-/** Batched DOM write scheduler: coalesces writes into one rAF. */
+/**
+ * Next frame, or 100 ms later when no frame comes. A window that is covered, minimised or still being shown gets no animation
+ * frames at all, and work that waits for one alone (the start sequence, theme writes) would stop there. `fn` gets false when no frame came.
+ * Returns a canceller.
+ */
+export function nextFrame(fn: (framed: boolean) => void, fallbackMs = 100): () => void {
+  let raf = 0, done = false;
+  const cancel = () => { done = true; clearTimeout(timer); if (raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf); };
+  const run = (framed: boolean) => { if (done) return; cancel(); fn(framed); };
+  const timer = setTimeout(() => run(false), typeof requestAnimationFrame === "function" ? fallbackMs : 16);
+  if (typeof requestAnimationFrame === "function") raf = requestAnimationFrame(() => run(true));
+  return cancel;
+}
+
+/** Batched DOM write scheduler: coalesces writes into one frame. */
 const queue = new Map<string, () => void>();
-let rafId = 0;
+let scheduled = false;
 export function scheduleWrite(key: string, fn: () => void): void {
   queue.set(key, fn);
-  if (rafId) return;
-  const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (cb: FrameRequestCallback) => setTimeout(() => cb(0), 16) as unknown as number;
-  rafId = raf(() => {
-    rafId = 0;
+  if (scheduled) return;
+  scheduled = true;
+  nextFrame(() => {
+    scheduled = false;
     const jobs = [...queue.values()];
     queue.clear();
     for (const j of jobs) {

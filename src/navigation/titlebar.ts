@@ -53,7 +53,7 @@ const appRegion = (el: Element): string => {
 /** Pure-ish audit: hit-tests the centre of each control. */
 export function auditControls(root: ParentNode, doc: Document = document): HitResult[] {
   const out: HitResult[] = [];
-  const all = [...root.querySelectorAll<HTMLElement>("*")];
+  const drag = [...root.querySelectorAll<HTMLElement>("*")].filter((o) => appRegion(o) === "drag");
   root.querySelectorAll<HTMLElement>(INTERACTIVE).forEach((el) => {
     const r = el.getBoundingClientRect();
     const label = el.getAttribute("aria-label") || el.getAttribute("data-testid") || describe(el);
@@ -74,9 +74,8 @@ export function auditControls(root: ParentNode, doc: Document = document): HitRe
     // Chromium resolves overlapping regions in DOM order: a LATER drag element covering the control wins over its no-drag.
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
-    const over = all.find((o) => {
+    const over = drag.find((o) => {
       if (o === el || o.contains(el) || el.contains(o) || !(el.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
-      if (appRegion(o) !== "drag") return false;
       const b = o.getBoundingClientRect();
       return cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom;
     });
@@ -167,11 +166,12 @@ export class TitlebarGuard {
   audit(repair = false): HitResult[] {
     const nav = this.nav();
     if (!nav) return (this.last = []);
-    let results = auditControls(nav);
-    if (repair) {
+    let results: HitResult[];
+    if (!repair) results = auditControls(nav);
+    else {
       // A later full-width drag layer overriding controls (click-through layers only) is flipped to no-drag.
       nav.querySelectorAll<HTMLElement>("*").forEach((o) => {
-        if (getComputedStyle(o).pointerEvents === "none" && appRegion(o) === "drag" && !o.classList.contains("ob-nodrag")) {
+        if (!o.classList.contains("ob-nodrag") && getComputedStyle(o).pointerEvents === "none" && appRegion(o) === "drag") {
           o.classList.add("ob-nodrag");
           this.repaired++;
         }

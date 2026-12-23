@@ -35,3 +35,19 @@ Launch `Spotify.exe --remote-debugging-port=9222 --remote-allow-origins=*`, copy
 - RV Center: real artist facts (monthly listeners, bio, verified only if the API says so), album year/type/tracks/duration; queue drag-and-drop reorder implemented (not exercised with a live queue).
 - I Browse tiles muted; cinematic art size / artist toggle; tests 44 passing.
 - NOT DONE: follow/unfollow artist, unpinning library items, click-to-play queue item, per-row column picker for playlists.
+
+## Test harness
+- `tests/harness/` serves the built theme with a mocked `Spicetify` in headless Chrome or Edge. It has no account, token or network access, so playback commands are only recorded in `__mock.commands`. Never test playback controls on a live session.
+- `npm run build` first, then `npm run test:ui [group]` for scenarios or `npm run bench` (run it alone) for measurements. `node tests/harness/bench.mjs <dir>` measures another build.
+- `src/platform/remote.ts` is the only cache for remote reads; `src/playback/progress.ts` is the only progress timer. Do not add a second one.
+- RV (deployed build, cold start): start, navigation, Home cards, queue, catalogue search, history, Insights, settings, Playback Center, Cinematic, edit mode on/off. Also verified with real clicks: play/pause, seek, next/previous, volume, mute, native shuffle, repeat, like/unlike, adding to the queue, playing from a Home card, palette search, mini player, Cinematic controls, device list. NOT VERIFIED live: removing, moving and clearing queue items, applying the smart shuffle, transfer to another device, the sleep timer firing, sleep/resume of the computer.
+- Never hide or tint native Spotify containers with an inherited property (`visibility`, `color`): each descendant with a transition animates it, which cost seconds per navigation. Use `content-visibility` or `display`.
+- `api.spotify.com` answers the desktop client with a resolved `{ code: 429 }`. Use GraphQL or `Spicetify.Platform` first; `rest()` turns the refusal into an error.
+- GraphQL definitions load lazily: `searchDesktop` exists only after the search page was opened, `searchModalResults` from the start. `RecentsAPI.getContents(offset, limit)` takes positional arguments.
+- With `current_theme = marketplace`, `spicetify apply` runs the published theme from the CDN, not this folder. Use `spicetify config current_theme Obsidian color_scheme Obsidian` to run local changes.
+- Selectors that make every class change expensive: `[class*="…"] *`, and `[role=…]` or `[class*=…]` as the last part of a rule that depends on an `<html>` attribute. Chromium then re-matches the whole page. End such rules in a plain class, or pass values down with custom properties.
+- Never give `*` a non-zero `transition-duration`: the default `transition-property` is `all`.
+- A covered window gets no animation frames and slow timers. Use `nextFrame()` from `src/core/dom.ts` for anything that must finish. For the same reason, measure the live client only with `--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows`.
+- `LibraryAPI` events `update_item` and `update_artist_view` need `{ uri }`; without it they break the client's shared batch.
+- Before blaming the client for a console error, reload once with empty `user.css` and `theme.js`. Known errors that also appear without the theme: `provider:transport resolve error` and the `ProgressBar` aria-label warning. `enqueueSnackbar called with invalid argument` appears only with Marketplace enabled.
+- Marketplace updates overwrite the deferred copy: run `npm run marketplace:defer -- --check`.

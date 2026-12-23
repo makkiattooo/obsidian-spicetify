@@ -3,10 +3,12 @@
  * Falls back (returns false) where the API or a user gesture is unavailable. Everything it creates
  * lives in the PiP document and is torn down on pagehide / dispose.
  */
-import { h, setText } from "../core/dom.ts";
+import { h, safeImageUrl, setAttr, setText } from "../core/dom.ts";
 import { icon, setIcon } from "../icons/index.ts";
 import { formatClock } from "../core/format.ts";
+import { Scope } from "../core/lifecycle.ts";
 import { artistLine } from "../platform/track.ts";
+import { followProgress } from "../playback/progress.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
 import { t } from "../i18n/index.ts";
 
@@ -45,8 +47,7 @@ svg{width:1.5em;height:1.5em;fill:currentColor}
 
 export class MiniPlayer {
   private win: Window | null = null;
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private unsub: (() => void) | null = null;
+  private scope: Scope | null = null;
   private platform: SpotifyPlatform;
   constructor(platform: SpotifyPlatform) {
     this.platform = platform;
@@ -95,11 +96,18 @@ export class MiniPlayer {
   }
 
   private build(doc: Document): void {
-    const rs = getComputedStyle(document.documentElement);
-    const v = (n: string, f: string) => rs.getPropertyValue(n).trim() || f;
+    const scope = this.scope = new Scope("mini-player");
+    // The window has its own document, so the theme's colours are copied, and copied again whenever the theme changes.
+    const VARS = ["bg", "surface-2", "surface-3", "text", "subtext", "accent"];
+    const paintTheme = () => {
+      const rs = getComputedStyle(document.documentElement);
+      for (const n of VARS) { const v = rs.getPropertyValue(`--ob-${n}`).trim(); if (v) doc.documentElement.style.setProperty(`--${({ "surface-2": "s2", "surface-3": "s3", subtext: "sub" } as Record<string, string>)[n] ?? n}`, v); }
+    };
     const style = doc.createElement("style");
-    style.textContent = `:root{--bg:${v("--ob-bg", "#121214")};--s2:${v("--ob-surface-2", "#1d1d21")};--text:${v("--ob-text", "#f4f4f5")};--sub:${v("--ob-subtext", "#a1a1aa")};--accent:${v("--ob-accent", "#d4d4d8")};--s3:${v("--ob-surface-3", "#26262b")}}${CSS}`;
+    style.textContent = `:root{--bg:#121214;--s2:#1d1d21;--text:#f4f4f5;--sub:#a1a1aa;--accent:#d4d4d8;--s3:#26262b}${CSS}`;
     doc.head.append(style);
+    paintTheme();
+    scope.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "data-ob-preset"] }, paintTheme);
     doc.title = "Obsidian";
     const win = doc.defaultView;
     let rz: ReturnType<typeof setTimeout> | null = null;
@@ -110,7 +118,7 @@ export class MiniPlayer {
       }, 300);
     });
     doc.addEventListener("keydown", (e) => {
-      if (e.key === " " && (e.target as HTMLElement)?.tagName !== "BUTTON") { e.preventDefault(); this.platform.togglePlay(); }
+      if (e.key === " " && !["BUTTON", "INPUT"].includes((e.target as HTMLElement)?.tagName)) { e.preventDefault(); this.platform.togglePlay(); }
       else if (e.key === "ArrowRight" && e.altKey) this.platform.next();
       else if (e.key === "ArrowLeft" && e.altKey) this.platform.prev();
     });
@@ -126,17 +134,22 @@ export class MiniPlayer {
     const ctl = h("div", { class: "mp-ctl" }, shuf, btn("prev", t("dock_prev"), () => this.platform.prev()), playBtn, btn("next", t("dock_next"), () => this.platform.next()), rep);
     const heart = btn("favorite", t("dock_favorite_add"), () => this.platform.toggleHeart());
     const vol = h("input", { type: "range", min: 0, max: 100, value: 100, "aria-label": t("dock_volume") }) as HTMLInputElement;
-    vol.addEventListener("input", () => this.platform.setVolume(Number(vol.value) / 100));
+    vol.addEventListener("input", () => { vol.style.setProperty("--p", `${vol.value}%`); this.platform.setVolume(Number(vol.value) / 100); });
     ctl.append(heart, h("div", { class: "mp-vol" }, icon("volume", { size: 20 }), vol));
     const cur = h("span", null, "0:00");
     const tot = h("span", null, "0:00");
     const seek = h("input", { type: "range", min: 0, max: 1000, value: 0, "aria-label": t("dock_seek") }) as HTMLInputElement;
     let seeking = false;
     seek.addEventListener("pointerdown", () => (seeking = true));
+    seek.addEventListener("pointercancel", () => { seeking = false; });
+    seek.addEventListener("input", () => { seek.style.setProperty("--p", `${Number(seek.value) / 10}%`); setText(cur, formatClock((Number(seek.value) / 1000) * pos.duration())); });
     seek.addEventListener("change", () => {
       seeking = false;
-      const d = this.platform.duration();
-      if (d > 0) this.platform.seek((Number(seek.value) / 1000) * d);
+      const d = pos.duration();
+      if (d <= 0) return;
+      const ms = (Number(seek.value) / 1000) * d;
+      this.platform.seek(ms);
+      pos.jump(ms);
     });
     doc.body.append(h("div", { class: "mp" }, art, h("div", { class: "mp-info" }, title, artist, ctl), h("div", { class: "mp-bar" }, cur, seek, tot)));
 
@@ -144,38 +157,40 @@ export class MiniPlayer {
     const sync = () => {
       const s = this.platform.snapshot();
       const tr = s.track;
-      if (tr && tr.uri !== lastUri) {
-        lastUri = tr.uri;
-        art.src = tr.image;
-        setText(title, tr.title);
-        title.title = tr.title;
-        setText(artist, artistLine(tr));
+      const id = tr ? `${tr.uri}|${tr.image}|${tr.title}` : "none";
+      if (id !== lastUri) {
+        lastUri = id;
+        const img = safeImageUrl(tr?.image);
+        if (img) art.src = img; else art.removeAttribute("src");
+        setText(title, tr?.title || t(tr ? "unknown_track" : "no_track_playing"));
+        title.title = tr?.title ?? "";
+        setText(artist, tr ? artistLine(tr) : "");
       }
       const play = playBtn.querySelector("svg") as SVGSVGElement | null;
       if (play) setIcon(play, s.isPaused ? "play" : "pause", true);
+      const lbl = t(s.isPaused ? "dock_play" : "dock_pause");
+      setAttr(playBtn, "aria-label", lbl); setAttr(playBtn, "title", lbl);
       shuf.classList.toggle("on", s.shuffle);
       rep.classList.toggle("on", s.repeat > 0);
       const rsvg = rep.querySelector("svg") as SVGSVGElement | null;
       if (rsvg) setIcon(rsvg, s.repeat === 2 ? "repeatOne" : "repeat", s.repeat > 0);
       heart.classList.toggle("on", !!s.heart);
-      if (doc.activeElement !== vol) { vol.value = String(Math.round(s.volume * 100)); vol.style.setProperty("--p", `${vol.value}%`); }
-      const p = this.platform.progress();
-      const d = this.platform.duration();
-      setText(cur, formatClock(p));
-      setText(tot, formatClock(d));
-      if (!seeking && d > 0) seek.value = String(Math.round((p / d) * 1000));
-      seek.style.setProperty("--p", `${Number(seek.value) / 10}%`);
+      if (doc.activeElement !== vol) { vol.value = String(s.muted ? 0 : Math.round(s.volume * 100)); vol.style.setProperty("--p", `${vol.value}%`); }
     };
     sync();
-    this.timer = setInterval(sync, 500);
-    this.unsub = this.platform.events.on("song", sync);
+    for (const ev of ["song", "playpause", "state"] as const) scope.add(this.platform.events.on(ev, sync));
+    const pos = followProgress(this.platform, scope, (p, d) => {
+      setText(tot, formatClock(d));
+      if (seeking) return;
+      setText(cur, formatClock(p));
+      seek.value = String(d > 0 ? Math.round((p / d) * 1000) : 0);
+      seek.style.setProperty("--p", `${Number(seek.value) / 10}%`);
+    }, { idle: () => doc.hidden }); // visible even while Spotify itself is minimised
   }
 
   private teardown(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
-    this.unsub?.();
-    this.unsub = null;
+    this.scope?.dispose();
+    this.scope = null;
     this.win = null;
   }
 

@@ -54,7 +54,7 @@ ok(!/@import|url\((?!["']?data:)["']?(https?:|\/\/)/i.test(css), "user.css has n
 // 5. network surface of theme.js
 const js = rd("theme.js");
 const hosts = new Set([...js.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((x) => x[1].toLowerCase()));
-const ALLOWED_HOSTS = new Set(["i.scdn.co", "spclient.wg.spotify.com", "api.spotify.com", "fonts.googleapis.com", "fonts.google.com", "www.w3.org", "lrclib.net", "lrc.red", "api.github.com", "github.com"]);
+const ALLOWED_HOSTS = new Set(["i.scdn.co", "mosaic.scdn.co", "spclient.wg.spotify.com", "api.spotify.com", "fonts.googleapis.com", "fonts.google.com", "open.spotify.com" /* text of a copied share link, never requested */, "www.w3.org", "lrclib.net", "lrc.red", "api.github.com", "github.com"]);
 for (const h of hosts) ok(ALLOWED_HOSTS.has(h), `theme.js references only allowed host: ${h}`);
 ok(!/\beval\s*\(|new Function\s*\(/.test(js), "theme.js uses no eval/new Function");
 

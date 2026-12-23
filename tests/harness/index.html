@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Obsidian test harness (mocked Spotify)</title>
+<!-- No real Spotify client, account or network: every API below is a recording mock (mock-spotify.js). -->
+<link rel="stylesheet" href="/user.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  .Root__top-container { display: grid; height: 100vh; }
+  .Root__globalNav { grid-area: global-nav; display: flex; align-items: center; gap: 12px; }
+  .Root__nav-bar { grid-area: left-sidebar; position: relative; background: var(--ob-surface-1); border-radius: 10px; overflow: hidden; min-height: 0; }
+  .Root__main-view { grid-area: main-view; min-height: 0; }
+  .Root__right-sidebar { grid-area: right-sidebar; min-height: 0; }
+  .Root__now-playing-bar { grid-area: now-playing-bar; }
+  .main-view-container__scroll-node { height: 100%; overflow: auto; }
+  .native-row { padding: 10px 16px; }
+</style>
+</head>
+<body>
+<div class="Root__top-container">
+  <header class="Root__globalNav main-globalNav-globalNav">
+    <div class="main-globalNav-historyButtons"><button aria-label="Back">‹</button><button aria-label="Forward">›</button></div>
+    <button data-testid="home-button" aria-label="Home" class="main-globalNav-navLink">⌂</button>
+    <div class="main-globalNav-searchSection"><div class="main-globalNav-searchContainer"><form role="search"><input data-testid="search-input" type="search" role="combobox" placeholder="Search"></form></div></div>
+    <div class="main-globalNav-rightSection"><button aria-label="Profile">P</button></div>
+  </header>
+  <nav class="Root__nav-bar"><div class="main-yourLibraryX-libraryContainer">
+    <header class="main-yourLibraryX-header"><div class="main-yourLibraryX-collapseButton"><button aria-label="Collapse Your Library">Your Library</button></div></header>
+    <div class="main-yourLibraryX-libraryItemContainer" id="native-library"></div>
+  </div></nav>
+  <main class="Root__main-view"><div class="main-view-container"><div class="main-view-container__scroll-node"><div class="main-view-container__scroll-node-child" id="native-page"></div></div></div></main>
+  <aside class="Root__right-sidebar"></aside>
+  <footer class="Root__now-playing-bar"><div class="main-nowPlayingBar-container"><div class="main-nowPlayingBar-nowPlayingBar">
+    <button data-testid="control-button-connect"></button><button data-testid="control-button-npv"></button><button data-testid="control-button-queue"></button>
+    <button data-testid="fullscreen-mode-button"></button><button data-testid="pip-toggle-button"></button>
+  </div></div></footer>
+</div>
+<script src="/tests/harness/mock-spotify.js"></script>
+<script src="/theme.js"></script>
+</body>
+</html>

@@ -283,6 +283,14 @@ export class HistoryDB {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_EVENTS, "readonly");
       const idx = tx.objectStore(STORE_EVENTS).index("endTs");
+      if (!q.limit) {
+        // Everything in the window: one batched read instead of one callback per listen.
+        const all = idx.getAll(range);
+        all.onsuccess = () => resolve((all.result as ListenEvent[]).reverse().filter((v) => (!q.source || v.source === q.source)
+          && (!q.accountHash || (v.accountHash || "default") === q.accountHash || (v.accountHash || "default") === "default")));
+        all.onerror = () => reject(all.error);
+        return;
+      }
       const out: ListenEvent[] = [];
       const req = idx.openCursor(range, "prev");
       req.onsuccess = () => {

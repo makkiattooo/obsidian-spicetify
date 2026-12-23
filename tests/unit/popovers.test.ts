@@ -29,7 +29,9 @@ describe("native popovers & toasts (regressions found in the real client)", () =
 
   it("popover-hosted menus: the popover is the surface, the inner menu is not a second card", () => {
     assert.ok(/background-color:\s*var\(--ob-surface-2\)/.test(rule('#context-menu [class*="-popover"] {')));
-    assert.ok(/border:\s*0/.test(rule('#context-menu [class*="-popover"] [role="menu"] {')));
+    const pop = rule('#context-menu [class*="-popover"] {'), menu = rule('#context-menu [role="menu"]:not(form [role="menu"]) {');
+    assert.ok(/--ob-menu-bg:\s*transparent/.test(pop) && /--ob-menu-bd:\s*0/.test(pop));
+    assert.ok(/background-color:\s*var\(--ob-menu-bg,/.test(menu) && /border:\s*var\(--ob-menu-bd,/.test(menu), "the menu takes its surface from the popover");
   });
 
   it("popover/menu CSS uses semantic tokens only: no spacing token as a color, no !important in the popover rules", () => {

@@ -120,9 +120,11 @@ export function mountChart(host: HTMLElement, initial: ChartPoint[], opts: Chart
     const W = Math.floor(wrap.clientWidth);
     const H = Math.floor(wrap.clientHeight);
     if (W < 40 || H < 40) return null; // container not laid out yet; the observer re-fires when it is
-    const padL = 44, padR = 8, padT = 10, padB = 24;
-    const iw = W - padL - padR, ih = H - padT - padB;
     const maxV = (opts.niceMax ?? niceMax)(points.reduce((m, p) => Math.max(m, p.value), 0));
+    const ticks = [0, 1, 2, 3].map((i) => opts.formatValue((maxV / 3) * i));
+    // Room for the longest label: a cut-off "1 h 30 min" reads as "30 min", which is a wrong value and not a cosmetic flaw.
+    const padL = Math.max(40, Math.min(W * 0.4, Math.ceil(Math.max(...ticks.map((x) => x.length)) * 6.6) + 12)), padR = 8, padT = 10, padB = 24;
+    const iw = W - padL - padR, ih = H - padT - padB;
     const n = points.length;
     const kind = n < 4 ? "bar" : opts.kind; // a line through 1–3 points is misleading: show bars
     const xAt = (i: number) => padL + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
@@ -133,7 +135,7 @@ export function mountChart(host: HTMLElement, initial: ChartPoint[], opts: Chart
       const y = yAt(v);
       s.append(svgEl("line", { x1: padL, x2: W - padR, y1: y, y2: y, class: "oh-chart-grid" }));
       const lbl = svgEl("text", { x: padL - 8, y: y + 4, class: "oh-chart-ytick", "text-anchor": "end" });
-      lbl.textContent = opts.formatValue(v);
+      lbl.textContent = ticks[i];
       s.append(lbl);
     }
     const xl = labelIndices(n, iw);

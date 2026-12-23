@@ -66,7 +66,6 @@ export const ENUMS = {
   dashboardBorders: ["subtle", "none", "prominent"],
   dashboardFont: ["sans", "theme", "mono"],
   insightsDefaultPeriod: ["today", "yesterday", "7d", "30d", "90d", "thisMonth", "thisYear", "prevYear", "all"],
-  insightsChartStyle: ["bars", "compact"],
 } as const;
 
 type E<K extends keyof typeof ENUMS> = (typeof ENUMS)[K][number];
@@ -114,6 +113,8 @@ export interface SidebarSection {
   stats: boolean; statsCollapsed: boolean; streak: boolean;
 }
 export const DEFAULT_SIDEBAR_SECTION: SidebarSection = { enabled: true, collapsed: false, home: true, insights: true, history: true, shuffle: true, settings: true, customize: true, stats: true, statsCollapsed: false, streak: true };
+
+export interface Pin { uri: string; name: string; subtitle: string; image: string }
 
 export interface Config {
   schemaVersion: number;
@@ -225,8 +226,8 @@ export interface Config {
   dashboardFont: E<"dashboardFont">;
   dashboardHeader: DashboardHeaderConfig;
   insightsDefaultPeriod: TimeRangePreset;
-  insightsWeekStart: 0 | 1;
-  insightsChartStyle: E<"insightsChartStyle">;
+  /** Items pinned locally in Obsidian (never written to the Spotify library). */
+  pins: Pin[];
   // accessibility & performance
   textContrast: E<"textContrast">;
   focusRing: E<"focusRing">;
@@ -366,8 +367,7 @@ export const DEFAULT_CONFIG: Config = {
   dashboardFont: "theme",
   dashboardHeader: DEFAULT_DASHBOARD_HEADER,
   insightsDefaultPeriod: "30d",
-  insightsWeekStart: 1,
-  insightsChartStyle: "bars",
+  pins: [],
   textContrast: "standard",
   focusRing: "normal",
   scrollbarStyle: "thin",
@@ -523,6 +523,26 @@ export function migrate(raw: unknown): { data: Record<string, unknown>; from: nu
 }
 
 const KNOWN = new Set<string>(Object.keys(DEFAULT_CONFIG));
+
+const PIN_URI = /^spotify:(track|album|artist|playlist|show|episode):[A-Za-z0-9]{1,64}$/;
+export const MAX_PINS = 60;
+
+/** Keeps only well-formed, unique pins; imported configs are untrusted input. */
+export function validatePins(raw: unknown): Pin[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: Pin[] = [];
+  for (const r of raw) {
+    const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
+    const uri = typeof o.uri === "string" ? o.uri : "";
+    const name = str(o.name, "", 200);
+    if (!PIN_URI.test(uri) || !name || seen.has(uri)) continue;
+    seen.add(uri);
+    out.push({ uri, name, subtitle: str(o.subtitle, "", 200), image: typeof o.image === "string" && /^(https:\/\/|spotify:image:)/.test(o.image) ? o.image.slice(0, 500) : "" });
+    if (out.length >= MAX_PINS) break;
+  }
+  return out;
+}
 
 export function validateConfig(raw: unknown): Config {
   const { data: s } = migrate(raw);
@@ -707,8 +727,7 @@ export function validateConfig(raw: unknown): Config {
       };
     })(),
     insightsDefaultPeriod: pick(s.insightsDefaultPeriod, ENUMS.insightsDefaultPeriod, d.insightsDefaultPeriod),
-    insightsWeekStart: s.insightsWeekStart === 0 ? 0 : 1,
-    insightsChartStyle: pick(s.insightsChartStyle, ENUMS.insightsChartStyle, d.insightsChartStyle),
+    pins: validatePins(s.pins),
     textContrast: pick(s.textContrast, ENUMS.textContrast, d.textContrast),
     focusRing: pick(s.focusRing, ENUMS.focusRing, d.focusRing),
     scrollbarStyle: pick(s.scrollbarStyle, ENUMS.scrollbarStyle, d.scrollbarStyle),
@@ -727,7 +746,7 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   typography: ["typography", "fontScale", "customFont", "fontEverywhere", "fontFamily", "fontCssUrl"],
   library: ["libraryMode", "libraryArtwork", "hidePodcasts", "density"],
   home: ["gridGap", "homeMode", "activeLayoutId", "dashboardDensity", "dashboardBorders", "dashboardFont", "dashboardHeader", "homePersonalization", "sidebarSection"],
-  insights: ["insightsDefaultPeriod", "insightsWeekStart", "insightsChartStyle"],
+  insights: ["insightsDefaultPeriod"],
   artists: ["artistHeader"],
   albums: ["albumHeader"],
   playlists: ["playlistHeader", "playlistLayout", "showAlbumColumn", "showDateAddedColumn"],

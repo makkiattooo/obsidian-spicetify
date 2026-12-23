@@ -32,7 +32,7 @@ type InsightsTab = "overview" | "activity" | "rankings" | "records" | "data";
 const RANGES: TimeRangePreset[] = ["today", "yesterday", "7d", "30d", "90d", "thisMonth", "thisYear", "prevYear", "all"];
 const num = (n: number): string => new Intl.NumberFormat(locale()).format(n);
 
-export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): HTMLElement {
+export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): { el: HTMLElement; dispose(): void } {
   let activeTab: InsightsTab = "overview";
   let activeRange: TimeRangePreset = opts.store.get().insightsDefaultPeriod || "30d";
   let sortBy: "listenedMs" | "qualifiedPlays" = "listenedMs";
@@ -43,6 +43,7 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
   let hasData = false;
   let lastData: FullAnalytics | null = null;
   let statusText = "";
+  let shownSig = "";
 
   const root = h("section", { className: "ob-ws ob-insights oh-ins", "data-ob-workspace": "insights", role: "region", "aria-label": t("insights.title") });
   const body = h("div", { className: "ob-ins-body oh-ins-body", "aria-live": "off" });
@@ -72,6 +73,7 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
   };
 
   const mountPoints = (hostEl: HTMLElement, pts: ChartPoint[], kind: "area" | "bar", aria: string) => {
+    if (!hostEl.isConnected) return; // the refresh turned out to change nothing
     charts.push(mountChart(hostEl, pts, { kind, formatValue: (v) => fmtDuration(Math.round(v)), niceMax: niceDurationMax, ariaLabel: aria }));
   };
   const chartCard = (title: string, aria: string, pts: ChartPoint[], kind: "area" | "bar", empty: boolean, tall = false): HTMLElement => {
@@ -202,7 +204,7 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
         h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => { importAbort?.abort(); importPreview = null; void load(true); } }, t("ins.d.cancel")))) : null;
     const del = (labelKey: string, confirmKey: string, run: () => Promise<void>) => btn(t(labelKey), "delete", async () => {
       if (!(await confirmDialog(t(labelKey), t(confirmKey), true))) return;
-      await run(); opts.history.invalidateSignals(); refresh();
+      await run(); refresh();
     }, "oh-btn-danger");
     return [h("div", { className: "oh-ins-cols" },
       h("section", { className: "oh-ins-card" }, sectionTitle(t("ins.d.importTitle")), h("p", { className: "oh-ins-muted" }, t("ins.d.importBody")), fileInput,
@@ -216,8 +218,8 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
           a ? btn(t("ins.d.statsCsv"), "export", () => downloadText(`obsidian-insights-${activeRange}.csv`, analyticsToCSV(a), "text/csv")) : null),
         h("div", { className: "oh-ins-actions" },
           btn(t("ins.d.rebuild"), "refresh", async () => { await opts.history.rebuildAggregates(); setStatus(t("ins.d.rebuilt")); refresh(); }),
-          del("ins.d.deleteImported", "ins.d.deleteImportedConfirm", () => opts.history.db.deleteSource("imported")),
-          del("ins.d.deleteAll", "ins.d.deleteAllConfirm", () => opts.history.db.deleteSource("all")))))];
+          del("ins.d.deleteImported", "ins.d.deleteImportedConfirm", () => opts.history.deleteHistory("imported")),
+          del("ins.d.deleteAll", "ins.d.deleteAllConfirm", () => opts.history.deleteHistory("all")))))];
   };
 
   /** Fetch + render. `force` re-renders even when only live numbers changed (tab/range/sort change). */
@@ -235,10 +237,14 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
       const a = lastData && !force ? lastData : await opts.history.getAnalytics(activeRange, { sortBy });
       if (my !== seq) return;
       lastData = a;
-      disposeCharts();
       const nodes = activeTab === "overview" ? renderOverview(a) : activeTab === "activity" ? renderActivity(a) : activeTab === "rankings" ? renderRankings(a) : activeTab === "records" ? renderRecords(a) : await renderData(a);
       if (my !== seq) return;
+      // Live refreshes that change nothing visible leave the page (hover, focus, chart tooltips) alone.
+      const sig = `${activeTab}|${nodes.map((n) => n.textContent).join("|")}`;
+      if (!force && hasData && sig === shownSig) return;
+      shownSig = sig;
       const top = root.scrollTop;
+      disposeCharts();
       replace(body, ...nodes);
       root.scrollTop = top;
       hasData = true;
@@ -254,7 +260,7 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
   const onHistory = () => {
     if (!root.isConnected) { off(); return; }
     if (activeTab === "data" || document.hidden) return;
-    const wait = Math.max(0, 4000 - (Date.now() - lastLive));
+    const wait = Math.max(0, 15_000 - (Date.now() - lastLive));
     if (liveTimer) return;
     liveTimer = window.setTimeout(() => { liveTimer = 0; lastLive = Date.now(); lastData = null; void load(); }, wait);
   };
@@ -277,6 +283,16 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
       void load(true);
     } }, tb.label)));
 
+  tabBar.addEventListener("keydown", (e) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const all = [...tabBar.querySelectorAll<HTMLButtonElement>(".ob-ins-tab")];
+    const next = all[(all.indexOf(document.activeElement as HTMLButtonElement) + step + all.length) % all.length];
+    next?.focus();
+    next?.click();
+  });
+
   const chips = h("div", { className: "oh-ins-chips", role: "group", "aria-label": t("ins.rangeLabel") },
     ...RANGES.map((r) => h("button", { className: `oh-chip${r === activeRange ? " is-active" : ""}`, type: "button", "aria-pressed": String(r === activeRange), onClick: (e: Event) => {
       activeRange = r; lastData = null;
@@ -298,5 +314,5 @@ export function mountInsightsWorkspace(host: HTMLElement, opts: InsightsOpts): H
   replace(root, header, h("div", { className: "oh-ins-toolbar" }, tabBar, chips), body);
   host.append(root);
   void load(true);
-  return root;
+  return { el: root, dispose: off };
 }

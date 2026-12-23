@@ -9,10 +9,13 @@
     "build": "node scripts/build.mjs",
     "build:dev": "node scripts/build.mjs --dev",
     "typecheck": "tsc --noEmit",
+    "test:ui": "node tests/harness/scenarios.mjs",
+    "bench": "node tests/harness/bench.mjs",
     "test": "node --test tests/unit/*.test.ts tests/integration/*.test.ts",
     "verify": "node scripts/verify.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run verify",
-    "dist": "node scripts/dist.mjs"
+    "dist": "node scripts/dist.mjs",
+    "marketplace:defer": "node scripts/marketplace-defer.mjs"
   },
   "devDependencies": {
     "@material-symbols/svg-400": "^0.51.0",

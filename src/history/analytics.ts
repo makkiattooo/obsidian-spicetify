@@ -97,7 +97,10 @@ export interface RecordsMetrics {
   mostActiveWeek: { weekKey: string; listenedMs: number } | null;
   mostActiveMonth: { monthKey: string; listenedMs: number } | null;
   longestStreak: { days: number; startDay: string; endDay: string } | null;
+  /** Consecutive days up to today, over the whole history (the service fills it in; a short range cannot know it). */
   currentStreak: number;
+  /** Longest run of days in the whole history. */
+  allTimeBest?: number;
   topTrackInPeriod: RankedItem | null;
   topArtistInPeriod: RankedItem | null;
 }
@@ -432,7 +435,7 @@ export function computeAnalytics(
         al = {
           id: alKey,
           name: e.album,
-          subtitle: primaryArtist,
+          subtitle: e.artists[0]?.name ?? "",
           uri: e.albumUri,
           listenedMs: 0,
           qualifiedPlays: 0,

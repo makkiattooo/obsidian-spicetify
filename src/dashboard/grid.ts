@@ -113,14 +113,27 @@ export function projectLayoutForColumns(items: readonly ModuleInstance[], target
   }
   const scale = targetCols / baseCols;
   const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
-  const projected: ModuleInstance[] = [];
-  for (const m of sorted) {
-    // Single-column-ish viewports (2 cols) stack every module at full width instead of squeezing two half-width cards side by side.
-    const w = targetCols <= 2 ? targetCols : Math.max(1, Math.min(targetCols, Math.round(m.w * scale) || targetCols));
-    const x = Math.max(0, Math.min(targetCols - w, Math.floor(m.x * scale)));
-    projected.push({ ...m, x, w });
+  if (targetCols > 4) {
+    // Both edges are rounded, not the width: neighbours keep touching and a full row stays full.
+    return compactLayout(sorted.map((m) => {
+      const x = Math.min(targetCols - 1, Math.round(m.x * scale));
+      return { ...m, x, w: Math.max(1, Math.min(targetCols, Math.round((m.x + m.w) * scale)) - x) };
+    }), targetCols);
   }
-  return compactLayout(projected, targetCols);
+  // Narrow: cards take the full width or half of it and flow row by row; a card left alone in its row fills it.
+  const half = targetCols <= 2 ? targetCols : targetCols / 2;
+  const out: ModuleInstance[] = [];
+  let x = 0, row = 0;
+  const fill = () => { if (x > 0 && x < targetCols) out[out.length - 1].w += targetCols - x; };
+  for (const m of sorted) {
+    if (m.hidden) { out.unshift({ ...m, x: 0, y: 0, w: half }); continue; }
+    const w = m.w >= baseCols * 0.6 ? targetCols : half;
+    if (x + w > targetCols) { fill(); x = 0; row++; }
+    out.push({ ...m, x, y: row * 1000 + m.y, w });
+    x += w;
+  }
+  fill();
+  return compactLayout(out, targetCols);
 }
 
 /** Finds the first open (x, y) slot for a new module of size (w, h). */

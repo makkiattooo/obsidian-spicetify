@@ -8,16 +8,16 @@
 [data-testid="context-menu"] ul:not(form > ul),
 #context-menu ul:not(form > ul),
 /* Encore menus (track/album/artist/playlist/queue context menus, sort & view picker): one surface, same as every other menu */
-#context-menu [role="menu"]:not(form [role="menu"], [class*="-popover"] [role="menu"]) {
-  background-color: var(--ob-surface-2);
-  border: 1px solid var(--ob-border-strong);
-  border-radius: var(--ob-radius);
-  padding: var(--ob-s1);
-  box-shadow: var(--ob-shadow-lg);
-  width: max-content;
-  min-width: 210px;
-  max-width: min(340px, calc(100vw - 24px));
-  max-height: min(72vh, calc(100vh - 32px));
+#context-menu [role="menu"]:not(form [role="menu"]) {
+  background-color: var(--ob-menu-bg, var(--ob-surface-2));
+  border: var(--ob-menu-bd, 1px solid var(--ob-border-strong));
+  border-radius: var(--ob-menu-r, var(--ob-radius));
+  padding: var(--ob-menu-p, var(--ob-s1));
+  box-shadow: var(--ob-menu-sh, var(--ob-shadow-lg));
+  width: var(--ob-menu-w, max-content);
+  min-width: var(--ob-menu-minw, 210px);
+  max-width: var(--ob-menu-maxw, min(340px, calc(100vw - 24px)));
+  max-height: var(--ob-menu-maxh, min(72vh, calc(100vh - 32px)));
   overflow-x: hidden;
   overflow-y: auto;
   box-sizing: border-box;
@@ -431,7 +431,7 @@
 @keyframes ob-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 .ob-workspace { animation: ob-fade-in var(--ob-dur-slow) var(--ob-ease) both; }
 .ob-ws-container > *, .ob-center-body > * { animation: ob-fade-up var(--ob-dur-slow) var(--ob-ease) both; }
-.ob-menu, .ob-popover, .ob-dropdown-list, .ob-modal { animation: ob-pop var(--ob-dur-norm) var(--ob-ease) both; transform-origin: top center; }
+.ob-menu{ animation: ob-pop var(--ob-dur-norm) var(--ob-ease) both; transform-origin: top center; }
 .ob-palette-backdrop { animation: ob-fade-in var(--ob-dur-norm) var(--ob-ease) both; }
 .ob-queue-row, .ob-np-link, .ob-np-chip, .ob-ws-nav-btn, .ob-lib-tab, .ob-chrome-btn, .ob-icon-btn { transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease), transform var(--ob-dur-fast) var(--ob-ease), opacity var(--ob-dur-fast) var(--ob-ease); }
 .ob-icon-btn:active, .ob-chrome-btn:active, .ob-dock-play:active, .ob-np-chip:active { transform: scale(.94); }
@@ -441,7 +441,7 @@
 .Root__nav-bar, .Root__right-sidebar, .Root__main-view { transition: opacity var(--ob-dur-norm) var(--ob-ease); }
 .ob-np-art img, .ob-queue-row img { animation: ob-fade-in var(--ob-dur-slow) var(--ob-ease) both; }
 @media (prefers-reduced-motion: reduce) {
-  .ob-workspace, .ob-ws-container > *, .ob-center-body > *, .ob-menu, .ob-popover, .ob-dropdown-list, .ob-modal,
+  .ob-workspace, .ob-ws-container > *, .ob-center-body > *, .ob-menu,
   .ob-palette-backdrop, .ob-np-art img, .ob-queue-row img { animation: none !important; }
   .Root__top-container { transition: none !important; }
 }
@@ -466,13 +466,13 @@ html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-
 @keyframes ob-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .notistack-Snackbar { animation: none; } }
 .notistack-Snackbar, .notistack-Snackbar > div { background: transparent !important; box-shadow: none !important; border: 0 !important; }
-.notistack-Snackbar [class*="legacy-box--elevated"] {
+.notistack-Snackbar.notistack-Snackbar [class*="legacy-box--elevated"] {
   background-color: var(--ob-surface-3) !important;
   border: 1px solid var(--ob-border) !important;
   border-radius: var(--ob-radius) !important;
   box-shadow: 0 10px 34px rgba(0, 0, 0, .45) !important;
 }
-.notistack-Snackbar [class*="legacy-box--elevated"] * { background-color: transparent !important; border: 0 !important; box-shadow: none !important; }
+.notistack-Snackbar * { background-color: transparent !important; border: 0 !important; box-shadow: none !important; }
 .notistack-Snackbar, .notistack-Snackbar * { color: var(--ob-text) !important; font-family: var(--ob-font) !important; font-size: 13px !important; font-weight: 600 !important; }
 
 /* Native Spotify search suggestions & recent searches dropdown */
@@ -504,8 +504,11 @@ html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-
   border-radius: var(--ob-radius-lg);
   box-shadow: var(--ob-shadow-lg);
   padding: var(--ob-s2);
+  /* Inherited by the menu inside. A "[class*=…] descendant" rule would do the same, but makes the browser re-match the whole
+     page whenever ANY class changes (see DEVELOPMENT-NOTES, "Selectors that make every class change expensive"). */
+  --ob-menu-bg: transparent; --ob-menu-bd: 0; --ob-menu-r: 0; --ob-menu-p: 0; --ob-menu-sh: none;
+  --ob-menu-w: auto; --ob-menu-minw: 0; --ob-menu-maxw: none; --ob-menu-maxh: none;
 }
-#context-menu [class*="-popover"] [role="menu"] { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 
 /* Native "Add to playlist" popover: title + search + list + footer must read as ONE surface.
    Spotify renders #context-menu > form > header, search, ul#curation-sheet-list, footer. The generic context-menu rule above
@@ -534,7 +537,7 @@ html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-
   background: transparent; border-top: 1px solid var(--ob-border);
 }
 #context-menu form > ul[role="menu"] [role="menuitem"], #context-menu form > ul[role="menu"] li > * { min-width: 0; }
-#context-menu form > ul[role="menu"] li [class*="Row"] span, #context-menu form > ul[role="menu"] li p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#context-menu form > ul[role="menu"] li > * span, #context-menu form > ul[role="menu"] li p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .GenericModal,
 .GenericModal .encore-dark-theme,

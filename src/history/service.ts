@@ -30,6 +30,7 @@ import type { RankedItem } from "./analytics.ts";
 import type { TrackSignals } from "../shuffle/engine.ts";
 
 const PENDING_KEY = "obsidian:history:pending";
+const SESSION_KEY = "obsidian:history:session"; // id and end of the last listen, so a restart continues the sitting
 const mono = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 export interface EntityStats { listens: number; qualifiedPlays: number; totalMs: number; firstTs: number | null; lastTs: number | null }
@@ -46,7 +47,8 @@ export class HistoryService {
   private earliestTs: number | null | undefined;
   /** Last computed result per window: lets expensive windows skip live-only recomputation (adaptive throttle). */
   private lastByBase = new Map<string, { at: number; ms: number; data: FullAnalytics; inflightSig: string }>();
-  private hourEvents: { at: number; events: ListenEvent[] } | null = null;
+  /** The last 90 days by id, shared by the per-artist and per-hour lookups. A new listen is added to it, so a track change never re-reads the history. */
+  private recent: { at: number; events: Promise<Map<string, ListenEvent>> } | null = null;
   private lastLiveEmit = 0;
   readonly worker = new AnalyticsWorker();
   /** Cancels the previous in-flight worker computation of the same window when a newer one is requested. */
@@ -90,6 +92,12 @@ export class HistoryService {
       }
     } catch {
       /* ignore corrupt pending session */
+    }
+    try {
+      const last = JSON.parse(globalThis.localStorage?.getItem(SESSION_KEY) || "null");
+      if (Array.isArray(last)) this.tracker.resume(String(last[0]), Number(last[1]));
+    } catch {
+      /* ignore */
     }
 
     const syncTrack = (snap: PlayerSnapshot) => {
@@ -200,11 +208,12 @@ export class HistoryService {
   }
 
   private onEvent(ev: ListenEvent): void {
+    try { globalThis.localStorage?.setItem(SESSION_KEY, JSON.stringify([ev.sessionId, ev.endTs])); } catch { /* storage unavailable */ }
     this.savePending();
     this.analyticsCache.clear();
     this.baseCache.clear();
     this.lastByBase.clear();
-    this.hourEvents = null;
+    this.recent?.events.then((m) => m.set(ev.id, ev), () => undefined);
     this.inflight.set(ev.id, ev);
     this.worker.invalidate();
     if (this.signalsCache) {
@@ -221,6 +230,7 @@ export class HistoryService {
         .put([ev])
         .catch((e) => console.warn("[Obsidian] history put failed", e))
         .finally(() => {
+          this.dayRows = null;
           this.baseCache.clear();
           this.lastByBase.clear();
           this.worker.invalidate();
@@ -228,6 +238,7 @@ export class HistoryService {
           this.inflight.delete(ev.id);
         });
     } else this.inflight.delete(ev.id);
+    this.dayRows = null;
     this.events.emit("recorded", ev);
     this.events.emit("changed", undefined);
   }
@@ -245,7 +256,20 @@ export class HistoryService {
    * Events are merged by id, so the same listen can never be counted twice (live → finished → persisted).
    * The computed result is memoised per second of live listening, so a 1 Hz UI tick costs one pass at most.
    */
+  /** Analytics of a period. The streak always covers the whole history, whatever the period, so every view shows the same number. */
   async getAnalytics(
+    preset: TimeRangePreset = "30d",
+    opts: { custom?: { from: number; to: number }; sortBy?: "listenedMs" | "qualifiedPlays"; includeComparison?: boolean } = {},
+  ): Promise<FullAnalytics> {
+    const [data, hs] = await Promise.all([this.computeAnalytics(preset, opts), this.getHeaderStats().catch(() => null)]);
+    if (hs) {
+      data.records.currentStreak = hs.currentStreak;
+      data.records.allTimeBest = hs.longestStreak;
+    }
+    return data;
+  }
+
+  private async computeAnalytics(
     preset: TimeRangePreset = "30d",
     opts: { custom?: { from: number; to: number }; sortBy?: "listenedMs" | "qualifiedPlays"; includeComparison?: boolean } = {},
   ): Promise<FullAnalytics> {
@@ -338,15 +362,21 @@ export class HistoryService {
    * Tracks this user plays most around a given local hour (±1 h, circular), from the last 90 days of local history.
    * Purely a ranking of real qualified plays: nothing is guessed and nothing leaves the machine.
    */
+  private recentEvents(): Promise<Map<string, ListenEvent>> {
+    if (!this.recent || Date.now() - this.recent.at > 60 * 60_000) {
+      this.stats.dbQueries++;
+      const events = this.db.query({ from: Date.now() - 90 * 86_400_000, accountHash: this.accountHash }).then((l) => new Map(l.map((e) => [e.id, e])));
+      const mine = (this.recent = { at: Date.now(), events });
+      events.catch(() => { if (this.recent === mine) this.recent = null; });
+    }
+    return this.recent.events;
+  }
+
   async tracksAroundHour(hour: number, limit = 5): Promise<{ uri: string; title: string; artist: string; count: number }[]> {
     if (!this.db.supported) return [];
-    if (!this.hourEvents || Date.now() - this.hourEvents.at > 10 * 60_000) {
-      this.stats.dbQueries++;
-      this.hourEvents = { at: Date.now(), events: await this.db.query({ from: Date.now() - 90 * 86_400_000, accountHash: this.accountHash }) };
-    }
     const near = (h: number) => { const d = Math.abs(h - hour); return Math.min(d, 24 - d) <= 1; };
     const m = new Map<string, { uri: string; title: string; artist: string; count: number }>();
-    for (const e of this.hourEvents.events) {
+    for (const e of (await this.recentEvents()).values()) {
       if (!e.qualified || e.kind !== "music" || !near(new Date(e.endTs).getHours())) continue;
       const cur = m.get(e.uri) ?? { uri: e.uri, title: e.title, artist: e.artists[0]?.name ?? "", count: 0 };
       cur.count++;
@@ -404,13 +434,9 @@ export class HistoryService {
   /** Distinct recently played tracks by an artist (last 90 days; cached 10 min, plus the live session). */
   async getRecentByArtist(name: string, limit = 5): Promise<{ uri: string; title: string; lastTs: number; plays: number }[]> {
     if (!this.store.get().historyEnabled || !this.db.supported || !name) return [];
-    if (!this.hourEvents || Date.now() - this.hourEvents.at > 10 * 60_000) {
-      this.stats.dbQueries++;
-      this.hourEvents = { at: Date.now(), events: await this.db.query({ from: Date.now() - 90 * 86_400_000, accountHash: this.accountHash }) };
-    }
     const id = name.toLowerCase();
     const m = new Map<string, { uri: string; title: string; lastTs: number; plays: number }>();
-    for (const e of [...this.hourEvents.events, ...this.liveFor()]) {
+    for (const e of new Map([...(await this.recentEvents()), ...this.liveFor().map((e) => [e.id, e] as const)]).values()) {
       if (!e.artists.some((a) => a.name.toLowerCase() === id)) continue;
       const cur = m.get(e.uri) ?? { uri: e.uri, title: e.title, lastTs: 0, plays: 0 };
       cur.lastTs = Math.max(cur.lastTs, e.endTs); cur.plays++;
@@ -435,10 +461,14 @@ export class HistoryService {
    * Streaks and last activity from daily aggregates only: O(days), never touches raw events.
    * `live` makes today count while a track is playing, even before it is persisted.
    */
+  /** Daily totals shared by all streak readers until the history changes. */
+  private dayRows: ReturnType<HistoryDB["queryDailyAggregates"]> | null = null;
+
   async getHeaderStats(): Promise<{ currentStreak: number; longestStreak: number; lastActiveTs: number | null; hasHistory: boolean }> {
     const nowMs = Date.now();
-    const rows = this.db.supported ? await this.db.queryDailyAggregates(undefined, undefined, this.accountHash) : [];
-    this.stats.dbQueries++;
+    this.dayRows ??= this.db.supported ? this.db.queryDailyAggregates(undefined, undefined, this.accountHash) : Promise.resolve([]);
+    const pending = this.dayRows;
+    const rows = await pending.catch((err) => { if (this.dayRows === pending) this.dayRows = null; throw err; });
     const days = rows.filter((r) => r.totalEvents > 0).map((r) => r.dayKey);
     const live = this.tracker.pending;
     if (live) days.push(toDayKey(nowMs));
@@ -522,12 +552,19 @@ export class HistoryService {
     return n;
   }
 
+  /** Deletes stored listens and tells every open view about it. */
+  async deleteHistory(source: ListenEvent["source"] | "all"): Promise<void> {
+    if (this.db.supported) await this.db.deleteSource(source);
+    this.invalidateSignals();
+  }
+
   invalidateSignals(): void {
     this.signalsCache = null;
+    this.dayRows = null;
     this.analyticsCache.clear();
     this.baseCache.clear();
     this.lastByBase.clear();
-    this.hourEvents = null;
+    this.recent = null;
     this.earliestTs = undefined;
     this.worker.invalidate();
     this.events.emit("changed", undefined);

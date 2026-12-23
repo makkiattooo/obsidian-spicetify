@@ -119,7 +119,7 @@ Open **Obsidian Settings** via the top-bar gear icon or `Alt+O`. Switch between 
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl+K` | Command Palette |
+| `Ctrl+K` | Command Palette: catalogue, library, pins, history, devices and commands (`>` for commands only, `Ctrl+Enter` to play) |
 | `Alt+O` | Obsidian Settings |
 | `Alt+L` | Cinematic Mode |
 | `Alt+P` | Toggle Playback Center |
@@ -133,6 +133,7 @@ Open **Obsidian Settings** via the top-bar gear icon or `Alt+O`. Switch between 
 
 - **Zero telemetry:** Obsidian sends no analytics, crash reports, or account identifiers anywhere. Fallback lyrics queries (`lrclib.net`, `lrc.red`) send only public track metadata when Spotify returns no lyrics; GitHub Releases is contacted only when you click *Check for updates*. Full details: [PRIVACY.md](PRIVACY.md).
 - **Compatibility:** Developed and verified on Windows 11, Spotify Desktop `1.3.14.3042`, Spicetify `2.46.7`. macOS and Linux have not been formally tested.
+- **Slow start with Marketplace:** Spicetify Marketplace downloads its whole catalogue at every start. From a copy of this repository, `npm run marketplace:defer` followed by `spicetify apply` postpones that until you open the store (`npm run marketplace:defer -- --restore` undoes it). Obsidian itself does not need Marketplace.
 - **Troubleshooting:** Open **Settings → Diagnostics** to copy a redacted diagnostic report (versions, capabilities, counters, recent errors — no tokens or personal data).
 
 ---

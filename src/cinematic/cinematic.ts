@@ -4,22 +4,25 @@
  * real syllable highlighting when present, auto-hide controls, Escape &
  * fullscreen lifecycle, and safe clearance from Windows window controls.
  */
-import { clear, h, setAttr, setText } from "../core/dom.ts";
+import { clear, h, safeImageUrl, setAttr, setText } from "../core/dom.ts";
 import { formatClock } from "../core/format.ts";
 import { Scope } from "../core/lifecycle.ts";
 import { icon, setIcon } from "../icons/index.ts";
 import { locale, t } from "../i18n/index.ts";
 import type { LyricsResult, SpotifyPlatform, PlayerSnapshot } from "../platform/spotify.ts";
 import { artistLine } from "../platform/track.ts";
-import { activeLineIndex, activeSyllable, ProgressClock } from "../playback/lyricsSync.ts";
+import { followProgress, type ProgressFollower } from "../playback/progress.ts";
+import { activeLineIndex, activeSyllable, markLines } from "../playback/lyricsSync.ts";
 import { ENUMS, type Config } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
-import { IconButton, Select } from "../components/ui.ts";
+import { Button, IconButton, Select, trapTab } from "../components/ui.ts";
 
 export class CinematicView {
   private root: HTMLElement | null = null;
   private scope: Scope | null = null;
-  private clock = new ProgressClock();
+  private pos: ProgressFollower | null = null;
+  private dragging = false;
+  private seq = 0;
   private prevFocus: HTMLElement | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private lyricsData: LyricsResult | null = null;
@@ -121,12 +124,20 @@ export class CinematicView {
     this.seekInput = h("input", { type: "range", class: "ob-seek", min: 0, max: 1000, value: 0, "aria-label": t("dock_seek") });
     this.seekInput.addEventListener("change", () => {
       const ms = (Number(this.seekInput.value) / 1000) * this.durationMs;
+      this.dragging = false;
+      if (this.durationMs <= 0) return;
       this.platform.seek(ms);
-      this.clock.set(ms, !this.platform.snapshot().isPaused);
+      this.pos?.jump(ms);
     });
+    this.seekInput.addEventListener("input", () => {
+      this.dragging = true; // playback keeps running underneath: do not pull the handle away
+      this.seekInput.style.setProperty("--ob-pct", `${Number(this.seekInput.value) / 10}%`);
+      setText(this.elapsedEl, formatClock((Number(this.seekInput.value) / 1000) * this.durationMs));
+    });
+    for (const ev of ["pointercancel", "blur"]) this.seekInput.addEventListener(ev, () => { this.dragging = false; });
 
     this.volInput = h("input", { type: "range", class: "ob-seek ob-dock-vol-slider", min: 0, max: 100, value: Math.round(this.platform.snapshot().volume * 100), "aria-label": t("dock_volume") });
-    this.volInput.addEventListener("input", () => this.platform.setVolume(Number(this.volInput.value) / 100));
+    this.volInput.addEventListener("input", () => { this.volInput.style.setProperty("--ob-pct", `${this.volInput.value}%`); this.platform.setVolume(Number(this.volInput.value) / 100); });
 
     const foot = h("footer", { class: "ob-cine-foot" },
       h("div", { class: "ob-dock-seek-row" }, this.elapsedEl, this.seekInput, this.totalEl),
@@ -154,23 +165,34 @@ export class CinematicView {
     this.scope.on(this.root, "mousemove", wake);
     this.scope.on(document, "keydown", (e) => {
       wake();
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopImmediatePropagation(); // the app-wide Escape handler must not close something else too
         this.close();
-      } else if (e.key === " " && (e.target as HTMLElement)?.tagName !== "SELECT") {
+      } else if (e.key === "Tab" && this.root) trapTab(e, this.root);
+      else if (e.key === " " && !["SELECT", "BUTTON", "INPUT"].includes((e.target as HTMLElement)?.tagName)) {
         e.preventDefault();
         this.platform.togglePlay();
       }
     });
 
-    this.scope.add(this.platform.events.on("song", (s) => this.syncTrack(s)));
-    this.scope.add(this.platform.events.on("playpause", (s) => this.syncPlayState(s)));
-    this.scope.add(this.platform.events.on("progress", (ms) => this.clock.set(ms, !this.platform.snapshot().isPaused)));
-    this.scope.interval(() => this.tick(), 200);
+    this.scope.add(this.platform.events.on("song", (s) => void this.syncTrack(s)));
+    for (const ev of ["playpause", "state"] as const) this.scope.add(this.platform.events.on(ev, (s) => this.syncControls(s)));
+    this.scope.add(this.store.events.on("change", ({ next, keys }) => {
+      if (!this.root) return;
+      setAttr(this.root, "data-mode", next.cinematicMode);
+      setAttr(this.root, "data-bg", next.cinematicBg);
+      setAttr(this.root, "data-align", next.cinematicAlign);
+      if (keys.includes("language")) { this.close(); this.open(); }
+    }));
+    this.pos = followProgress(this.platform, this.scope, (ms, dur) => this.paint(ms, dur), { everyMs: 200 });
+    this.scope.interval(() => this.paintClock(), 1000);
+    this.paintClock();
 
     document.body.append(this.root);
     document.documentElement.classList.add("ob-cine-open");
-    this.syncTrack(this.platform.snapshot());
+    void this.syncTrack(this.platform.snapshot());
     this.resetIdle();
     exitBtn.focus();
 
@@ -181,18 +203,21 @@ export class CinematicView {
 
   private async syncTrack(snap: PlayerSnapshot): Promise<void> {
     if (!this.root) return;
-    this.syncPlayState(snap);
+    this.syncControls(snap);
     const tr = snap.track;
-    this.durationMs = this.platform.duration() || tr?.durationMs || 0; // same stream length the native bar shows (catalogue length can differ by seconds)
+    const my = ++this.seq;
+    this.lyricsData = null; // never highlight the previous track's lines
+    this.lineEls = [];
+    const img = safeImageUrl(tr?.image);
+    for (const el of [this.artImg, this.bgImg]) {
+      el.style.visibility = img ? "" : "hidden";
+      if (img) el.src = img; else el.removeAttribute("src");
+    }
     if (!tr) {
       setText(this.titleEl, t("no_track_playing"));
       setText(this.artistEl, "");
       clear(this.lyricsEl);
       return;
-    }
-    if (tr.image) {
-      this.artImg.src = tr.image;
-      this.bgImg.src = tr.image;
     }
     setText(this.titleEl, tr.title || t("unknown_track"));
     setText(this.artistEl, artistLine(tr) || t("unknown_artist"));
@@ -204,14 +229,16 @@ export class CinematicView {
     this.lastLineIdx = -2;
     this.lyricsEl.append(h("div", { class: "ob-cine-line is-active" }, t("center_lyrics_loading")));
 
-    const res = await this.platform.lyrics(uri);
-    if (!this.root || this.platform.snapshot().track?.uri !== uri) return;
+    const res = await this.platform.lyrics(uri, tr);
+    if (!this.root || my !== this.seq) return;
     this.lyricsData = res;
     clear(this.lyricsEl);
 
     if (res.status !== "synced" && res.status !== "unsynced") {
       const msg = res.status === "none" ? t("center_lyrics_none") : res.status === "error" ? t("center_lyrics_error") : t("center_lyrics_unavailable");
-      return void this.lyricsEl.append(h("div", { class: "ob-cine-line is-active" }, msg));
+      this.lyricsEl.append(h("div", { class: "ob-cine-line is-active" }, msg));
+      if (res.status === "error") this.lyricsEl.append(Button(t("home.mod.lyricsRetry"), () => void this.syncTrack(this.platform.snapshot()), { iconName: "refresh" }));
+      return;
     }
 
     for (const line of res.lines) {
@@ -226,22 +253,16 @@ export class CinematicView {
       this.lineEls.push(btn);
       this.lyricsEl.append(btn);
     }
-    this.tick();
+    this.pos?.sync();
   }
 
-  private syncPlayState(snap: PlayerSnapshot): void {
-    this.clock.set(this.platform.progress(), !snap.isPaused);
-    setIcon(this.playIcon, snap.isPaused ? "play" : "pause", true);
-  }
-
-  private ctlSig = "";
-  /** Mirrors native shuffle/repeat/play state onto the island (Spotify emits no events for shuffle/repeat). */
-  private syncControls(): void {
+  private syncControls(s: PlayerSnapshot): void {
     if (!this.root) return;
-    const s = this.platform.snapshot();
-    const sig = `${s.isPaused}|${s.shuffle}|${s.repeat}`;
-    if (sig === this.ctlSig) return;
-    this.ctlSig = sig;
+    if (document.activeElement !== this.volInput) {
+      const vol = s.muted ? 0 : Math.round(s.volume * 100);
+      this.volInput.value = String(vol);
+      this.volInput.style.setProperty("--ob-pct", `${vol}%`);
+    }
     const btns = this.root.querySelectorAll<HTMLButtonElement>(".ob-cine-controls > button");
     const [shuf, , play, , rep] = [btns[0], btns[1], btns[2], btns[3], btns[4]];
     setIcon(this.playIcon, s.isPaused ? "play" : "pause", true);
@@ -259,9 +280,7 @@ export class CinematicView {
     }
   }
 
-  private tick(): void {
-    if (!this.root) return;
-    this.syncControls();
+  private paintClock(): void {
     const timeEl = this.clockEl.querySelector<HTMLElement>(".ob-cine-clock-time");
     const dateEl = this.clockEl.querySelector<HTMLElement>(".ob-cine-clock-date");
     if (timeEl) setText(timeEl, this.formatWallClock());
@@ -269,19 +288,25 @@ export class CinematicView {
       dateEl.hidden = !this.store.get().cinematicClockDate;
       setText(dateEl, this.formatWallDate());
     }
-    const ms = this.clock.get();
-    const pct = this.durationMs > 0 ? Math.min(100, (ms / this.durationMs) * 100) : 0;
-    this.seekInput.value = String(Math.round(pct * 10));
-    this.seekInput.style.setProperty("--ob-pct", `${pct.toFixed(1)}%`);
-    setText(this.elapsedEl, formatClock(ms));
-    setText(this.totalEl, formatClock(this.durationMs));
+  }
+
+  private paint(ms: number, dur: number): void {
+    if (!this.root) return;
+    this.durationMs = dur;
+    setText(this.totalEl, formatClock(dur));
+    if (!this.dragging) {
+      const pct = dur > 0 ? Math.min(100, (ms / dur) * 100) : 0;
+      this.seekInput.value = String(Math.round(pct * 10));
+      this.seekInput.style.setProperty("--ob-pct", `${pct.toFixed(1)}%`);
+      setText(this.elapsedEl, formatClock(ms));
+    }
 
     if (this.lyricsData?.status === "synced" && this.lineEls.length) {
       const off = this.store.get().cinematicOffsetMs;
       const idx = activeLineIndex(this.lyricsData.lines, ms, off);
       if (idx !== this.lastLineIdx) {
+        markLines(this.lineEls, this.lastLineIdx, idx, "is-active", "");
         this.lastLineIdx = idx;
-        this.lineEls.forEach((el, i) => el.classList.toggle("is-active", i === idx));
         if (idx >= 0) {
           const el = this.lineEls[idx];
           const box = this.lyricsEl;
@@ -332,6 +357,9 @@ export class CinematicView {
     if (document.fullscreenElement === this.root) document.exitFullscreen?.().catch(() => {});
     this.scope?.dispose();
     this.scope = null;
+    this.pos = null;
+    this.dragging = false;
+    this.seq++;
     this.root?.remove();
     this.root = null;
     this.prevFocus?.focus?.();

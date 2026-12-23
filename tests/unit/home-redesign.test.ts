@@ -127,9 +127,10 @@ describe("Home redesign regressions (6.1.0-beta.2)", () => {
       g.Spicetify = { Player: { getDuration: () => 123_000 } };
       assert.equal(new SpotifyPlatform().duration(), 123_000, "falls back while data is not populated");
     } finally { g.Spicetify = prev; }
-    const dock = readFileSync(join(root, "src/playback/dock.ts"), "utf8");
-    const cine = readFileSync(join(root, "src/cinematic/cinematic.ts"), "utf8");
-    for (const src of [dock, cine]) assert.ok(/this\.durationMs = this\.platform\.duration\(\) \|\| /.test(src), "dock/cinematic prefer platform.duration() over the catalogue length");
+    const progress = readFileSync(join(root, "src/playback/progress.ts"), "utf8");
+    assert.ok(/platform\.duration\(\) \|\| /.test(progress), "the shared follower prefers platform.duration() over the catalogue length");
+    for (const f of ["src/playback/dock.ts", "src/cinematic/cinematic.ts", "src/miniplayer/mini.ts", "src/dashboard/player.ts"])
+      assert.ok(readFileSync(join(root, f), "utf8").includes("followProgress("), `${f} uses the shared follower`);
   });
 
   it("all 50 modules have an INDIVIDUAL localized description in every language (no generic reuse, no English substitute)", () => {

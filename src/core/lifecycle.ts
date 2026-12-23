@@ -29,6 +29,12 @@ export class Scope {
     return d;
   }
 
+  /** Drops a disposer that has already done its job, so long-lived scopes do not collect finished timers. */
+  private forget(d: Disposer): void {
+    const i = this.disposers.indexOf(d);
+    if (i >= 0) this.disposers.splice(i, 1);
+  }
+
   on<K extends keyof WindowEventMap>(t: Window, type: K, fn: (e: WindowEventMap[K]) => void, opts?: AddEventListenerOptions | boolean): void;
   on<K extends keyof DocumentEventMap>(t: Document, type: K, fn: (e: DocumentEventMap[K]) => void, opts?: AddEventListenerOptions | boolean): void;
   on<K extends keyof HTMLElementEventMap>(t: HTMLElement, type: K, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions | boolean): void;
@@ -44,20 +50,22 @@ export class Scope {
 
   timeout(fn: () => void, ms: number): number {
     let done = false;
-    const id = setTimeout(() => {
-      if (done) return;
-      done = true;
-      counters.timers--;
-      fn();
-    }, ms) as unknown as number;
-    counters.timers++;
-    this.add(() => {
+    const cancel = () => {
       if (!done) {
         done = true;
         clearTimeout(id);
         counters.timers--;
       }
-    });
+    };
+    const id = setTimeout(() => {
+      if (done) return;
+      done = true;
+      counters.timers--;
+      this.forget(cancel);
+      fn();
+    }, ms) as unknown as number;
+    counters.timers++;
+    this.add(cancel);
     return id;
   }
 
@@ -70,6 +78,7 @@ export class Scope {
       cleared = true;
       clearInterval(id);
       counters.timers--;
+      this.forget(stop);
     };
     this.add(stop);
     return stop;

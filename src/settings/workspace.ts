@@ -182,7 +182,16 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
     }
   };
 
-  const u = (patch: Partial<Config>) => deps.store.update(patch);
+  const u = (patch: Partial<Config>) => {
+    deps.store.update(patch);
+    // These settings decide which other rows exist.
+    if (["focusTimer", "cinematicMode", "cinematicIslandStyle"].some((k) => k in patch)) {
+      const label = document.activeElement?.closest?.(".ob-setting-row")?.querySelector(".ob-setting-label")?.textContent;
+      renderBody();
+      const row = [...contentEl.querySelectorAll(".ob-setting-row")].find((r) => r.querySelector(".ob-setting-label")?.textContent === label);
+      row?.querySelector<HTMLElement>("[aria-checked=true], [aria-pressed=true], button, select")?.focus();
+    }
+  };
   const us = (patch: Partial<Config["sidebarSection"]>) => deps.store.update({ sidebarSection: { ...deps.store.get().sidebarSection, ...patch } });
   const up = (patch: Partial<Config["homePersonalization"]>) => deps.store.update({ homePersonalization: { ...deps.store.get().homePersonalization, ...patch } });
 
@@ -291,6 +300,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
               ["preset-analytics", t("home.preset.analytics")],
               ["preset-classic", t("home.preset.classic")],
               ["preset-custom", t("home.preset.custom")],
+              ...Object.values(c.dashboardLayouts).filter((l) => !/^preset-(minimal|productivity|discovery|analytics|classic|custom)$/.test(l.id)).map((l) => [l.id, l.name] as [string, string]),
             ],
             t("home.layout"),
             (v) => u({ activeLayoutId: v }),
@@ -407,8 +417,10 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       titleEl.textContent = `${t("search")}: "${searchQuery}"`;
       resetCatBtn.style.display = "none";
       const matches = buildRows().filter((r) => `${r.label} ${r.desc || ""}`.toLowerCase().includes(searchQuery));
-      if (!matches.length) contentEl.append(h("div", { class: "ob-empty" }, t("settings_no_results")));
-      else contentEl.append(h("div", { class: "ob-section" }, ...matches.map(renderRow)));
+      const cats = CATEGORIES.filter(([id]) => t(`cat_${id}`).toLowerCase().includes(searchQuery));
+      if (cats.length) contentEl.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, ...cats.map(([id, ic]) => Button(t(`cat_${id}`), () => navBtns.get(id)?.click(), { iconName: ic }))));
+      if (!matches.length && !cats.length) contentEl.append(h("div", { class: "ob-empty" }, t("settings_no_results")));
+      else if (matches.length) contentEl.append(h("div", { class: "ob-section" }, ...matches.map(renderRow)));
       return;
     }
 
@@ -552,9 +564,16 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       const section = h("div", { class: "ob-section" });
       for (const k of Object.keys(cfg.shortcuts) as (keyof Shortcuts)[]) {
         const inp = h("input", { type: "text", class: "ob-input", value: cfg.shortcuts[k], style: "width:150px" });
-        inp.addEventListener("change", () => {
-          u({ shortcuts: { ...deps.store.get().shortcuts, [k]: inp.value.trim() } });
-          renderBody();
+        const save = (v: string) => { u({ shortcuts: { ...deps.store.get().shortcuts, [k]: v } }); renderBody(); };
+        inp.addEventListener("change", () => save(inp.value.trim()));
+        // Pressing a combination records it; typing the name by hand still works.
+        inp.addEventListener("keydown", (e) => {
+          if (!(e.ctrlKey || e.altKey || e.metaKey) || ["Control", "Shift", "Alt", "Meta", "AltGraph"].includes(e.key)) return;
+          if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && /^[acvxz]$/i.test(e.key)) return; // editing keys stay editing keys
+          const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+          e.preventDefault();
+          e.stopPropagation();
+          save([e.ctrlKey ? "Ctrl" : "", e.altKey ? "Alt" : "", e.shiftKey ? "Shift" : "", e.metaKey ? "Meta" : "", key].filter(Boolean).join("+"));
         });
         const conf = conflicts.find((x) => x.action === k);
         section.append(h("div", { class: "ob-setting-row" },
@@ -585,16 +604,14 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
           }, { iconName: "export" }),
           Button(t("priv_delete_observed"), async () => {
             if (await confirmDialog(t("priv_delete_observed"), t("hist_delete_confirm"), true)) {
-              await deps.history.db.deleteSource("observed");
-              deps.history.invalidateSignals();
+              await deps.history.deleteHistory("observed");
               deps.platform.notify(t("hist_deleted"));
               renderBody();
             }
           }, { variant: "danger", iconName: "delete" }),
           Button(t("priv_delete_imported"), async () => {
             if (await confirmDialog(t("priv_delete_imported"), t("hist_delete_confirm"), true)) {
-              await deps.history.db.deleteSource("imported");
-              deps.history.invalidateSignals();
+              await deps.history.deleteHistory("imported");
               deps.platform.notify(t("hist_deleted"));
               renderBody();
             }

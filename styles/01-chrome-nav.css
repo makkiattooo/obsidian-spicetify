@@ -123,27 +123,6 @@ form[role="search"] {
   color: var(--ob-accent);
 }
 
-/* Focus mode subtle exit pill */
-.ob-focus-pill {
-  position: fixed;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--ob-z-popover);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ob-s2);
-  padding: 4px 12px;
-  border-radius: var(--ob-radius-pill);
-  background-color: var(--ob-surface-2);
-  border: 1px solid var(--ob-border-strong);
-  color: var(--ob-text);
-  font-size: 12px;
-  font-weight: 500;
-  box-shadow: var(--ob-shadow-md);
-  -webkit-app-region: no-drag;
-}
-
 html.ob-focus-mode .Root__nav-bar,
 html.ob-focus-mode .Root__right-sidebar {
   opacity: 0.14;
@@ -187,9 +166,6 @@ html.ob-focus-mode[data-ob-focus="all"] .Root__globalNav .main-globalNav-searchS
 html.ob-focus-mode[data-ob-focus="all"] .ob-chrome-actions { opacity: .0; transition: opacity var(--ob-dur-norm) var(--ob-ease); }
 html.ob-focus-mode[data-ob-focus="all"] .Root__globalNav:hover .main-globalNav-searchSection ~ *,
 html.ob-focus-mode[data-ob-focus="all"] .Root__globalNav:hover .ob-chrome-actions { opacity: 1; }
-/* The pill sits at the top centre; never over the search field */
-.ob-focus-pill { top: auto !important; bottom: 96px; }
-.ob-focus-time { color: var(--ob-subtext); font-variant-numeric: tabular-nums; }
 
 /* Right cluster (notifications, activity, avatar) sits against the caption buttons */
 .main-globalNav-contentRight, .main-globalNav-rightSection { margin-inline-start: auto; }

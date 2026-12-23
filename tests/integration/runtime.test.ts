@@ -69,6 +69,15 @@ class FakeElement {
   get className() { return [...this.classList.set].join(" "); }
   set className(v: string) { this.classList.set.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => this.classList.set.add(c)); }
   get isConnected(): boolean { return this.parentNode ? this.parentNode.isConnected : this.tagName === "HTML" || this.tagName === "DOCUMENT"; }
+  get childNodes() { return this.children; }
+  insertBefore(n: FakeElement, ref: FakeElement | null) {
+    n.remove();
+    const i = ref ? this.children.indexOf(ref) : -1;
+    n.parentNode = this;
+    if (i < 0) this.children.push(n); else this.children.splice(i, 0, n);
+    return n;
+  }
+  replaceChildren(...nodes: any[]) { while (this.children.length) this.removeChild(this.children[0]); this.append(...nodes); }
   get firstChild() { return this.children[0] ?? null; }
   get firstElementChild() { return this.children[0] ?? null; }
   get lastElementChild() { return this.children[this.children.length - 1] ?? null; }
@@ -117,7 +126,7 @@ class FakeElement {
   }
   removeEventListener(type: string, fn: (e: any) => void) { this.listeners.get(type)?.delete(fn); }
   dispatchEvent(ev: any) {
-    ev.target = ev.target ?? this;
+    if (!(ev instanceof Event)) ev.target = ev.target ?? this;
     for (const fn of [...(this.listeners.get(ev.type) ?? [])]) fn(ev);
     if (this.parentNode && ev.bubbles !== false) this.parentNode.dispatchEvent(ev);
   }

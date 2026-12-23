@@ -9,7 +9,7 @@
  * - Panel states: collapsed, expanded (remembers previous width), maximized.
  * - Drag-to-dock panel headers with visual left/right drop zone preview.
  */
-import { h, setAttr } from "../core/dom.ts";
+import { h, nextFrame, setAttr } from "../core/dom.ts";
 import { Emitter, Scope } from "../core/lifecycle.ts";
 import { t } from "../i18n/index.ts";
 import { q } from "../platform/selectors.ts";
@@ -64,9 +64,10 @@ export class LayoutEngine {
     if (typeof window !== "undefined") {
       let raf = 0;
       const onResize = () => {
-        if (raf) return;
+        if (raf || typeof requestAnimationFrame === "undefined") return;
         raf = requestAnimationFrame(() => {
           raf = 0;
+          if (this.scope.isDisposed) return;
           const w = window.innerWidth || 1280;
           if (w !== this.viewportWidth) {
             this.viewportWidth = w;
@@ -235,7 +236,7 @@ export class LayoutEngine {
     if (this.vtResolve) {
       const r = this.vtResolve;
       this.vtResolve = null;
-      requestAnimationFrame(() => r());
+      nextFrame(r);
     }
     return g;
   }

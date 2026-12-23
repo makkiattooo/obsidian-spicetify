@@ -6,15 +6,13 @@
  * - "native": Native Spotify Home (Obsidian dashboard unmounted).
  * - "hybrid": Obsidian dashboard rendered above native Spotify Home recommendations.
  */
-import { h, replace } from "../core/dom.ts";
+import { h, replace, setAttr } from "../core/dom.ts";
 import { Scope, type Disposer } from "../core/lifecycle.ts";
 import { icon } from "../icons/index.ts";
-import { t } from "../i18n/index.ts";
+import { locale, t } from "../i18n/index.ts";
 import { q } from "../platform/selectors.ts";
 import { downloadText } from "../history/utils.ts";
 import { openPopoverMenu } from "../components/ui.ts";
-import { fmtDuration } from "../core/format.ts";
-import { locale, tp } from "../i18n/index.ts";
 import { openHomeDialog } from "./dialog.ts";
 import { HomeHeader } from "../home/header.ts";
 import { openModuleLibrary, setHistoryProbe } from "./picker.ts";
@@ -36,16 +34,23 @@ import type {
   DashboardPresetId,
   DashboardRuntimeDeps,
   HomeMode,
-  ModuleCategory,
   ModuleDefinition,
   ModuleInstance,
 } from "./types.ts";
 
 const HOME_UI_REV = 2;
 const ROW_HEIGHT = 80;
-const GRID_GAP = 16;
 /** Modules whose own presentation replaces the card chrome when not editing. */
 const CHROMELESS = new Set(["now-playing", "spacer", "divider", "large-artwork", "compact-now-playing", "playback-controls", "playback-progress", "up-next"]);
+
+/** One module on the grid. `inst` follows the saved layout, so handlers always see the current position and flags. */
+interface MountedModule {
+  inst: ModuleInstance;
+  /** Everything that requires a rebuild; position and size are applied in place instead. */
+  sig: string;
+  card: HTMLElement;
+  dispose: Disposer | null;
+}
 
 export class ObsidianHome {
   readonly registry = createDefaultRegistry();
@@ -53,17 +58,24 @@ export class ObsidianHome {
   private mountScope: Scope | null = null;
   private rootEl: HTMLElement | null = null;
   private gridEl: HTMLElement | null = null;
+  private barEl: HTMLElement | null = null;
   private isEditing = false;
   private activeCols = 12;
   private undoStack = new UndoRedoStack<DashboardLayout>(40);
-  private moduleDisposers: Disposer[] = [];
+  private mounted = new Map<string, MountedModule>();
   private deps: DashboardRuntimeDeps;
   private editSnapshot: DashboardLayout | null = null;
-  private userName = "";
   private pendingFocus: string | null = null;
   private liveEl: HTMLElement | null = null;
   private header: HomeHeader | null = null;
-  private headerScope: Scope | null = null;
+  private barSig = "";
+  private savedScroll = 0;
+  /** Another route is open: Home stays built but hidden and idle, so returning is instant and keeps its scroll position. */
+  private suspended = false;
+  /** An Obsidian workspace covers Home. */
+  private covered = false;
+  private pendingEdit = false;
+  private paused = false;
   /** Developer inspector data: one record per mounted module (local only, no account data). */
   private modStats = new Map<string, { type: string; deps: string[]; mountedAt: number; refreshes: number; lastAt: number; lastMs: number }>();
 
@@ -81,7 +93,7 @@ export class ObsidianHome {
       this.deps.store.events.on("change", ({ keys }) => {
         if (
           keys.some((k) =>
-            ["homeMode", "activeLayoutId", "dashboardLayouts", "dashboardHeader", "dashboardDensity", "dashboardBorders", "gridGap", "language"].includes(k),
+            ["homeMode", "activeLayoutId", "dashboardLayouts", "dashboardHeader", "dashboardDensity", "dashboardBorders", "dashboardFont", "gridGap", "language"].includes(k),
           )
         ) {
           this.syncRoute();
@@ -157,7 +169,32 @@ export class ObsidianHome {
     }
     if (!on) this.editSnapshot = null;
     this.isEditing = on;
-    if (this.rootEl) this.render();
+    if (this.rootEl && !this.suspended) this.render();
+  }
+
+  /** Opens the layout editor from anywhere: goes to Home first when another page is open. */
+  openEditor(): void {
+    if ((this.deps.store.get().homeMode ?? "obsidian") === "native") this.setHomeMode("obsidian");
+    if (this.isHomeRoute() && this.rootEl) { this.setEditMode(true); return; }
+    this.pendingEdit = true;
+    this.deps.platform.navigate("/");
+  }
+
+  /** Tells Home that a workspace covers it, so its modules stop refreshing until they can be seen again. */
+  setCovered(on: boolean): void {
+    if (this.covered === on) return;
+    this.covered = on;
+    this.applyPause();
+  }
+
+  private applyPause(): void {
+    if (typeof document === "undefined") return;
+    const pause = this.suspended || this.covered;
+    const root = document.documentElement;
+    if (this.paused === pause) return;
+    this.paused = pause;
+    if (pause) root.setAttribute("data-oh-paused", "true");
+    else { root.removeAttribute("data-oh-paused"); document.dispatchEvent(new Event("oh-resume")); }
   }
 
   isEditingLayout(): boolean {
@@ -177,78 +214,95 @@ export class ObsidianHome {
     if (typeof document !== "undefined") {
       document.documentElement.setAttribute("data-ob-home-mode", mode);
     }
-    if (!this.isHomeRoute() || mode === "native") {
+    if (mode === "native") {
       this.unmount();
+      return;
+    }
+    if (!this.isHomeRoute()) {
+      this.suspend();
       return;
     }
     const host = q("mainView");
-    if (!host) {
-      this.unmount();
-      return;
-    }
+    if (!host) return; // Spotify is still building the page; the next route or retry tick mounts Home
     const target = mode === "hybrid" ? (host.querySelector<HTMLElement>(".main-view-container__scroll-node-child") ?? host) : host;
-    if (!this.rootEl || this.rootEl.parentElement !== target) {
-      this.mount(target, mode);
-    } else {
-      this.rootEl.classList.toggle("is-hybrid", mode === "hybrid");
-      this.render();
-    }
+    if (!this.rootEl) this.mount();
+    const root = this.rootEl!;
+    root.classList.toggle("is-hybrid", mode === "hybrid");
+    const moved = root.parentElement !== target;
+    if (moved) { if (mode === "hybrid") target.prepend(root); else target.append(root); }
+    const resumed = this.suspended;
+    this.suspended = false;
+    root.hidden = false;
+    // Measuring forces a layout of the whole page. Coming back needs none: the ResizeObserver corrects the columns before paint.
+    if (moved) this.activeCols = this.measureCols(host);
+    this.render();
+    if ((moved || resumed) && this.savedScroll) root.scrollTop = this.savedScroll;
+    this.applyPause();
+    if (this.pendingEdit) { this.pendingEdit = false; this.setEditMode(true); }
   }
 
-  private mount(host: HTMLElement, mode: HomeMode): void {
-    this.unmount();
-    this.mountScope = new Scope("obsidian-home-mount");
-    const root = h("section", {
-      className: `oh-home${mode === "hybrid" ? " is-hybrid" : ""}`,
-      "data-ob-home": "true",
-      role: "region",
-      "aria-label": t("home.region"),
-    });
-    if (mode === "hybrid") {
-      host.prepend(root);
-    } else {
-      host.append(root);
+  /** Columns that fit the space inside the padding (what the ResizeObserver reports later, so there is no second layout pass). */
+  private measureCols(host: HTMLElement): number {
+    const root = this.rootEl;
+    let w = root?.clientWidth ?? 0;
+    if (w && root && typeof getComputedStyle === "function") {
+      const cs = getComputedStyle(root);
+      w -= (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
     }
-    this.rootEl = root;
+    return responsiveColumns(w || host.clientWidth || 1200);
+  }
 
-    if (typeof ResizeObserver !== "undefined") {
-      const ro = new ResizeObserver((entries) => {
-        const w = entries[0]?.contentRect.width ?? host.clientWidth;
-        const nextCols = responsiveColumns(w);
-        if (nextCols !== this.activeCols) {
-          this.activeCols = nextCols;
-          this.renderGrid();
-        }
-      });
-      ro.observe(root);
-      this.mountScope.add(() => ro.disconnect());
-    }
-    this.activeCols = responsiveColumns(host.clientWidth || 1200);
-    this.render();
+  private mount(): void {
+    this.mountScope = new Scope("obsidian-home-mount");
+    const root = h("section", { className: "oh-home", "data-ob-home": "true", role: "region", "aria-label": t("home.region") });
+    this.rootEl = root;
+    this.savedScroll = 0;
+    // The header owns its greeting/message elements and updates them in place.
+    this.header = new HomeHeader({ platform: this.deps.platform, history: this.deps.history, store: this.deps.store }, root, this.mountScope);
+    this.barEl = h("div", { className: "oh-home-bar" });
+    this.gridEl = h("div", { className: "oh-grid" });
+    this.liveEl = h("div", { className: "oh-sr-only", "aria-live": "polite", role: "status" });
+    this.barSig = "";
+    root.append(this.barEl, this.gridEl, this.liveEl);
+    this.header.start();
+    this.mountScope.on(root, "scroll", () => { if (!this.suspended) this.savedScroll = root.scrollTop; }, { passive: true });
+    this.mountScope.resize(root, (entries) => {
+      const w = entries[0]?.contentRect.width ?? 0;
+      if (!w || this.suspended) return; // hidden: keep the last layout
+      const next = responsiveColumns(w);
+      if (next !== this.activeCols) { this.activeCols = next; this.renderGrid(); }
+    });
+  }
+
+  private suspend(): void {
+    if (this.suspended || !this.rootEl) return;
+    this.setEditMode(false);
+    this.suspended = true;
+    this.rootEl.hidden = true;
+    this.applyPause();
+  }
+
+  private dropModule(id: string): void {
+    const m = this.mounted.get(id);
+    if (!m) return;
+    try { m.dispose?.(); } catch { /* a broken module must not block the others */ }
+    m.card.remove();
+    this.mounted.delete(id);
+    this.modStats.delete(id);
   }
 
   private unmount(): void {
-    for (const d of this.moduleDisposers.splice(0)) {
-      try { d(); } catch { /* ignore */ }
-    }
-    this.mountScope?.dispose();
-    this.mountScope = null;
+    for (const id of [...this.mounted.keys()]) this.dropModule(id);
     this.header?.dispose();
     this.header = null;
-    this.headerScope?.dispose();
-    this.headerScope = null;
+    this.mountScope?.dispose();
+    this.mountScope = null;
     this.editSnapshot = null;
     this.rootEl?.remove();
-    this.rootEl = null;
-    this.gridEl = null;
+    this.rootEl = this.gridEl = this.barEl = this.liveEl = null;
     this.isEditing = false;
-  }
-
-  private greeting(): string {
-    const hr = new Date().getHours();
-    if (hr < 12) return t("home.greeting.morning");
-    if (hr < 18) return t("home.greeting.afternoon");
-    return t("home.greeting.evening");
+    this.suspended = false;
+    this.applyPause();
   }
 
   private announce(msg: string): void {
@@ -275,22 +329,29 @@ export class ObsidianHome {
     if (!this.rootEl) return;
     const cfg = this.deps.store.get();
     const hdr = cfg.dashboardHeader;
-    const layout = this.getActiveLayout();
-    this.rootEl.setAttribute("data-font", cfg.dashboardFont ?? "sans");
-    this.rootEl.setAttribute("data-density", cfg.dashboardDensity ?? "comfortable");
+    setAttr(this.rootEl, "data-font", cfg.dashboardFont ?? "sans");
+    setAttr(this.rootEl, "data-density", cfg.dashboardDensity ?? "comfortable");
+    setAttr(this.rootEl, "aria-label", t("home.region"));
     this.rootEl.classList.toggle("is-editing", this.isEditing);
+    this.renderBar(hdr.showEditButton);
+    if (this.gridEl) {
+      setAttr(this.gridEl, "data-borders", cfg.dashboardBorders ?? "subtle");
+      this.gridEl.classList.toggle("is-editing", this.isEditing);
+    }
+    this.renderGrid();
+  }
 
-    // The header owns its greeting/date/message elements and updates them in place (no dashboard re-render).
-    this.header?.dispose();
-    this.headerScope?.dispose();
-    this.headerScope = new Scope("home-header");
-    this.header = new HomeHeader({ platform: this.deps.platform, history: this.deps.history, store: this.deps.store }, this.rootEl, this.headerScope);
-    this.header.start();
+  /** Greeting row and edit toolbar; rebuilt only when something in them changes. */
+  private renderBar(showEdit: boolean): void {
+    if (!this.barEl || !this.header) return;
+    const sig = [locale(), this.isEditing, showEdit, this.undoStack.canUndo, this.undoStack.canRedo].join("|");
+    if (sig === this.barSig) return;
+    this.barSig = sig;
     const titleEl = this.header.titleEl, summaryEl = this.header.summaryEl;
 
     const moreBtn = h("button", { className: "oh-icon-btn", type: "button", "aria-label": t("home.menu.more"), "aria-haspopup": "menu", "aria-expanded": "false", onClick: () => this.openMenu(moreBtn) }, icon("more", { size: 20 }));
     const actions = h("div", { className: "oh-home-actions" },
-      hdr.showEditButton ? h("button", { className: "oh-btn oh-btn-primary", type: "button", onClick: () => this.setEditMode(true) }, icon("edit", { size: 16 }), h("span", {}, t("home.customize"))) : null,
+      showEdit ? h("button", { className: "oh-btn oh-btn-primary", type: "button", onClick: () => this.setEditMode(true) }, icon("edit", { size: 16 }), h("span", {}, t("home.customize"))) : null,
       h("button", { className: "oh-btn oh-btn-secondary", type: "button", onClick: () => this.deps.openInsights() }, icon("insights", { size: 16 }), h("span", {}, t("insights.title"))),
       moreBtn);
 
@@ -307,12 +368,7 @@ export class ObsidianHome {
             h("button", { className: "oh-btn oh-btn-primary", type: "button", onClick: () => this.setEditMode(false, true) }, icon("check", { size: 16 }), h("span", {}, t("home.doneEditing")))))
       : null;
 
-    this.liveEl = h("div", { className: "oh-sr-only", "aria-live": "polite", role: "status" });
-    const gridEl = h("div", { className: `oh-grid${this.isEditing ? " is-editing" : ""}`, "data-borders": cfg.dashboardBorders ?? "subtle" });
-    this.gridEl = gridEl;
-    replace(this.rootEl, headerEl, editBar, gridEl, this.liveEl);
-    this.renderGrid();
-    void layout;
+    replace(this.barEl, headerEl, editBar);
   }
 
   private openMenu(anchor: HTMLElement): void {
@@ -353,87 +409,107 @@ export class ObsidianHome {
     return {
       mounted: this.rootEl !== null,
       editing: this.isEditing,
+      columns: this.activeCols,
       modules: [...this.modStats.entries()].map(([id, m]) => ({ id, type: m.type, deps: m.deps, refreshes: m.refreshes, lastRefreshAgoMs: m.lastAt ? now - m.lastAt : null, lastRefreshMs: Math.round(m.lastMs * 10) / 10, mountedForMs: now - m.mountedAt })),
       subscriptions: { platform: this.deps.platform.events.count(), history: this.deps.history.events.count(), config: this.deps.store.events.count() },
       history: { ...this.deps.history.stats, live: this.deps.history.liveSession() ? true : false },
-      disposers: this.moduleDisposers.length,
+      paused: this.paused,
     };
   }
 
   private renderGrid(): void {
-    if (!this.gridEl) return;
-    this.modStats.clear();
-    for (const d of this.moduleDisposers.splice(0)) {
-      try { d(); } catch { /* ignore */ }
-    }
-
+    const grid = this.gridEl;
+    if (!grid) return;
     const layout = this.getActiveLayout();
     const cols = this.activeCols;
     const projected = projectLayoutForColumns(layout.modules, cols, layout.columns);
-    this.gridEl.style.setProperty("--oh-cols", String(cols));
-    this.gridEl.style.setProperty("--oh-row-h", `${ROW_HEIGHT}px`);
-    this.gridEl.style.setProperty("--oh-gap", `${GRID_GAP}px`);
+    grid.style.setProperty("--oh-cols", String(cols));
+    grid.style.setProperty("--oh-row-h", `${ROW_HEIGHT}px`);
+    grid.style.setProperty("--oh-gap", `${this.gap()}px`);
+
+    const visible = projected.filter((m) => (this.isEditing || !m.hidden) && this.registry.has(m.type));
+    const keep = new Set(visible.map((m) => m.id));
+    for (const id of [...this.mounted.keys()]) if (!keep.has(id)) this.dropModule(id);
 
     const cards: HTMLElement[] = [];
     let maxRow = 0;
-    for (const inst of projected) {
-      if (inst.hidden && !this.isEditing) continue;
-      const def = this.registry.get(inst.type);
-      if (!def) continue;
+    for (const inst of visible) {
       maxRow = Math.max(maxRow, inst.y + inst.h);
-      const name = moduleName(def);
-      const body = h("div", { className: `oh-card-body oh-p-${def.pattern ?? "utility"}` });
-      const canMove = this.isEditing && !inst.locked && !layout.locked;
-      const chromeless = CHROMELESS.has(inst.type) && !this.isEditing;
-      const card = h("article", {
-        className: `oh-card${inst.hidden ? " is-hidden" : ""}${inst.locked ? " is-locked" : ""}${chromeless ? " is-chromeless" : ""}${inst.w <= 3 ? " is-narrow" : ""}${inst.h <= 2 ? " is-short" : ""}`,
-        "data-mod-id": inst.id, "data-mod-type": inst.type, "data-pattern": def.pattern ?? "utility",
-        tabIndex: this.isEditing ? 0 : -1,
-        "aria-label": this.isEditing ? t("home.edit.cardLabel", { name }) : undefined,
-        style: `grid-column:${inst.x + 1} / span ${inst.w};grid-row:${inst.y + 1} / span ${inst.h};`,
-      },
-        h("header", { className: "oh-card-head" },
-          this.isEditing ? h("span", { className: `oh-handle${canMove ? "" : " is-disabled"}`, title: canMove ? t("home.edit.drag") : t("home.edit.locked"), "aria-hidden": "true" }, icon(canMove ? "drag" : "privacy", { size: 20 })) : null,
-          h("h2", { className: "oh-card-title" }, h("span", {}, name)),
-          this.isEditing ? null : this.rangeChip(inst, def),
-          this.isEditing ? this.buildEditControls(inst, def, name) : null),
-        body);
-
-      if (canMove) {
-        this.attachDragAndResize(card, inst, def);
-        card.addEventListener("keydown", (e) => this.handleCardKeydown(e, inst, def));
+      const sig = JSON.stringify([inst.type, inst.config, !!inst.locked, !!layout.locked, !!inst.hidden, this.isEditing, locale()]);
+      let m = this.mounted.get(inst.id);
+      if (m && m.sig === sig) m.inst = inst;
+      else {
+        if (m) this.dropModule(inst.id);
+        m = this.mountModule(inst, sig, !!layout.locked);
+        this.mounted.set(inst.id, m);
       }
-
-      try {
-        this.modStats.set(inst.id, { type: inst.type, deps: def.dataDependencies, mountedAt: Date.now(), refreshes: 0, lastAt: 0, lastMs: 0 });
-        const disp = def.render({
-          container: body, instance: inst, deps: this.deps, isEditing: this.isEditing,
-          onConfigChange: (patch) => this.updateModuleConfig(inst.id, patch),
-          touch: (ms) => { const m = this.modStats.get(inst.id); if (m) { m.refreshes++; m.lastAt = Date.now(); m.lastMs = ms; } },
-        });
-        if (typeof disp === "function") this.moduleDisposers.push(disp);
-      } catch (err) {
-        replace(body, h("div", { className: "oh-empty is-error", role: "alert" }, icon("warning", { size: 28 }), h("p", {}, t("home.state.error")), h("code", {}, err instanceof Error ? err.message : "")));
-      }
-      cards.push(card);
+      this.place(m.card, inst);
+      cards.push(m.card);
     }
 
+    const extra: HTMLElement[] = [];
     if (!cards.length) {
-      cards.push(h("div", { className: "oh-empty oh-home-empty" }, icon("homePage", { size: 40 }), h("h2", {}, t("home.empty.title")), h("p", {}, t("home.empty.body")),
+      extra.push(h("div", { className: "oh-empty oh-home-empty" }, icon("homePage", { size: 40 }), h("h2", {}, t("home.empty.title")), h("p", {}, t("home.empty.body")),
         h("button", { className: "oh-btn oh-btn-primary", type: "button", onClick: () => this.openModulePicker() }, icon("add", { size: 16 }), h("span", {}, t("home.addModule")))));
     }
+    if (this.isEditing) for (let r = 0; r < maxRow + 2; r++) for (let c = 0; c < cols; c++) extra.push(h("i", { className: "oh-guide", style: `grid-column:${c + 1};grid-row:${r + 1}`, "aria-hidden": "true" }));
 
-    if (this.isEditing) {
-      const guides: HTMLElement[] = [];
-      for (let r = 0; r < maxRow + 2; r++) for (let c = 0; c < cols; c++) guides.push(h("i", { className: "oh-guide", style: `grid-column:${c + 1};grid-row:${r + 1}`, "aria-hidden": "true" }));
-      replace(this.gridEl, ...guides, ...cards);
-    } else replace(this.gridEl, ...cards);
+    // Cards already in place are not touched: moving a node would restart its images and lose focus and scroll.
+    const want = new Set<Node>(cards);
+    for (const n of [...grid.childNodes]) if (!want.has(n)) (n as ChildNode).remove();
+    cards.forEach((card, i) => { const at = grid.childNodes[i] ?? null; if (at !== card) grid.insertBefore(card, at); });
+    grid.prepend(...extra);
 
     if (this.pendingFocus) {
-      const id = this.pendingFocus;
+      const m = this.mounted.get(this.pendingFocus);
       this.pendingFocus = null;
-      this.gridEl.querySelector<HTMLElement>(`[data-mod-id="${CSS.escape(id)}"]`)?.focus();
+      m?.card.focus();
     }
+  }
+
+  private gap(): number { return this.deps.store.get().gridGap; }
+
+  private place(card: HTMLElement, r: { x: number; y: number; w: number; h: number }): void {
+    card.style.gridColumn = `${r.x + 1} / span ${r.w}`;
+    card.style.gridRow = `${r.y + 1} / span ${r.h}`;
+    card.classList.toggle("is-narrow", r.w <= 3);
+    card.classList.toggle("is-short", r.h <= 2);
+  }
+
+  private mountModule(inst: ModuleInstance, sig: string, layoutLocked: boolean): MountedModule {
+    const def = this.registry.get(inst.type)!;
+    const name = moduleName(def);
+    const body = h("div", { className: `oh-card-body oh-p-${def.pattern ?? "utility"}` });
+    const canMove = this.isEditing && !inst.locked && !layoutLocked;
+    const card = h("article", {
+      className: `oh-card${inst.hidden ? " is-hidden" : ""}${inst.locked ? " is-locked" : ""}${CHROMELESS.has(inst.type) && !this.isEditing ? " is-chromeless" : ""}`,
+      "data-mod-id": inst.id, "data-mod-type": inst.type, "data-pattern": def.pattern ?? "utility",
+      tabIndex: this.isEditing ? 0 : undefined,
+      "aria-label": this.isEditing ? t("home.edit.cardLabel", { name }) : name,
+    },
+      h("header", { className: "oh-card-head" },
+        this.isEditing ? h("span", { className: `oh-handle${canMove ? "" : " is-disabled"}`, title: canMove ? t("home.edit.drag") : t("home.edit.locked"), "aria-hidden": "true" }, icon(canMove ? "drag" : "privacy", { size: 20 })) : null,
+        h("h2", { className: "oh-card-title" }, h("span", {}, name)),
+        this.isEditing ? null : this.rangeChip(inst, def)),
+      body);
+    const m: MountedModule = { inst, sig, card, dispose: null };
+    if (this.isEditing) card.querySelector(".oh-card-head")?.append(this.buildEditControls(m, def, name));
+    if (canMove) {
+      this.attachDragAndResize(m, def);
+      card.addEventListener("keydown", (e) => this.handleCardKeydown(e, m.inst, def));
+    }
+    this.modStats.set(inst.id, { type: inst.type, deps: def.dataDependencies, mountedAt: Date.now(), refreshes: 0, lastAt: 0, lastMs: 0 });
+    try {
+      const d = def.render({
+        container: body, instance: inst, deps: this.deps, isEditing: this.isEditing,
+        onConfigChange: (patch) => this.updateModuleConfig(inst.id, patch),
+        touch: (ms) => { const s = this.modStats.get(inst.id); if (s) { s.refreshes++; s.lastAt = Date.now(); s.lastMs = ms; } },
+      });
+      if (typeof d === "function") m.dispose = d;
+    } catch (err) {
+      replace(body, h("div", { className: "oh-empty is-error", role: "alert" }, icon("warning", { size: 28 }), h("p", {}, t("home.state.error")), h("code", {}, err instanceof Error ? err.message : "")));
+    }
+    return m;
   }
 
   /** Shows which period a ranking/statistic covers and lets the user change it in place (no settings workspace needed). */
@@ -452,15 +528,17 @@ export class ObsidianHome {
     return h("button", { className: `oh-icon-btn is-small${extra}`, type: "button", title: label, "aria-label": label, onClick: (e: Event) => { e.stopPropagation(); onClick(); } }, icon(ic, { size: 16 }));
   }
 
-  private buildEditControls(inst: ModuleInstance, def: ModuleDefinition, name: string): HTMLElement {
+  private buildEditControls(m: MountedModule, def: ModuleDefinition, name: string): HTMLElement {
+    const inst = m.inst;
     return h("div", { className: "oh-card-tools" },
       def.configSchema.length ? this.toolBtn(`${t("home.edit.configure")}: ${name}`, "settings", () => this.openModuleSettings(inst, def)) : null,
-      this.toolBtn(`${t("home.edit.duplicate")}: ${name}`, "copy", () => this.duplicateModule(inst)),
+      this.toolBtn(`${t("home.edit.duplicate")}: ${name}`, "copy", () => this.duplicateModule(m.inst)),
       this.toolBtn(`${inst.locked ? t("home.edit.unlock") : t("home.edit.lock")}: ${name}`, "privacy", () => this.toggleModuleFlag(inst.id, "locked"), inst.locked ? " is-on" : ""),
       this.toolBtn(`${t("home.edit.remove")}: ${name}`, "delete", () => this.removeModule(inst.id), " is-danger"));
   }
 
-  private attachDragAndResize(card: HTMLElement, inst: ModuleInstance, def: ModuleDefinition): void {
+  private attachDragAndResize(m: MountedModule, def: ModuleDefinition): void {
+    const card = m.card;
     const handle = card.querySelector<HTMLElement>(".oh-handle");
     const head = card.querySelector<HTMLElement>(".oh-card-head");
     const resizeHandle = h("div", { className: "oh-resize", title: t("home.edit.resize"), "aria-hidden": "true" }, h("i", {}));
@@ -469,8 +547,9 @@ export class ObsidianHome {
     if (!gridEl) return;
     const metrics = () => {
       const gw = gridEl.clientWidth || 1000;
-      const colW = (gw - GRID_GAP * (this.activeCols - 1)) / this.activeCols;
-      return { cw: colW + GRID_GAP, rh: ROW_HEIGHT + GRID_GAP };
+      const gap = this.gap();
+      const colW = (gw - gap * (this.activeCols - 1)) / this.activeCols;
+      return { cw: colW + gap, rh: ROW_HEIGHT + gap };
     };
 
     const startGesture = (e: PointerEvent, mode: "move" | "resize") => {
@@ -479,6 +558,7 @@ export class ObsidianHome {
       e.preventDefault();
       e.stopPropagation();
       const { cw, rh } = metrics();
+      const inst = m.inst;
       const sx = e.clientX, sy = e.clientY;
       const ox = inst.x, oy = inst.y, ow = inst.w, oh = inst.h;
       let cur = { x: ox, y: oy, w: ow, h: oh };

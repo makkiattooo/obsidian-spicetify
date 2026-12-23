@@ -42,6 +42,14 @@ export class FocusMode {
     return this.active;
   }
 
+  /** What a view should show for the running session; null when focus mode is off. */
+  view(): { phase: Phase; shownMs: number; paused: boolean } | null {
+    if (!this.active) return null;
+    const { timer, focusMs, breakMs } = this.cfg();
+    const total = timer === "free" ? 0 : this.phase === "focus" ? focusMs : breakMs;
+    return { phase: this.phase, shownMs: total > 0 ? Math.max(0, total - this.elapsed()) : this.elapsed(), paused: this.paused };
+  }
+
   toggle(): boolean {
     return this.set(!this.active);
   }

@@ -1,5 +1,11 @@
 /** Listening History Workspace: searchable, filterable, session-grouped, exportable. */
-import { clear, h } from "../core/dom.ts";
+import { h } from "../core/dom.ts";
+import { morph } from "../dashboard/morph.ts";
+import { Scope } from "../core/lifecycle.ts";
+import type { ConfigStore } from "../state/store.ts";
+import { openEntityMenu } from "../components/entityMenu.ts";
+
+const PAGE = 200;
 import { formatClock, formatDate, formatRelative } from "../core/format.ts";
 import { locale, t, tp } from "../i18n/index.ts";
 import { downloadText, toCSV } from "./utils.ts";
@@ -10,44 +16,46 @@ import { Button, confirmDialog, EmptyState, IconButton, Select } from "../compon
 
 export function mountHistoryWorkspace(
   host: HTMLElement,
-  deps: { history: HistoryService; platform: SpotifyPlatform; onClose: () => void },
-): HTMLElement {
+  deps: { history: HistoryService; platform: SpotifyPlatform; store: ConfigStore; onClose: () => void },
+): { el: HTMLElement; dispose(): void } {
+  const scope = new Scope("history-workspace");
+  let shown = PAGE;
+  let status: "loading" | "ready" | "error" = "loading";
   let queryStr = "";
   let sourceFilter: "all" | "observed" | "imported" = "all";
   let events: ListenEvent[] = [];
 
   const body = h("div", { class: "ob-ws-container" });
-  const searchInp = h("input", { type: "search", class: "ob-input", placeholder: t("hist_search_placeholder"), style: "min-width:240px" });
-  searchInp.addEventListener("input", () => { queryStr = searchInp.value.trim().toLowerCase(); render(); });
+  const searchInp = h("input", { type: "search", class: "ob-input", placeholder: t("hist_search_placeholder"), "aria-label": t("hist_search_placeholder") });
+  searchInp.addEventListener("input", () => { queryStr = searchInp.value.trim().toLowerCase(); shown = PAGE; render(); });
 
   const sourceSel = Select(sourceFilter, [
     ["all", t("hist_source_all")],
     ["observed", t("hist_source_observed")],
     ["imported", t("hist_source_imported")],
-  ], t("hist_source_all"), (v) => { sourceFilter = v; render(); });
+  ], t("hist_source_all"), (v) => { sourceFilter = v; shown = PAGE; render(); });
 
   const header = h("header", { class: "ob-ws-header" },
     h("div", null, h("h1", null, t("hist_title")), h("div", { style: "font-size:12.5px;color:var(--ob-subtext);margin-top:2px" }, t("hist_subtitle"))),
-    h("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" },
+    IconButton("close", t("close"), deps.onClose, { size: 20 }));
+  const tools = h("div", { class: "ob-hist-tools" },
       searchInp,
       sourceSel,
       Button(t("export_csv"), () => downloadText("obsidian-history.csv", toCSV(filtered()), "text/csv;charset=utf-8"), { iconName: "export" }),
       Button(t("export_json"), () => downloadText("obsidian-history.json", JSON.stringify(filtered(), null, 2), "application/json"), { iconName: "export" }),
       Button(t("hist_delete_all"), async () => {
         if (await confirmDialog(t("hist_delete_all"), t("hist_delete_confirm"), true)) {
-          await deps.history.db.deleteSource("all");
-          deps.history.invalidateSignals();
-          events = [];
-          deps.platform.notify(t("hist_deleted"));
+          try {
+            await deps.history.deleteHistory("all");
+            events = [];
+            deps.platform.notify(t("hist_deleted"));
+          } catch { deps.platform.notify(t("home.state.error"), true); }
           render();
         }
-      }, { variant: "danger", iconName: "delete" }),
-      IconButton("close", t("close"), deps.onClose, { size: 20 }),
-    ),
-  );
+      }, { variant: "danger", iconName: "delete" }));
 
   const ws = h("section", { class: "ob-workspace", role: "region", "aria-label": t("hist_title") },
-    h("div", { class: "ob-ws-main" }, header, h("div", { class: "ob-ws-scroll" }, body)),
+    h("div", { class: "ob-ws-main" }, header, tools, h("div", { class: "ob-ws-scroll" }, body)),
   );
 
   const filtered = () => events.filter((e) => {
@@ -58,10 +66,11 @@ export function mountHistoryWorkspace(
   });
 
   const render = () => {
-    clear(body);
     const list = filtered();
     if (!list.length) {
-      body.append(EmptyState("history", t("hist_empty")));
+      morph(body, [status === "error" ? EmptyState("error", t("home.state.error"), undefined, Button(t("home.state.retry"), () => void load(), { iconName: "refresh" }))
+        : status === "loading" ? EmptyState("history", t("loading"))
+        : EmptyState("history", t("hist_empty"))]);
       return;
     }
     const loc = locale();
@@ -69,28 +78,36 @@ export function mountHistoryWorkspace(
     const rows: HTMLElement[] = [];
     let lastSession = "";
 
-    // Cap rendered DOM rows to 250 for smooth performance
-    for (const ev of list.slice(0, 250)) {
+    for (const ev of list.slice(0, shown)) {
       if (ev.sessionId !== lastSession) {
         lastSession = ev.sessionId;
-        rows.push(h("tr", null,
-          h("td", { colSpan: 5, style: "background:var(--ob-surface-2);font-size:11.5px;font-weight:600;color:var(--ob-muted)" },
+        rows.push(h("tr", { class: "is-session", "data-key": `s:${ev.sessionId}:${ev.id}` },
+          h("td", { colSpan: 5 },
             `${t("hist_session_label")} · ${formatDate(ev.endTs, loc, { dateStyle: "medium", timeStyle: "short" })}`,
           ),
         ));
       }
       const status = ev.completed ? t("hist_status_completed") : ev.skipped ? t("hist_status_skipped") : t("hist_status_partial");
-      rows.push(h("tr", null,
-        h("td", null, h("div", { style: "font-weight:500" }, ev.title), h("div", { style: "font-size:12px;color:var(--ob-subtext)" }, ev.artists.map((a) => a.name).join(", "))),
+      const title = h("div", { class: "ob-hist-title" }, ev.title || t("unknown_track"));
+      const sub = h("div", { class: "ob-hist-sub" }, ev.artists.map((a) => a.name).join(", "));
+      // Skipped before Spotify delivered the metadata: look the name up instead of showing an empty row.
+      if (!ev.title) void deps.platform.describe(ev.uri).then((d) => { if (d) { title.textContent = d.name; sub.textContent = d.subtitle; } });
+      const row = h("tr", { "data-key": ev.id },
+        h("td", null, title, sub),
         h("td", { style: "color:var(--ob-subtext)" }, ev.album || "—"),
         h("td", { style: "font-variant-numeric:tabular-nums" }, formatClock(ev.listenedMs)),
-        h("td", null, h("span", { class: "ob-badge" }, status), " ", h("span", { class: "ob-badge" }, ev.source === "imported" ? t("imported_data_badge") : t("observed_data_badge"))),
+        h("td", null, h("span", { class: "ob-badge" }, status), ev.source === "imported" ? h("span", { class: "ob-badge" }, t("imported_data_badge")) : null),
         h("td", { style: "color:var(--ob-subtext)", title: formatDate(ev.endTs, loc, { dateStyle: "medium", timeStyle: "short" }) }, formatRelative(ev.endTs, now, loc)),
-      ));
+      );
+      row.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        openEntityMenu(deps, ev.uri, e);
+      });
+      rows.push(row);
     }
 
-    body.append(
-      h("div", { style: "font-size:12.5px;color:var(--ob-subtext)" }, tp("records", list.length)),
+    morph(body, [
+      h("div", { style: "font-size:12.5px;color:var(--ob-subtext)" }, list.length > shown ? t("hist_showing", { n: shown, total: list.length }) : tp("records", list.length)),
       h("table", { class: "ob-table" },
         h("thead", null, h("tr", null,
           h("th", null, t("hist_col_track")),
@@ -101,13 +118,22 @@ export function mountHistoryWorkspace(
         )),
         h("tbody", null, ...rows),
       ),
-    );
+      ...(list.length > shown ? [Button(t("show_more"), () => { shown += PAGE; render(); })] : []),
+    ]);
   };
 
   host.append(ws);
-  (async () => {
-    if (deps.history.db.supported) events = await deps.history.db.query({ limit: 2000 });
-    render();
-  })();
-  return ws;
+  const load = async () => {
+    try {
+      if (deps.history.db.supported) {
+        if (!events.length) { events = await deps.history.db.query({ limit: PAGE }); status = "ready"; render(); } // first screen at once
+        events = await deps.history.db.query(); // search, filters and export cover the whole history
+      }
+      status = "ready";
+    } catch { status = "error"; }
+    if (!scope.isDisposed) render();
+  };
+  void load();
+  scope.add(deps.history.events.on("recorded", (ev) => { events = [ev, ...events.filter((e) => e.id !== ev.id)]; render(); }));
+  return { el: ws, dispose: () => scope.dispose() };
 }

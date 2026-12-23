@@ -23,21 +23,37 @@ export function errorBlock(text: string, retry?: () => void): HTMLElement {
     retry ? h("button", { className: "oh-btn oh-btn-secondary", type: "button", onClick: retry }, t("home.state.retry")) : null);
 }
 
-/** Artwork element. `url` may be a string or a lazily resolved promise; falls back to an icon tile. */
+/** Artwork element. `url` may be a string or a lazily resolved promise; an icon tile stays when there is no picture or it fails to load. */
 export function artwork(url: string | Promise<string> | null | undefined, cls: string, fallback: IconName = "album", round = false): HTMLElement {
-  const box = h("span", { className: `oh-art ${cls}${round ? " is-round" : ""}` }, icon(fallback, { size: 20 }));
+  const known = typeof url === "string" ? safeImageUrl(url) : "";
+  const box = h("span", { className: `oh-art ${cls}${round ? " is-round" : ""}`, "data-src": known || undefined }, icon(fallback, { size: 20 }));
   const apply = (u: string) => {
     const safe = safeImageUrl(u);
     if (!safe) return;
-    const img = h("img", { src: safe, alt: "", decoding: "async" });
+    const img = h("img", { src: safe, alt: "", decoding: "async", draggable: "false" });
     img.addEventListener("load", () => { box.replaceChildren(img); box.classList.add("is-loaded"); });
   };
-  if (typeof url === "string") apply(url);
-  else if (url) void url.then(apply).catch(() => undefined);
+  if (known) apply(known);
+  else if (url && typeof url !== "string") void url.then(apply).catch(() => undefined);
   return box;
 }
 
+/** Shows another cover in an existing artwork box. The old picture stays until the new one has loaded, so nothing flashes. */
+export function setArtwork(box: HTMLElement, url: string | null | undefined, fallback: IconName = "album"): void {
+  const safe = safeImageUrl(url ?? "");
+  if ((box.getAttribute("data-src") ?? "") === safe) return;
+  const clearBox = () => { box.classList.remove("is-loaded"); box.replaceChildren(icon(fallback, { size: 20 })); };
+  if (!safe) { box.removeAttribute("data-src"); clearBox(); return; }
+  box.setAttribute("data-src", safe);
+  const img = h("img", { src: safe, alt: "", decoding: "async", draggable: "false" });
+  const current = () => box.getAttribute("data-src") === safe;
+  img.addEventListener("load", () => { if (current()) { box.replaceChildren(img); box.classList.add("is-loaded"); } });
+  img.addEventListener("error", () => { if (current()) clearBox(); });
+}
+
 export interface MediaCardOpts {
+  /** Identity of the item (its URI): live refreshes keep the node, its cover and its handlers while this stays the same. */
+  key?: string;
   title: string;
   subtitle?: string;
   image?: string | Promise<string> | null;
@@ -49,7 +65,7 @@ export interface MediaCardOpts {
 }
 
 export function mediaCard(o: MediaCardOpts): HTMLElement {
-  const card = h("div", { className: "oh-media", role: "group", "data-key": `${o.title}|${o.subtitle ?? ""}` },
+  const card = h("div", { className: "oh-media", role: "group", "data-key": o.key || `${o.title}|${o.subtitle ?? ""}` },
     h("button", { className: "oh-media-open", type: "button", onClick: o.onOpen, "aria-label": o.title },
       artwork(o.image, "oh-art-card", o.fallback ?? "album", o.round),
       h("span", { className: "oh-media-title oh-trunc" }, o.title),
@@ -60,6 +76,8 @@ export function mediaCard(o: MediaCardOpts): HTMLElement {
 }
 
 export interface RowOpts {
+  /** Identity of the item (its URI), see MediaCardOpts.key. */
+  key?: string;
   rank?: number;
   title: string;
   subtitle?: string;
@@ -74,7 +92,7 @@ export interface RowOpts {
 }
 
 export function mediaRow(o: RowOpts): HTMLElement {
-  const row = h("div", { className: "oh-row", "data-key": `${o.title}|${o.subtitle ?? ""}` },
+  const row = h("div", { className: `oh-row${o.onPlay ? " can-play" : ""}`, "data-key": o.key || `${o.title}|${o.subtitle ?? ""}` },
     o.rank !== undefined ? h("span", { className: "oh-row-rank" }, new Intl.NumberFormat(locale()).format(o.rank)) : null,
     h("button", { className: "oh-row-open", type: "button", onClick: o.onOpen },
       artwork(o.image, "oh-art-row", o.fallback ?? "album", o.round),
@@ -91,7 +109,7 @@ export function mediaRow(o: RowOpts): HTMLElement {
 /** Delta chip: hidden entirely when there is no valid comparison (never invents a zero change). */
 export function deltaChip(d: PeriodDelta | null | undefined): HTMLElement | null {
   if (!d || d.pct === null || !Number.isFinite(d.pct)) return null;
-  const pct = Math.round(d.pct * 100);
+  const pct = Math.round(d.pct);
   const cls = pct > 0 ? "is-up" : pct < 0 ? "is-down" : "is-flat";
   const sign = pct > 0 ? "+" : "";
   return h("span", { className: `oh-delta ${cls}`, title: t("home.stat.vsPrevious") }, `${sign}${new Intl.NumberFormat(locale()).format(pct)}%`);

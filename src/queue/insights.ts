@@ -35,7 +35,7 @@ export class NowPlayingInsights {
   start(): void {
     void this.load();
     this.scope.add(this.deps.history.events.on("changed", () => void this.load()));
-    this.scope.add(this.deps.history.events.on("live", () => { if (Date.now() - this.last > 5000) void this.load(); }));
+    this.scope.add(this.deps.history.events.on("live", () => { if (Date.now() - this.last > 10_000 && !document.hidden && this.el.isConnected) void this.load(); }));
     this.scope.add(this.deps.store.events.on("change", ({ keys }) => { if (keys.includes("nowPlayingSections") && !this.disposed) { this.render(); void this.load(); } }));
   }
 

@@ -189,6 +189,12 @@ html.ob-fullscreen .ob-cine-top {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%);
   scrollbar-width: none;
 }
+/* The controls float over the lower edge: lines fade out before they reach them. */
+.ob-cine-lyrics {
+  -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 72%, transparent 86%);
+  mask-image: linear-gradient(transparent, #000 12%, #000 72%, transparent 86%);
+}
+
 .ob-cine-lyrics::-webkit-scrollbar {
   display: none;
 }

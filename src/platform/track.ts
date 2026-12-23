@@ -48,7 +48,7 @@ export function normalizeTrack(raw: any): Track | null {
   const images: any[] = Array.isArray(album.images) ? album.images : Array.isArray(src.images) ? src.images : [];
   const imgCandidate =
     md.image_xlarge_url || md.image_large_url || md.image_url || md.image_small_url ||
-    images.sort((a, b) => num(b?.width) - num(a?.width))[0]?.url || src.image || "";
+    [...images].sort((a, b) => num(b?.width) - num(a?.width))[0]?.url || src.image || "";
   const durationMs = num(src.duration?.milliseconds ?? src.duration_ms ?? src.durationMs ?? md.duration ?? src.duration);
   return {
     uri,

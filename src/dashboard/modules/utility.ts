@@ -1,10 +1,12 @@
 /** Utility modules (6): clock, date, session-timer, configurable-text, spacer, divider. */
-import { replace, h } from "../../core/dom.ts";
+import { replace, h, setText } from "../../core/dom.ts";
 import { Scope } from "../../core/lifecycle.ts";
 import { fmtDuration } from "../../core/format.ts";
 import { locale, t } from "../../i18n/index.ts";
 import type { ModuleDefinition } from "../types.ts";
-import { defineModule } from "./shared.ts";
+import { defineModule, refreshPaused } from "./shared.ts";
+
+const APP_START = Date.now();
 
 export const UTILITY_MODULES: ModuleDefinition[] = [
   defineModule({
@@ -17,8 +19,8 @@ export const UTILITY_MODULES: ModuleDefinition[] = [
       replace(ctx.container, h("div", { className: "oh-timer" }, timeEl, dateEl));
       const tick = () => {
         const now = new Date();
-        timeEl.textContent = now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: ctx.instance.config.showSeconds ? "2-digit" : undefined, hour12: ctx.instance.config.format === "12h" });
-        dateEl.textContent = ctx.instance.config.showDate !== false ? now.toLocaleDateString(locale(), { weekday: "long", month: "long", day: "numeric" }) : "";
+        setText(timeEl, now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: ctx.instance.config.showSeconds ? "2-digit" : undefined, hour12: ctx.instance.config.format === "12h" }));
+        setText(dateEl, ctx.instance.config.showDate !== false ? now.toLocaleDateString(locale(), { weekday: "long", month: "long", day: "numeric" }) : "");
       };
       tick(); scope.interval(tick, 1000);
       return () => scope.dispose();
@@ -27,19 +29,35 @@ export const UTILITY_MODULES: ModuleDefinition[] = [
   defineModule({
     type: "date", category: "utility", pattern: "timer", name: "Date", icon: "calendar", size: [3, 2, 2, 1, 6, 3], deps: ["clock"],
     render(ctx) {
-      const d = new Date();
-      replace(ctx.container, h("div", { className: "oh-timer" },
-        h("span", { className: "oh-timer-value" }, d.toLocaleDateString(locale(), { day: "numeric", month: "long" })),
-        h("span", { className: "oh-muted" }, d.toLocaleDateString(locale(), { weekday: "long", year: "numeric" }))));
+      const scope = new Scope("mod:date");
+      const day = h("span", { className: "oh-timer-value" }), rest = h("span", { className: "oh-muted" });
+      replace(ctx.container, h("div", { className: "oh-timer" }, day, rest));
+      const draw = () => {
+        const d = new Date();
+        setText(day, d.toLocaleDateString(locale(), { day: "numeric", month: "long" }));
+        setText(rest, d.toLocaleDateString(locale(), { weekday: "long", year: "numeric" }));
+      };
+      draw();
+      scope.interval(draw, 30_000); // rolls over at midnight and after the computer wakes up
+      return () => scope.dispose();
     },
   }),
   defineModule({
     type: "session-timer", category: "utility", pattern: "timer", name: "Session Timer", icon: "timer", size: [3, 2, 2, 1, 6, 3], deps: ["clock"],
     render(ctx) {
-      const scope = new Scope("mod:session"); const start = Date.now();
+      const scope = new Scope("mod:session");
+      // The listening session of the local history; without history, the time since Obsidian started.
+      let start = APP_START;
+      const draw = () => setText(val, fmtDuration(Date.now() - start));
+      const sync = () => {
+        if (!ctx.deps.store.get().historyEnabled) { start = APP_START; draw(); return; }
+        void ctx.deps.history.getSessionStats().then((s) => { start = s?.live ? s.startTs : APP_START; draw(); }).catch(() => undefined);
+      };
       const val = h("span", { className: "oh-timer-value" }, "0s");
       replace(ctx.container, h("div", { className: "oh-timer" }, val, h("span", { className: "oh-muted" }, t("home.mod.activeSession"))));
-      scope.interval(() => { val.textContent = fmtDuration(Date.now() - start); }, 1000);
+      draw(); sync();
+      scope.add(ctx.deps.history.events.on("changed", sync));
+      scope.interval(() => { if (!refreshPaused()) draw(); }, 1000);
       return () => scope.dispose();
     },
   }),

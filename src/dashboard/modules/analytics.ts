@@ -1,9 +1,10 @@
 /**
  * Analytics modules (16): listening-today, listening-overview, listening-activity, top-artists, top-tracks,
  * top-albums, listening-heatmap, listening-records, listening-trends, skip-rate, repeat-rate, discovery-stats,
- * listening-sessions, most-active-hours, listening-streak, genre-breakdown.
+ * listening-sessions, most-active-hours, listening-streak.
  * All read the shared, cached analytics service (30 s cache); numbers are never fabricated: "no baseline" is shown as such.
  */
+import { openEntityMenu } from "../../components/entityMenu.ts";
 import { replace, h } from "../../core/dom.ts";
 import { fmtDuration, fmtPct } from "../../core/format.ts";
 import { locale, t, tp } from "../../i18n/index.ts";
@@ -25,11 +26,12 @@ function ranked(ctx: ModuleRenderContext, items: RankedItem[], kind: "artist" | 
   const p = ctx.deps.platform;
   return h("div", { className: "oh-list" }, ...items.slice(0, limit).map((it, i) =>
     mediaRow({
-      rank: i + 1, title: it.name, subtitle: it.subtitle, trailing: fmtDuration(it.listenedMs), bar: it.listenedMs / max, round: kind === "artist",
+      key: it.uri || it.name, rank: i + 1, title: it.name, subtitle: it.subtitle, trailing: fmtDuration(it.listenedMs), bar: it.listenedMs / max, round: kind === "artist",
       fallback: kind === "artist" ? "artist" : kind === "track" ? "play" : "album",
       image: kind === "artist" && it.uri ? p.artistImage(it.uri) : kind === "track" && it.uri ? p.trackImage(it.uri) : kind === "album" && it.uri ? p.albumImage(it.uri) : null,
       onOpen: () => { if (it.uri) openEntity(ctx, it.uri); },
       onPlay: it.uri ? () => p.play(it.uri) : undefined,
+      menu: it.uri ? (ev) => openEntityMenu(ctx.deps, it.uri, ev) : undefined,
     })));
 }
 
@@ -51,7 +53,7 @@ function stat(label: string, value: string, extra: Partial<Parameters<typeof sta
 export const ANALYTICS_MODULES: ModuleDefinition[] = [
   defineModule({
     type: "listening-today", category: "analytics", pattern: "stats", name: "Listening Today", icon: "stats",
-    size: [4, 3, 3, 2, 8, 4], deps: ["history"],
+    size: [6, 2, 3, 2, 8, 4], deps: ["history"],
     render: (ctx) => bindAnalytics(ctx, "today", (a, root) => {
       const o = a.overview;
       replace(root, h("div", { className: "oh-stat-grid" },
@@ -71,7 +73,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
         stat(t("home.stat.qualifiedPlays"), num(o.qualifiedPlays), { delta: d?.qualifiedPlays, hint: t("home.stat.qualifiedHint") }),
         stat(t("home.stat.uniqueTracks"), num(o.uniqueTracks), { delta: d?.uniqueTracks }),
         stat(t("home.stat.uniqueArtists"), num(o.uniqueArtists), { delta: d?.uniqueArtists }),
-        stat(t("home.stat.streak"), tp("home.unit.days", a.records.currentStreak), { hint: a.records.longestStreak ? t("home.stat.best", { n: tp("home.unit.days", a.records.longestStreak.days) }) : undefined })));
+        stat(t("home.stat.streak"), tp("home.unit.days", a.records.currentStreak), { hint: a.records.allTimeBest ? t("home.stat.best", { n: tp("home.unit.days", a.records.allTimeBest) }) : undefined })));
     }, { comparison: true }),
   }),
 
@@ -135,7 +137,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     type: "listening-trends", category: "analytics", pattern: "stats", name: "Listening Trends", icon: "insights",
     size: [6, 3, 3, 2, 12, 5], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
     render: (ctx) => bindAnalytics(ctx, "30d", (a, root) => {
-      const pct = (d: { pct: number | null } | null) => (d && d.pct !== null ? `${d.pct >= 0 ? "+" : ""}${new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(d.pct * 100)}%` : "—");
+      const pct = (d: { pct: number | null } | null) => (d && d.pct !== null ? `${d.pct >= 0 ? "+" : ""}${new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(d.pct)}%` : "—");
       const base = (d: { pct: number | null } | null) => (d && d.pct !== null ? t("home.stat.vsPrevious") : t("home.stat.noBaseline"));
       replace(root, h("div", { className: "oh-stat-grid" },
         stat(t("home.trend.duration"), pct(a.trends.durationChange), { hint: base(a.trends.durationChange) }),
@@ -145,14 +147,14 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
 
   defineModule({
     type: "skip-rate", category: "analytics", pattern: "stats", name: "Skip Rate", icon: "next",
-    size: [3, 2, 2, 2, 6, 3], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
+    size: [4, 2, 2, 2, 6, 3], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
     render: (ctx) => bindAnalytics(ctx, "30d", (a, root) => replace(root, h("div", { className: "oh-stat-grid is-stack" },
       stat(t("home.mod.skipRate"), a.overview.totalEvents ? fmtPct(a.overview.skipRate) : "—", { hint: t("home.stat.ofEvents", { n: num(a.overview.skippedPlays), total: num(a.overview.totalEvents) }) })))),
   }),
 
   defineModule({
     type: "repeat-rate", category: "analytics", pattern: "stats", name: "Repeat Rate", icon: "repeat",
-    size: [3, 2, 2, 2, 6, 3], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
+    size: [4, 2, 2, 2, 6, 3], config: [RANGE_FIELD], defaults: { range: "30d" }, deps: ["history"],
     render: (ctx) => bindAnalytics(ctx, "30d", (a, root) => replace(root, h("div", { className: "oh-stat-grid is-stack" },
       stat(t("home.mod.repeatRate"), a.overview.totalEvents ? fmtPct(a.overview.repeatRate) : "—", { hint: tp("home.unit.replays", a.overview.replayPlays) })))),
   }),
@@ -199,12 +201,7 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
     type: "listening-streak", category: "analytics", pattern: "stats", name: "Listening Streak", icon: "goals",
     size: [3, 2, 2, 2, 6, 3], defaults: {}, deps: ["history"],
     render: (ctx) => bindAnalytics(ctx, "all", (a, root) => replace(root, h("div", { className: "oh-stat-grid is-stack" },
-      stat(t("home.stat.streak"), tp("home.unit.days", a.records.currentStreak), { accent: true, hint: t("home.stat.best", { n: tp("home.unit.days", a.records.longestStreak?.days ?? 0) }) })))),
+      stat(t("home.stat.streak"), tp("home.unit.days", a.records.currentStreak), { accent: true, hint: t("home.stat.best", { n: tp("home.unit.days", a.records.allTimeBest ?? 0) }) })))),
   }),
 
-  defineModule({
-    type: "genre-breakdown", category: "analytics", pattern: "stats", name: "Genre Breakdown", icon: "filter",
-    size: [4, 3, 3, 2, 8, 5], deps: ["history"],
-    render(ctx) { replace(ctx.container, emptyBlock(t("home.mod.genreUnavailable"), "filter")); },
-  }),
 ];

@@ -98,6 +98,7 @@ export const ICON_MAP = {
   rightClose: "right_panel_close",
   rightOpen: "right_panel_open",
   drag: "drag_indicator",
+  pin: "keep",
 } as const;
 
 export type IconName = keyof typeof ICON_MAP;

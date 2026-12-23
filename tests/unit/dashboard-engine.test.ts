@@ -21,10 +21,10 @@ describe("Modular Dashboard Engine", () => {
   it("registers all 50 production modules across all 5 categories", () => {
     assert.equal(registry.all().length, 50);
     assert.equal(registry.byCategory("playback").length, 11);
-    assert.equal(registry.byCategory("library").length, 9);
+    assert.equal(registry.byCategory("library").length, 10);
     assert.equal(registry.byCategory("discovery").length, 8);
     assert.equal(registry.byCategory("utility").length, 6);
-    assert.equal(registry.byCategory("analytics").length, 16);
+    assert.equal(registry.byCategory("analytics").length, 15);
     assert.ok(registry.search("heatmap").some((m) => m.type === "listening-heatmap"));
   });
 

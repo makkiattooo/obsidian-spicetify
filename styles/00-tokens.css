@@ -307,7 +307,10 @@ html[data-ob-scrollbar="minimal"] ::-webkit-scrollbar-thumb {
 html[data-ob-perf="maximum"] *,
 html[data-ob-perf="reduced"] * {
   animation-duration: 0.01ms !important;
-  transition-duration: 0.01ms !important;
+  /* 0s, not 0.01ms: with the default `transition-property: all` any other value makes every style change on every element
+     start a transition. That made this mode the slowest one (album page: 534 ms of style work instead of 176). */
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
 }
 
 .ob-icon {
@@ -378,7 +381,7 @@ html[data-ob-left-wide] .ob-resize-handle.is-left, html[data-ob-left-wide] .ob-r
 
 /* Layout changes cross-fade once instead of jumping (View Transitions); keep it quick */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; animation-timing-function: var(--ob-ease, ease); }
-.ob-resize-tip, .ob-focus-pill { view-transition-name: none; }
+.ob-resize-tip{ view-transition-name: none; }
 
 /* ---- Font in the whole app (setting "Apply font to all of Spotify"): Spotify's own text uses Encore font stacks
    and per-component font-family, so both the variables and the element rule are needed ---- */

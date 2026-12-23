@@ -1,5 +1,59 @@
 # Changelog
 
+## Unreleased
+
+Figures come from `npm run bench`: a headless browser with a mocked Spotify client (400 tracks, 600 library items, 3000 listens, 60 ms latency), before → after. They are not measurements of the live client; entries marked *live* were measured in Spotify 1.3.14.
+
+**Performance**
+- *Live:* opening Home no longer freezes Spotify for seconds. Native Home was hidden with `visibility`, an inherited property that every Spotify element with a transition then animated (3–9 s per navigation in the published build, now 0.3–0.5 s). It is now hidden with `content-visibility`.
+- *Live:* "Maximum performance" was the slowest mode. It gave every element a 0.01 ms transition, so every style change started one; opening an album from Home spent 534 ms on styles, now 176 ms.
+- *Live:* two kinds of selectors made any class change or navigation re-match the whole page (23 to 45 ms each time, now 0.3 to 2.5 ms).
+- *Live*, medians of 4 against the same client without the theme: Home with its images after a reload 1.29 s (2.41 s without), going Home 392 ms (679), album 165 ms (153), playlist 177 ms (188), search 336 ms (335), liked songs 380 ms (353), artist 452 ms (306).
+- *Live:* over 210 navigations Obsidian's own listeners, timers and observers stay constant. Memory grows about 5 MB per 60 navigations, and by as much without the theme.
+- `npm run marketplace:defer` (optional): Spicetify Marketplace downloads every extension, theme and app manifest at each start, with more than 900 workers. The script removes only that warm-up from the local copy and can undo it. CPU time in the first 20 s: 82.8 s before, 30.9 s after, 26.8 s for Spotify without Spicetify (single runs).
+- One cache for every remote read: concurrent callers share a request, stale values show at once and refresh behind, failures back off, a 429 pauses all reads. Requests at start 19 → 13, duplicates 3 → 0.
+- Home stays alive while hidden instead of being rebuilt: re-opening it 126 → 28 ms, 1688 → 0 new elements, 4 → 0 requests.
+- Cards, dock, queue and lyrics update in place. Track change 123 → 72 ms, a second of playback 54 → 19 ms, pause/resume 12 → 5 ms, a queue change 36 → 16 ms.
+- A finished listen is added to the in-memory history instead of re-reading 90 days of it.
+
+**Synchronisation**
+- A single interpolated progress source drives the dock, Home, Cinematic, the mini player and lyrics. Passive updates never send a playback command (covered by tests).
+- Each track change is announced once, whichever Spotify event reports it first. The library, queue and device are read again after sleep or reconnecting; going offline and coming back is announced.
+- *Live:* library changes are noticed through the `update` event. The listener used before broke the client's own "is it saved?" stream, so hearts could stop updating and the console filled with errors.
+- The dock names the device that is playing when it is not this computer.
+
+**Added**
+- The command palette searches the Spotify catalogue, your library, pins, history and devices, and remembers recent choices.
+- Pins: keep any track, album, artist or playlist locally, with a *My Pins* Home module.
+- One context menu for tracks, albums, artists and playlists across Home, history, queue and the palette.
+- Listening History loads in pages, updates live, and searches and exports the whole history.
+
+**Fixed**
+- *Live:* mute did nothing in the dock, Cinematic and the palette, because Spicetify's function clicks a button Spotify no longer has.
+- *Live:* in a covered or minimised window the start sequence stopped half way and Home stayed empty until the window was shown.
+- *Live:* 14 header, track list and column options did nothing or broke the layout on album, artist and playlist pages. All of them work now, without changing the row height Spotify relies on.
+- *Live:* library cards could show the wrong kind of item, because Spotify's numeric filter ids differ between versions.
+- "Accent from artwork" had no effect when a custom accent was set.
+- Muted text is at least 3:1 in every preset; axis labels, statistics and the heatmap no longer get cut; listens under 30 seconds show seconds instead of "0 min"; a reload no longer splits a listening session.
+- *Live:* catalogue search, new releases and recently played were empty, because `api.spotify.com` refuses the desktop client with an answer that looked like "no results". They now use Spotify's own GraphQL and Recents APIs, and a refused REST call no longer pauses every other source.
+- *Live:* the Home queue card stayed empty after a cold start.
+- *Live:* playlists without their own cover show Spotify's four-cover mosaic; history entries skipped before their metadata arrived get a title.
+- Period comparisons were multiplied by 100 twice (−589 % instead of −6 %).
+- The listening streak was limited to the selected period; it now covers the whole history everywhere.
+- "Try again" did nothing for a while after a failed request. Failed cards now also recover on their own.
+- Narrow Home layouts no longer leave holes at the right edge.
+- The dock's progress bar was clipped, settings rows were too tall, and titles were cut by space reserved for a hidden play button.
+- The track and artist statistics in the Playback Center were not connected.
+- One failing part no longer stops the rest from being cleaned up when switching themes.
+
+**Removed**
+- The *Genre Breakdown* module: Spotify gives themes no reliable genre data.
+- 10 KB of unused CSS and 58 unused strings in each language.
+
+**Tests**
+- `tests/unit/client-contracts.test.ts` holds rules learned from the real client that a mock does not enforce by itself; the mocked client now behaves like the real one for mute, library events and filter ids.
+- `npm run test:ui` runs end-to-end scenarios (sync, controls, network failures, edge-case data, widths) against the mocked client.
+
 ## 6.1.0-beta.5 — Performance & Lifecycle Update (pre-release)
 
 - **Explicit lifecycle state machine & CSS readiness gate:** Added `idle → preparing → initializing → ready → disposing → failed` states (`data-ob-state`, `window.__OBSIDIAN__.state()`) and a `--ob-css-ready: 1` CSS readiness check in `src/main.ts` so custom UI never mounts before Obsidian's stylesheet is effective, preventing FOUC, oversized artwork, and duplicated controls. Failed CSS loads transition cleanly to `failed` and leave native Spotify intact.

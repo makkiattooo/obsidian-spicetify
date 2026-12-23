@@ -3,7 +3,8 @@
  * Updates its own three elements in place (no dashboard re-render). All data comes from the shared local services;
  * nothing leaves the machine.
  */
-import { h } from "../core/dom.ts";
+import { h, setText } from "../core/dom.ts";
+import { homePaused } from "../dashboard/modules/shared.ts";
 import type { Scope } from "../core/lifecycle.ts";
 import type { HistoryService } from "../history/service.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
@@ -43,12 +44,13 @@ export class HomeHeader {
     this.refresh();
     void this.deps.platform.userName().then((n) => { if (!this.disposed && n) { this.spotifyName = n; this.refresh(); } });
     void this.loadSlow().then(() => this.refreshMessage());
-    const bump = () => this.refreshMessage();
-    this.scope.add(this.deps.platform.events.on("song", () => { bump(); void this.loadSlow().then(bump); }));
+    const bump = () => { if (!homePaused()) this.refreshMessage(); };
+    if (typeof document !== "undefined") this.scope.on(document, "oh-resume", () => this.refreshMessage());
+    this.scope.add(this.deps.platform.events.on("song", bump)); // "changed" follows once the finished listen is stored
     this.scope.add(this.deps.platform.events.on("playpause", bump));
     this.scope.add(this.deps.history.events.on("changed", () => { void this.loadSlow().then(bump); }));
     this.scope.add(this.deps.history.events.on("live", () => {
-      if (this.now() - this.lastData < 5000 || (typeof document !== "undefined" && document.hidden)) return;
+      if (this.now() - this.lastData < 15_000 || (typeof document !== "undefined" && document.hidden)) return;
       bump();
     }));
     this.scope.add(this.deps.store.events.on("change", ({ keys }) => {
@@ -67,7 +69,8 @@ export class HomeHeader {
     this.stats.refreshes++;
     const d = new Date(this.now());
     const p = this.prefs();
-    this.titleEl.textContent = buildGreeting({ now: d, prefs: p, spotifyName: this.spotifyName, picker: this.picker });
+    this.titleEl.hidden = !this.deps.store.get().dashboardHeader.showGreeting;
+    setText(this.titleEl, buildGreeting({ now: d, prefs: p, spotifyName: this.spotifyName, picker: this.picker }));
     this.root.setAttribute("data-atmosphere", p.atmosphere ? atmosphereOf(d.getHours()) : "off");
     const season = p.atmosphere && p.seasonal ? seasonOf(d, this.tz()) : null;
     if (season) this.root.setAttribute("data-season", season.season); else this.root.removeAttribute("data-season");
@@ -125,7 +128,7 @@ export class HomeHeader {
     void this.refreshToday().then(() => {
       if (this.disposed) return;
       const m = buildContextMessage(this.input(), this.prefs());
-      this.summaryEl.textContent = m?.text ?? "";
+      setText(this.summaryEl, m?.text ?? "");
     });
   }
 

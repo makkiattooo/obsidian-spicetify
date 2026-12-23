@@ -30,7 +30,7 @@
   --oh-sp-1: 4px; --oh-sp-2: 8px; --oh-sp-3: 12px; --oh-sp-4: 16px; --oh-sp-5: 24px; --oh-sp-6: 32px;
   /* typography (respects the global font scale) */
   --oh-fs: var(--ob-font-scale, 1);
-  --oh-fs-h1: calc(clamp(28px, 3.2vw, 36px) * var(--oh-fs));
+  --oh-fs-h1: calc(clamp(24px, 2.1vw, 32px) * var(--oh-fs));
   --oh-fs-h2: calc(20px * var(--oh-fs));
   --oh-fs-module: calc(16px * var(--oh-fs));
   --oh-fs-body: calc(14px * var(--oh-fs));
@@ -44,14 +44,15 @@
 .oh-home[data-font="theme"] { --oh-font: var(--ob-font, sans-serif); }
 .oh-home[data-font="mono"] { --oh-font: var(--oh-mono); }
 
-/* "Font everywhere" sets font-family !important on every body descendant; Home owns its typeface (sans by default).
-   Same :not() list = same specificity as that rule, plus the Home scope, so this wins. */
-html body .oh-home[data-font="sans"], html body .oh-home[data-font="sans"] *:not(svg):not(svg *):not(code):not(pre):not(kbd):not([class*="icon" i]):not([class*="Icon"]):not([class*="glyph" i]):not(i):not([data-encore-id="icon"]),
-html body .oh-dialog-root[data-font="sans"], html body .oh-dialog-root[data-font="sans"] *:not(svg):not(svg *):not(code):not(pre):not(kbd):not([class*="icon" i]):not([class*="Icon"]):not([class*="glyph" i]):not(i):not([data-encore-id="icon"]) { font-family: var(--oh-font) !important; }
-html body .oh-home[data-font="mono"], html body .oh-home[data-font="mono"] *:not(svg):not(svg *):not(code):not(pre):not(kbd):not([class*="icon" i]):not([class*="Icon"]):not([class*="glyph" i]):not(i):not([data-encore-id="icon"]) { font-family: var(--oh-mono) !important; }
+/* "Font everywhere" sets var(--ob-font) on every body descendant. Home and its dialogs choose their typeface by redefining that
+   variable, which needs no second rule matched against every element of the client. */
+.oh-home[data-font="mono"] { --ob-font: var(--oh-mono); }
+.oh-home :is(button, input, select, textarea), .oh-dialog-root :is(button, input, select, textarea) { font-family: var(--oh-font); }
 
-/* Prevent native Spotify Home flash while Obsidian Home is active on the Home route */
-html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-view-container__scroll-node { visibility: hidden !important; }
+/* Native Home stays mounted but is not rendered while Obsidian Home covers it.
+   Never use an inherited property (visibility, color) here: every Spotify element with a transition would animate it,
+   which cost 1 to 17 s of style work per visit in the real client. */
+html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-view-container__scroll-node { content-visibility: hidden !important; }
 
 .oh-home {
   position: absolute; inset: 0; z-index: 25;
@@ -63,6 +64,9 @@ html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-
   scrollbar-width: thin;
 }
 .oh-home *, .oh-home *::before, .oh-home *::after, .oh-ins *, .oh-ins *::before, .oh-ins *::after, .oh-dialog-root *, .oh-dialog-root *::before, .oh-dialog-root *::after { box-sizing: border-box; }
+.oh-home[hidden] { display: none !important; }
+.oh-home, .oh-ins { color-scheme: dark; scrollbar-color: var(--oh-panel-3) transparent; }
+.oh-timer-value.is-text { font-size: calc(18px * var(--oh-fs)) !important; }
 .oh-home.is-hybrid { position: relative; inset: auto; z-index: 2; overflow: visible; margin-bottom: var(--oh-sp-4); padding-bottom: var(--oh-sp-4); }
 .oh-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .oh-trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -74,7 +78,6 @@ html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-
 /* ---------- header ---------- */
 .oh-home-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--oh-sp-3) var(--oh-sp-5); margin-bottom: var(--oh-sp-4); }
 .oh-home-heading { min-width: 0; flex: 1 1 320px; }
-.oh-home-meta { margin: 0 0 var(--oh-sp-1); font-size: var(--oh-fs-small); color: var(--oh-sub); text-transform: capitalize; }
 .oh-home-title { margin: 0; font-size: var(--oh-fs-h1); line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .oh-home-summary { margin: var(--oh-sp-1) 0 0; font-size: var(--oh-fs-body); color: var(--oh-sub); }
 .oh-home-summary:empty { display: none; }
@@ -178,13 +181,13 @@ html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-
 .oh-media:hover .oh-media-play, .oh-media:focus-within .oh-media-play { opacity: 1; transform: none; }
 /* compact presentation: when the module is short, collections become shortcut tiles (art left, label right) */
 @container ohm (max-height: 340px) {
-  .oh-media-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--oh-sp-2); }
+  .oh-media-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--oh-sp-2); }
   .oh-media-open { display: grid; grid-template-columns: 52px 1fr; grid-template-rows: auto auto; column-gap: var(--oh-sp-3); align-items: center; padding: 6px 12px 6px 6px; background: var(--oh-panel-2); }
   .oh-media-open .oh-art-card { grid-row: 1 / span 2; width: 52px; height: 52px; border-radius: var(--oh-r-sm); box-shadow: none; }
   .oh-media-open .oh-art-card.is-round { border-radius: 50%; }
   .oh-media-play { top: 50%; bottom: auto; right: var(--oh-sp-3); margin-top: -20px; }
 }
-@container ohm (max-height: 340px) and (max-width: 420px) { .oh-media-grid { grid-template-columns: 1fr 1fr; } }
+@container ohm (max-height: 340px) and (max-width: 420px) { .oh-media-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
 
 /* ---------- lists / rows ---------- */
 .oh-list { display: flex; flex-direction: column; gap: 2px; }
@@ -200,6 +203,9 @@ html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-
 .oh-row-bar { display: block; height: 3px; margin-top: 4px; border-radius: 2px; background: var(--oh-panel-3); overflow: hidden; }
 .oh-row-bar i { display: block; height: 100%; border-radius: 2px; background: var(--oh-accent); opacity: 0.85; }
 .oh-row-play { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--oh-text); color: var(--oh-bg); opacity: 0; cursor: pointer; transition: opacity 0.15s; }
+/* The play button takes the place of the trailing text on hover, so titles keep the full width. */
+.oh-row-trail ~ .oh-row-play { position: absolute; right: var(--oh-sp-2); top: 50%; margin-top: -16px; }
+.oh-row.can-play:hover .oh-row-trail, .oh-row.can-play:focus-within .oh-row-trail { opacity: 0; }
 .oh-row:hover .oh-row-play, .oh-row:focus-within .oh-row-play { opacity: 1; }
 .oh-device { display: flex; align-items: center; gap: var(--oh-sp-3); width: 100%; padding: var(--oh-sp-2) var(--oh-sp-3); border: 0; border-radius: var(--oh-r-md); background: transparent; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
 .oh-device:hover { background: var(--oh-panel-2); }
@@ -225,7 +231,10 @@ html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-
 .oh-prog-wrap.is-solo { flex: 1; margin: 0; }
 .oh-prog { position: relative; flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, currentColor 22%, transparent); cursor: pointer; }
 .oh-prog::before { content: ""; position: absolute; inset: -8px 0; }
-.oh-prog-fill { height: 100%; border-radius: 3px; background: var(--oh-accent); }
+.oh-prog-fill { height: 100%; background: var(--oh-accent); clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0 round 3px); } /* clip, not width: moving it never triggers layout */
+.oh-prog { touch-action: none; }
+.oh-prog[aria-disabled] { opacity: .45; cursor: default; }
+.oh-prog:focus-visible { outline: 2px solid var(--oh-accent); outline-offset: 5px; }
 .oh-hero .oh-prog-fill { background: #fff; }
 .oh-prog-time { min-width: 38px; font-size: var(--oh-fs-small); font-variant-numeric: tabular-nums; opacity: 0.8; }
 @container ohc (max-width: 560px) { .oh-hero { padding: var(--oh-sp-4); gap: var(--oh-sp-4); } .oh-hero > .oh-art-hero { display: none; } }
@@ -233,6 +242,8 @@ html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-
 .oh-compact { display: flex; align-items: center; gap: var(--oh-sp-3); flex: 1; min-height: 0; }
 .oh-controls { display: flex; align-items: center; justify-content: center; gap: var(--oh-sp-2); flex: 1; }
 .oh-bigart { position: relative; flex: 1; min-height: 0; border-radius: var(--oh-r-md); overflow: hidden; }
+.oh-bigart .oh-art-fill { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
+.oh-bigart.is-empty { display: grid; place-items: center; }
 .oh-bigart img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .oh-bigart-cap { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; padding: var(--oh-sp-4); color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.78)); }
 .oh-bigart-cap span { font-size: var(--oh-fs-small); opacity: 0.85; }
@@ -250,10 +261,10 @@ html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-
 /* ---------- statistics ---------- */
 .oh-stat-grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--oh-sp-3); }
 .oh-stat-grid.is-stack { grid-template-columns: 1fr; align-content: start; }
-.oh-stat { display: flex; flex-direction: column; justify-content: space-between; gap: var(--oh-sp-2); min-width: 0; padding: var(--oh-sp-4); border-radius: var(--oh-r-md); background: var(--oh-panel-2); }
+.oh-stat { container-type: inline-size; display: flex; flex-direction: column; justify-content: space-between; gap: var(--oh-sp-2); min-width: 0; padding: var(--oh-sp-4); border-radius: var(--oh-r-md); background: var(--oh-panel-2); }
 .oh-stat.is-accent { background: linear-gradient(135deg, var(--oh-accent-soft), var(--oh-panel-2)); }
 .oh-stat-label { font-size: var(--oh-fs-small); font-weight: 600; color: var(--oh-sub); }
-.oh-stat-value { font-size: var(--oh-fs-stat); font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oh-stat-value { font-size: clamp(15px, 11.4cqi, var(--oh-fs-stat)); font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .oh-home[data-font="mono"] .oh-stat-value { font-family: var(--oh-mono); }
 .oh-stat-foot { display: flex; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; align-items: center; gap: var(--oh-sp-2); min-height: 18px; font-size: var(--oh-fs-small); color: var(--oh-muted); }
 .oh-stat-hint { color: var(--oh-muted); overflow: hidden; text-overflow: ellipsis; }
@@ -267,7 +278,13 @@ html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-
 .oh-delta.is-up { color: var(--oh-up); background: color-mix(in srgb, var(--oh-up) 14%, transparent); }
 .oh-delta.is-down { color: var(--oh-danger); background: color-mix(in srgb, var(--oh-danger) 14%, transparent); }
 .oh-delta.is-flat { color: var(--oh-sub); background: var(--oh-panel-3); }
-@container ohc (max-width: 360px) { .oh-stat-grid { grid-template-columns: 1fr 1fr; } .oh-stat { padding: var(--oh-sp-3); } }
+.oh-stat-grid.is-wide { align-items: stretch; align-content: stretch; }
+.oh-stat-grid.is-wide .oh-stat { justify-content: center; }
+@container ohc (max-width: 780px) {
+  .oh-stat-grid.is-wide { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .oh-stat-grid.is-wide .oh-stat { padding: 8px 12px; gap: 3px; }
+}
+@container ohc (max-width: 360px) { .oh-stat-grid, .oh-stat-grid.is-wide { grid-template-columns: 1fr 1fr; } .oh-stat { padding: var(--oh-sp-3); } }
 
 /* ---------- charts ---------- */
 .oh-activity { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--oh-sp-2); }
@@ -288,11 +305,6 @@ html[data-ob-route="home"][data-ob-home-mode="obsidian"] .Root__main-view .main-
 .oh-chart-tip[hidden] { display: none; }
 .oh-chart-tip-sub { color: var(--oh-sub); }
 .oh-heat { display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; }
-.oh-heat-cell { width: 14px; height: 14px; border-radius: 3px; background: var(--oh-panel-3); }
-.oh-heat-cell.l1 { background: color-mix(in srgb, var(--oh-accent) 28%, var(--oh-panel-3)); }
-.oh-heat-cell.l2 { background: color-mix(in srgb, var(--oh-accent) 52%, var(--oh-panel-3)); }
-.oh-heat-cell.l3 { background: color-mix(in srgb, var(--oh-accent) 76%, var(--oh-panel-3)); }
-.oh-heat-cell.l4 { background: var(--oh-accent); }
 
 /* ---------- timers & utility ---------- */
 .oh-timer { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: var(--oh-sp-2); }

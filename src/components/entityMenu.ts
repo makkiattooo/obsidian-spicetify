@@ -1,0 +1,65 @@
+/** Context menu for a track, album, artist, playlist or show, wherever Obsidian lists one (Home, palette, queue, history). */
+import type { SpotifyPlatform } from "../platform/spotify.ts";
+import type { Track } from "../platform/track.ts";
+import type { Pin } from "../state/config.ts";
+import type { ConfigStore } from "../state/store.ts";
+import { t } from "../i18n/index.ts";
+import { openContextMenu, type MenuItem } from "./ui.ts";
+
+export interface EntityMenuDeps { platform: SpotifyPlatform; store: ConfigStore }
+
+const MAX_PINS = 48;
+const kindOf = (uri: string): string => uri.split(":")[1] ?? "";
+export const canPin = (uri: string): boolean => /^spotify:(track|album|artist|playlist|show|episode):[A-Za-z0-9]+$/.test(uri);
+export const isPinned = (store: ConfigStore, uri: string): boolean => store.get().pins.some((p) => p.uri === uri);
+
+/** Adds or removes a local pin. Pins live in Obsidian's own settings; the Spotify library is not changed. */
+export async function togglePin(deps: EntityMenuDeps, uri: string, known?: Partial<Pin>): Promise<void> {
+  const { store, platform } = deps;
+  if (isPinned(store, uri)) {
+    store.update({ pins: store.get().pins.filter((p) => p.uri !== uri) });
+    platform.notify(t("menu.unpinned"));
+    return;
+  }
+  const info = known?.name ? known : await platform.describe(uri);
+  if (isPinned(store, uri)) return;
+  if (!info?.name) { platform.notify(t("menu.pinFailed"), true); return; }
+  const pin: Pin = { uri, name: info.name, subtitle: info.subtitle ?? "", image: info.image ?? "" };
+  store.update({ pins: [pin, ...store.get().pins].slice(0, MAX_PINS) });
+  platform.notify(t("menu.pinned"));
+}
+
+export async function queueUri(platform: SpotifyPlatform, uri: string): Promise<void> {
+  const kind = kindOf(uri);
+  const uris = kind === "track" || kind === "episode" ? [uri] : ((await platform.contextTracks(uri)) ?? []).map((x) => x.uri).slice(0, 100);
+  if (!uris.length) { platform.notify(t("center_drop_none"), true); return; }
+  const ok = await platform.addToQueue(uris);
+  platform.notify(ok ? t("center_drop_added", { n: uris.length }) : t("center_drop_failed"), !ok);
+}
+
+export function entityMenuItems(deps: EntityMenuDeps, uri: string, track?: Pick<Track, "title" | "artists" | "albumUri" | "image">, known?: Partial<Pin>): MenuItem[] {
+  const { platform, store } = deps;
+  const kind = kindOf(uri);
+  const playable = kind === "track" || kind === "episode";
+  const go = (u: string) => { const p = platform.uriToPath(u); if (p) platform.navigate(p); };
+  const info = known ?? (track ? { name: track.title, subtitle: track.artists.map((a) => a.name).join(", "), image: track.image } : undefined);
+  const items: MenuItem[] = [{ label: t("home.action.play"), iconName: "play", onSelect: () => platform.play(uri) }];
+  if ((playable || kind === "album" || kind === "playlist") && platform.capabilities().queueAdd) items.push({ label: t("menu.queue"), iconName: "queue", onSelect: () => void queueUri(platform, uri) });
+  if (!playable) items.push({ label: t("menu.open"), iconName: "openNew", onSelect: () => go(uri) });
+  if (track?.albumUri) items.push({ label: t("menu.album"), iconName: "album", onSelect: () => go(track.albumUri) });
+  const artist = track?.artists.find((a) => a.uri);
+  if (artist) items.push({ label: t("menu.artist"), iconName: "artist", onSelect: () => go(artist.uri) });
+  if (canPin(uri)) {
+    const pinned = isPinned(store, uri);
+    items.push({ label: t(pinned ? "menu.unpin" : "menu.pin"), iconName: "pin", onSelect: () => void togglePin(deps, uri, info) });
+    items.push({ label: t("menu.copy"), iconName: "copy", onSelect: () => {
+      const [, type, id] = uri.split(":");
+      navigator.clipboard.writeText(`https://open.spotify.com/${type}/${id}`).then(() => platform.notify(t("menu.copied")), () => platform.notify(t("menu.copyFailed"), true));
+    } });
+  }
+  return items;
+}
+
+export function openEntityMenu(deps: EntityMenuDeps, uri: string, ev: MouseEvent, track?: Parameters<typeof entityMenuItems>[2], known?: Partial<Pin>): void {
+  openContextMenu(ev, entityMenuItems(deps, uri, track, known));
+}

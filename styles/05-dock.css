@@ -18,14 +18,19 @@ html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-now
 .ob-dock {
   position: relative;
   z-index: var(--ob-z-dock);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(300px, 640px) minmax(200px, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--ob-s5);
+  column-gap: var(--ob-s5);
   height: var(--ob-dock-height);
-  padding: 0 var(--ob-s4);
-  background-color: var(--ob-bg);
-  border-top: 1px solid var(--ob-border-subtle);
+  /* a rounded block that floats above the window edge, like the panels above it */
+  margin: 0 var(--ob-s2) var(--ob-s2);
+  width: calc(100% - var(--ob-s2) * 2);
+  padding: 6px var(--ob-s4);
+  background-color: var(--ob-surface-1);
+  border: 1px solid var(--ob-border-subtle);
+  border-radius: var(--ob-radius);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
   box-sizing: border-box;
   user-select: none;
 }
@@ -35,39 +40,33 @@ html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-now
   -webkit-app-region: no-drag;
 }
 
-html[data-ob-dock="compact"] .ob-dock {
-  height: 68px;
-  gap: var(--ob-s3);
-  --ob-dock-art: 44px;
-}
+html[data-ob-dock="compact"] .ob-dock { height: 68px; --ob-dock-art: 44px; }
 
-/* 1-3: Track artwork, generous metadata, save heart */
-.ob-dock-track {
-  display: flex;
-  align-items: center;
-  gap: var(--ob-s3);
-  flex: 1 1 280px;
-  min-width: 190px;
-  max-width: 380px;
-}
-
+/* LEFT: artwork, title and artist (or the playing device), save */
+.ob-dock-track { display: flex; align-items: center; gap: var(--ob-s3); justify-self: start; max-width: 100%; min-width: 0; }
 .ob-dock-art {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: var(--ob-dock-art);
   height: var(--ob-dock-art);
+  border: 0;
+  padding: 0;
   border-radius: var(--ob-radius-sm);
   background-color: var(--ob-surface-2);
+  color: var(--ob-muted);
   overflow: hidden;
   flex-shrink: 0;
   cursor: pointer;
-  border: 0;
-  padding: 0;
 }
-.ob-dock-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
+.ob-dock-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ob-dock [hidden] { display: none; }
+.ob-dock-device {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%;
+  padding: 0; border: 0; background: transparent; color: var(--ob-accent); font-size: 12.5px; font-weight: 600; cursor: pointer;
 }
+.ob-dock-device span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-dock-device svg { flex: none; }
 
 .ob-dock-meta {
   display: flex;
@@ -112,13 +111,13 @@ html[data-ob-dock="compact"] .ob-dock {
 .ob-dock-transport {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
 .ob-dock-btn {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
 }
 
@@ -126,8 +125,8 @@ html[data-ob-dock="compact"] .ob-dock {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   margin-inline: 4px;
   border-radius: 50%;
   border: 0;
@@ -143,15 +142,9 @@ html[data-ob-dock="compact"] .ob-dock {
   transform: scale(0.96);
 }
 
-/* 9-11: Balanced timeline (capped width so it never stretches absurdly on wide monitors) */
-.ob-dock-timeline {
-  display: flex;
-  align-items: center;
-  gap: var(--ob-s2);
-  flex: 1.2 1 220px;
-  min-width: 140px;
-  max-width: 440px;
-}
+/* CENTER: transport above the timeline. Together they fit the default 76 px dock. */
+.ob-dock-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; width: 100%; }
+.ob-dock-timeline { display: flex; align-items: center; gap: var(--ob-s2); width: 100%; min-width: 140px; height: 16px; }
 
 .ob-dock-time {
   min-width: 38px;
@@ -235,74 +228,16 @@ html[data-ob-progress="pill"] .ob-seek {
   cursor: pointer;
 }
 
-/* Responsive narrow window handling without clipping */
-@media (max-width: 1120px) {
-  .ob-dock {
-    gap: var(--ob-s3);
-  }
-  .ob-dock-secondary {
-    display: none;
-  }
-  .ob-dock-vol-slider {
-    width: 72px;
-    flex-basis: 72px;
-  }
-}
-
-@media (max-width: 780px) {
-  .ob-dock {
-    height: auto;
-    flex-wrap: wrap;
-    padding: var(--ob-s2) var(--ob-s3);
-    gap: var(--ob-s2);
-  }
-  .ob-dock-track {
-    flex: 1 1 180px;
-    max-width: none;
-  }
-  .ob-dock-timeline {
-    order: 4;
-    flex: 1 1 100%;
-    max-width: none;
-  }
-  .ob-dock-vol-slider {
-    display: none;
-  }
-}
-
-/* ---- 5.2.0 three-region transport bar: LEFT track | CENTER transport + timeline | RIGHT volume + tools ---- */
-.ob-dock {
-  display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(300px, 640px) minmax(200px, 1fr);
-  align-items: center;
-  column-gap: var(--ob-s5);
-}
-.ob-dock-track { justify-self: start; max-width: 100%; min-width: 0; }
-.ob-dock-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; width: 100%; }
-.ob-dock-center .ob-dock-timeline { width: 100%; max-width: none; flex: none; }
-.ob-dock-center .ob-dock-transport { gap: 6px; }
-.ob-dock-center .ob-dock-play { width: 48px; height: 48px; }
+/* RIGHT: volume and tools */
 .ob-dock-right { display: flex; align-items: center; justify-content: flex-end; gap: var(--ob-s3); min-width: 0; }
+
 @media (max-width: 1120px) {
   .ob-dock { grid-template-columns: minmax(160px, 1fr) minmax(260px, 520px) auto; column-gap: var(--ob-s3); }
-  .ob-dock-right .ob-dock-vol { display: none; }
+  .ob-dock-secondary, .ob-dock-right .ob-dock-vol { display: none; }
 }
 @media (max-width: 780px) {
-  .ob-dock { grid-template-columns: 1fr auto; grid-template-rows: auto auto; row-gap: var(--ob-s2); height: auto; }
+  .ob-dock { grid-template-columns: 1fr auto; grid-template-rows: auto auto; row-gap: var(--ob-s2); height: auto; padding: var(--ob-s2) var(--ob-s3); }
   .ob-dock-center { grid-column: 1 / -1; grid-row: 2; }
-}
-.ob-dock { padding-block: 10px; }
-.ob-dock-center { padding-bottom: 2px; }
-.ob-dock-center .ob-dock-timeline { margin-top: 2px; }
-
-/* ---- 5.2.0 floating dock: a rounded block that floats above the window edge, like the panels above it ---- */
-.ob-dock {
-  margin: 0 var(--ob-s2) var(--ob-s2);
-  width: calc(100% - var(--ob-s2) * 2);
-  border: 1px solid var(--ob-border-subtle);
-  border-radius: var(--ob-radius);
-  background-color: var(--ob-surface-1);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
 }
 
 /* The native bar stays laid out at its normal size (invisible, click-through) so its Connect / device

@@ -71,187 +71,114 @@
   margin-bottom: var(--ob-s3);
 }
 
-/* Cohesive Artist, Album & Playlist headers */
+/* ==== Entity pages: album, playlist, liked songs, podcast and artist ====
+   One hero, one tint. Every option only changes the variables below, on the hero and on the action-bar band.
+   Spotify puts --background-base (artwork colour) inline on the two background elements themselves, so the tint must be
+   computed THERE: a variable computed on :root never sees the artwork. */
+.main-entityHeader-container, .main-entityHeader-backgroundColor, :is(.main-actionBarBackground-background, .playlist-playlist-actionBarBackground-background) {
+  --ob-hero-h: clamp(236px, 25vh, 268px);
+  --ob-hero-art: 196px;
+  --ob-hero-title: clamp(30px, 3.4vw, 48px);
+  --ob-hero-base: var(--ob-surface-1);
+  --ob-hero-mix: 34%;
+}
+.main-entityHeader-withBackgroundImage { --ob-hero-h: clamp(240px, 28vh, 300px); --ob-hero-title: clamp(40px, 4.6vw, 68px); }
+
+/* Compact */
+html[data-ob-route="album"][data-ob-album-hdr="compact"] .main-entityHeader-container,
+html:is([data-ob-route="playlist"], [data-ob-route="collection"])[data-ob-playlist-hdr="compact"] .main-entityHeader-container { --ob-hero-h: 172px; --ob-hero-art: 124px; --ob-hero-title: clamp(24px, 2.4vw, 34px); }
+html[data-ob-route="artist"][data-ob-artist-hdr="compact"] .main-entityHeader-container { --ob-hero-h: 190px; --ob-hero-title: clamp(30px, 3.2vw, 46px); }
+/* Cinematic */
+html[data-ob-route="album"][data-ob-album-hdr="cinematic"] .main-entityHeader-container,
+html:is([data-ob-route="playlist"], [data-ob-route="collection"])[data-ob-playlist-hdr="cinematic"] .main-entityHeader-container { --ob-hero-h: clamp(290px, 34vh, 360px); --ob-hero-art: 248px; --ob-hero-title: clamp(36px, 4.4vw, 64px); }
+html[data-ob-route="album"][data-ob-album-hdr="cinematic"] :is(.main-entityHeader-backgroundColor, .main-actionBarBackground-background, .playlist-playlist-actionBarBackground-background),
+html:is([data-ob-route="playlist"], [data-ob-route="collection"])[data-ob-playlist-hdr="cinematic"] :is(.main-entityHeader-backgroundColor, .main-actionBarBackground-background, .playlist-playlist-actionBarBackground-background) { --ob-hero-mix: 58%; }
+html[data-ob-route="artist"][data-ob-artist-hdr="cinematic"] .main-entityHeader-container { --ob-hero-h: clamp(260px, 34vh, 360px); --ob-hero-title: clamp(44px, 5.4vw, 84px); }
+/* Monochrome */
+html[data-ob-route="album"][data-ob-album-hdr="monochrome"] :is(.main-entityHeader-backgroundColor, .main-actionBarBackground-background, .playlist-playlist-actionBarBackground-background),
+html:is([data-ob-route="playlist"], [data-ob-route="collection"])[data-ob-playlist-hdr="monochrome"] :is(.main-entityHeader-backgroundColor, .main-actionBarBackground-background, .playlist-playlist-actionBarBackground-background),
+html[data-ob-route="artist"][data-ob-artist-hdr="monochrome"] :is(.main-actionBarBackground-background, .playlist-playlist-actionBarBackground-background) { --ob-hero-base: var(--ob-surface-2); --ob-hero-mix: 0%; }
+html[data-ob-route="artist"][data-ob-artist-hdr="monochrome"] :is(.main-entityHeader-background, .main-entityHeader-backgroundImage) { filter: grayscale(1); }
+/* AMOLED: true black in dark schemes (a light scheme keeps its surface, or the dark text would vanish) */
+html[data-ob-route="album"][data-ob-album-hdr="amoled"]:not([data-ob-scheme="light"]) :is(.main-entityHeader-backgroundColor, .main-actionBarBackground-background, .playlist-playlist-actionBarBackground-background),
+html:is([data-ob-route="playlist"], [data-ob-route="collection"])[data-ob-playlist-hdr="amoled"]:not([data-ob-scheme="light"]) :is(.main-entityHeader-backgroundColor, .main-actionBarBackground-background, .playlist-playlist-actionBarBackground-background),
+html[data-ob-route="artist"][data-ob-artist-hdr="amoled"]:not([data-ob-scheme="light"]) :is(.main-actionBarBackground-background, .playlist-playlist-actionBarBackground-background) { --ob-hero-base: #000; --ob-hero-mix: 0%; }
+html[data-ob-route="artist"][data-ob-artist-hdr="amoled"]:not([data-ob-scheme="light"]) .main-entityHeader-container { background-color: #000; }
+html[data-ob-route="artist"][data-ob-artist-hdr="amoled"]:not([data-ob-scheme="light"]) :is(.main-entityHeader-background, .main-entityHeader-backgroundImage) { opacity: .45; }
+
+/* The hero: bounded height (Spotify sizes it to ~480px and pushes the track list below the fold) */
 .main-entityHeader-container {
-  padding: var(--ob-s6) var(--ob-s6) var(--ob-s5);
+  height: var(--ob-hero-h) !important;
+  min-height: 0 !important;
+  padding: var(--ob-s5) var(--ob-s6) var(--ob-s4);
   gap: var(--ob-s5);
 }
+.main-entityHeader-contentWrapper { height: 100% !important; min-height: 0 !important; justify-content: flex-end; }
+.main-entityHeader-headerText { gap: 6px; }
+.main-entityHeader-image, .main-entityHeader-imageContainer { flex-shrink: 0; width: var(--ob-hero-art) !important; height: var(--ob-hero-art) !important; min-width: 0 !important; }
+.main-entityHeader-imageContainer img, .main-entityHeader-image img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 
-.main-entityHeader-imageContainer {
-  flex-shrink: 0;
-}
-.main-entityHeader-imageContainer img {
-  border-radius: var(--ob-radius);
-  box-shadow: var(--ob-shadow-md);
-}
+/* Title. Spotify nests it differently per page (span, or button > span > h1 on your own playlists): all of them follow one size. */
+.main-entityHeader-title { font-size: var(--ob-hero-title) !important; line-height: 1.08 !important; letter-spacing: -0.02em; }
+.main-entityHeader-title :is(span, button, h1) { font-size: inherit !important; line-height: inherit !important; letter-spacing: inherit !important; }
+.main-entityHeader-subtitle, .main-entityHeader-subtitleContainer { opacity: .85; text-wrap: pretty; }
 
-/* Smooth transition from entity hero into tracklist */
-.main-entityHeader-backgroundColor {
-  transition: background-color var(--ob-dur-norm) var(--ob-ease);
-}
-
-html[data-ob-artist-hdr="compact"] .main-entityHeader-withBackgroundImage,
-html[data-ob-album-hdr="compact"] .main-entityHeader-container,
-html[data-ob-playlist-hdr="compact"] .main-entityHeader-container {
-  min-height: 200px;
-  padding-block: var(--ob-s4);
-}
-html[data-ob-artist-hdr="monochrome"] .main-entityHeader-backgroundColor,
-html[data-ob-album-hdr="monochrome"] .main-entityHeader-backgroundColor,
-html[data-ob-playlist-hdr="monochrome"] .main-entityHeader-backgroundColor {
-  background-color: var(--ob-surface-2);
-  background-image: none;
-}
-html[data-ob-artist-hdr="amoled"] .main-entityHeader-backgroundColor,
-html[data-ob-album-hdr="amoled"] .main-entityHeader-backgroundColor,
-html[data-ob-playlist-hdr="amoled"] .main-entityHeader-backgroundColor {
-  background-color: #000000;
-  background-image: none;
-}
-html[data-ob-artist-hdr="cinematic"] .main-entityHeader-withBackgroundImage {
-  min-height: 340px;
-}
-
-/* Action toolbar & virtualized track lists */
-.main-actionBar-ActionBar {
-  padding: var(--ob-s4) var(--ob-s6);
-  gap: var(--ob-s3);
-}
-
-.main-trackList-trackListHeader {
-  background-color: var(--ob-surface-1);
-  border-bottom: 1px solid var(--ob-border-subtle);
-}
-
-.main-trackList-trackListRow {
-  border-radius: var(--ob-radius-sm);
-  transition: background-color var(--ob-dur-fast) var(--ob-ease);
-}
-.main-trackList-trackListRow:hover {
-  background-color: var(--ob-surface-2);
-}
-.main-trackList-trackListRow[aria-selected="true"] {
-  background-color: var(--ob-accent-soft);
-}
-
-html[data-ob-playlist-layout="compact"] .main-trackList-trackListRow {
-  min-height: 40px;
-}
-html[data-ob-playlist-layout="expanded"] .main-trackList-trackListRow {
-  min-height: 62px;
-}
-html[data-ob-playlist-layout="grid"] .main-trackList-trackListRow img {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--ob-radius-sm);
-}
-
-html[data-ob-col-album="false"] .main-trackList-rowSectionVariable[aria-colindex="3"],
-html[data-ob-col-album="false"] .main-trackList-headerAlbum {
-  display: none;
-}
-html[data-ob-col-date="false"] .main-trackList-rowSectionVariable[aria-colindex="4"],
-html[data-ob-col-date="false"] .main-trackList-headerDateAdded {
-  display: none;
-}
-
-/* Entity heroes: Spotify sizes these to ~480px, pushing the tracklist below the fold.
-   Cap the hero (artwork-backed or not) and scale the title; content stays bottom-aligned. */
-.main-entityHeader-container {
-  height: clamp(240px, 28vh, 320px) !important;
-  min-height: 0 !important;
-  padding-block: var(--ob-s5) var(--ob-s4);
-}
-.main-entityHeader-contentWrapper {
-  height: 100% !important;
-  min-height: 0 !important;
-  justify-content: flex-end;
-}
-.main-entityHeader-title,
-.main-entityHeader-container h1 {
-  font-size: clamp(32px, 4vw, 56px) !important;
-  line-height: 1.05 !important;
-  letter-spacing: -0.02em;
-}
-
-/* ---- Entity pages (album / playlist / artist): controlled artwork accent (5.2.0) ---- */
-.main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) .main-entityHeader-backgroundColor {
-  /* Artwork colour is only an accent: blended into the surface so text keeps contrast on any cover. */
-  background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 38%, var(--ob-surface-1)) !important;
-  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, var(--ob-surface-1) 100%) !important;
-}
+/* Meta line: spacing instead of Spotify's bullets and commas, which it nests and sometimes doubles */
 .main-entityHeader-metaData { gap: 0; row-gap: 4px; flex-wrap: wrap; align-items: center; font-size: 13px; }
-/* Meta line: Spotify emits separator spans (sometimes two in a row); render one "·" before each item instead */
-.main-entityHeader-metaData > [data-separator],
-.main-entityHeader-metaData .main-entityHeader-divider { display: none !important; }
-.main-entityHeader-metaData > :not([data-separator]):not(:first-child)::before { content: "•"; font-size: 8px; margin-inline: 10px; opacity: .55; }
+.main-entityHeader-metaData [data-separator], .main-entityHeader-metaData .main-entityHeader-divider { display: none !important; }
 .main-entityHeader-metaData > :not([data-separator]) { display: inline-flex; align-items: center; gap: 6px; }
+.main-entityHeader-metaData > :not([data-separator]):not(:first-child) { margin-inline-start: 14px; }
+.main-entityHeader-metaData > * > [data-separator] + * { margin-inline-start: 8px; }
 .main-entityHeader-metaData .main-avatar-image { width: 24px; height: 24px; border-radius: 50%; }
-.main-entityHeader-subtitle, .main-entityHeader-subtitleContainer { opacity: .85; }
 
-/* Track list: calmer rows, clear hover / active states */
-.main-trackList-trackListRow { border-radius: var(--ob-radius-sm); transition: background-color var(--ob-dur-fast) var(--ob-ease); }
-.main-trackList-trackListRow:hover { background-color: var(--ob-surface-2); }
-.main-trackList-trackListRow[aria-selected="true"] { background-color: var(--ob-surface-3); }
-.main-trackList-trackListHeaderRow { border-bottom: 1px solid var(--ob-border-subtle); letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
-.main-trackList-playingIcon, .main-trackList-rowPlayPauseButton { color: var(--ob-accent); }
-
-/* ---- 5.2.0 playlist / album hero: editorial, one tint that fades through the action bar ---- */
+/* Artwork colour is an accent: blended into the surface (text keeps contrast on any cover) and faded out under the action bar. */
 .main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) .main-entityHeader-backgroundColor {
-  background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)) !important;
   background-image: none !important;
+  background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) var(--ob-hero-mix), var(--ob-hero-base)) !important;
 }
-.main-actionBarBackground-background {
+:is(.main-actionBarBackground-background, .playlist-playlist-actionBarBackground-background) {
   background-color: transparent !important;
-  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)) 0%, var(--ob-surface-1) 100%) !important;
+  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--background-base, var(--ob-surface-2)) var(--ob-hero-mix), var(--ob-hero-base)) 0%, transparent 100%) !important;
 }
 .main-topBar-background { background-color: var(--ob-surface-1) !important; }
 .main-topBar-overlay { background: transparent !important; }
-.main-entityHeader-image, .main-entityHeader-imageContainer { width: 196px !important; height: 196px !important; }
-.main-entityHeader-imageContainer img, .main-entityHeader-image img { border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35); width: 100%; height: 100%; object-fit: cover; }
-.main-entityHeader-title, .main-entityHeader-container h1 { font-size: clamp(30px, 3.4vw, 48px) !important; }
-.main-entityHeader-subtitle, .main-entityHeader-subtitleContainer, .main-entityHeader-container [data-encore-id="text"]:not(h1) { text-wrap: pretty; }
-.main-entityHeader-container [class*="description"], .main-entityHeader-container .main-entityHeader-metaDataText + * { line-clamp: 2; }
-.main-actionBar-ActionBarRow { padding-block: var(--ob-s3); gap: var(--ob-s2); }
-.main-entityHeader-metaData > :not([data-separator]):not(:first-child) { margin-inline-start: 14px; }
-.main-entityHeader-metaData > :not([data-separator]):not(:first-child)::before { content: none; }
-.main-entityHeader-container { height: clamp(236px, 25vh, 268px) !important; }
 
-/* ---- Artist hero (5.2.0): readable name over a scrim, bounded height ---- */
-.main-entityHeader-withBackgroundImage { height: clamp(260px, 34vh, 360px) !important; min-height: 0 !important; }
+/* Artist photo: readable name over a scrim */
 .main-entityHeader-withBackgroundImage .main-entityHeader-background,
 .main-entityHeader-withBackgroundImage .main-entityHeader-backgroundImage { background-position: center 25% !important; background-size: cover !important; }
-.main-entityHeader-withBackgroundImage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(0,0,0,.72) 0%, rgba(0,0,0,.25) 45%, rgba(0,0,0,0) 100%); }
-.main-entityHeader-withBackgroundImage > * { position: relative; z-index: 1; }
-.main-entityHeader-withBackgroundImage .main-entityHeader-title,
-.main-entityHeader-withBackgroundImage h1 { font-size: clamp(44px, 5.4vw, 84px) !important; line-height: 1 !important; letter-spacing: -0.03em; text-shadow: 0 2px 24px rgba(0,0,0,.45); }
-
-/* Action bar (play / shuffle / download ...) uses the SAME flat tint as the title block; the list below stays neutral */
-.main-actionBarBackground-background {
-  background-image: none !important;
-  background-color: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)) !important;
-}
-
-/* Two tones only: one flat tint behind the title block AND the action bar, neutral surface below. */
-:root { --ob-page-tint: color-mix(in srgb, var(--background-base, var(--ob-surface-2)) 34%, var(--ob-surface-1)); }
-[class*="actionBarBackground-background"], .main-actionBarBackground-background {
-  background-image: none !important;
-  background-color: var(--ob-page-tint, var(--ob-surface-2)) !important;
-}
-.main-entityHeader-container:not(.main-entityHeader-withBackgroundImage) .main-entityHeader-backgroundColor { background-color: var(--ob-page-tint, var(--ob-surface-2)) !important; background-image: none !important; }
-.main-trackList-trackListHeader { background-color: var(--ob-surface-1) !important; }
-
-/* Artist name: Spotify nests the name in a span that ignores the title size */
-.main-entityHeader-title > span, .main-entityHeader-title [class*="encore-text-headline"] { font-size: inherit !important; line-height: inherit !important; letter-spacing: inherit !important; }
-.main-entityHeader-headerText { gap: 6px; }
 .main-entityHeader-withBackgroundImage::after {
-  background: linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,0) 75%), linear-gradient(to top, rgba(0,0,0,.6) 0%, rgba(0,0,0,0) 55%) !important;
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .72) 0%, rgba(0, 0, 0, .35) 45%, rgba(0, 0, 0, 0) 75%), linear-gradient(to top, rgba(0, 0, 0, .6) 0%, rgba(0, 0, 0, 0) 55%);
 }
+.main-entityHeader-withBackgroundImage > * { position: relative; z-index: 1; }
+.main-entityHeader-withBackgroundImage .main-entityHeader-title { line-height: 1 !important; letter-spacing: -0.03em; text-shadow: 0 2px 24px rgba(0, 0, 0, .45); }
 
-/* Long lists: Spotify virtualises rows; keep each row cheap (no per-row transitions/shadows, isolated layout). */
-.main-trackList-trackListRow { transition: none !important; contain: layout style; }
-.main-trackList-trackListRow:hover { box-shadow: none; }
+/* Action bar */
+.main-actionBar-ActionBar { padding: var(--ob-s4) var(--ob-s6); gap: var(--ob-s3); }
+.main-actionBar-ActionBarRow { padding-block: var(--ob-s3); gap: var(--ob-s3); }
+
+/* Track lists. Spotify virtualises rows at a fixed --row-height (56px): the height of a row must never change here, or long
+   lists drift, overlap and end early. Layout options only change what is inside a row. Keep rows cheap: no transitions. */
+.main-trackList-trackListHeader { background-color: var(--ob-surface-1) !important; }
+.main-trackList-trackListHeaderRow { border-bottom: 1px solid var(--ob-border-subtle); letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
+.main-trackList-trackListRow { border-radius: var(--ob-radius-sm); transition: none !important; contain: layout style; }
+.main-trackList-trackListRow:hover { background-color: var(--ob-surface-2); box-shadow: none; }
+.main-trackList-trackListRow[aria-selected="true"] { background-color: var(--ob-surface-3); }
+.main-trackList-playingIcon, .main-trackList-rowPlayPauseButton { color: var(--ob-accent); }
 .main-trackList-indexable { scroll-behavior: auto; }
+html[data-ob-playlist-layout="compact"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackListRow img { width: 28px; height: 28px; margin-inline: 6px; }
+html[data-ob-playlist-layout="compact"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackListRow { font-size: 13px; }
+html[data-ob-playlist-layout="expanded"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackListRow img { width: 46px; height: 46px; margin: -3px; }
+html[data-ob-playlist-layout="expanded"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-rowTitle { font-size: 17px; }
+html[data-ob-playlist-layout="grid"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackListRow { box-shadow: inset 0 -1px 0 var(--ob-border-subtle), inset -1px 0 0 var(--ob-border-subtle); border-radius: 0; }
+
+/* Hidden columns: the cell, its heading and its track all go; only on playlists (column 3 of an album is the play count) */
+html[data-ob-col-album="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackList { --var1-min-width: 0px !important; --var1-max-width: 0px !important; }
+html[data-ob-col-album="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackListRowGrid > [aria-colindex="3"] { visibility: hidden; overflow: hidden; }
+html[data-ob-col-date="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackList[aria-colcount="5"] { --var2-min-width: 0px !important; --var2-max-width: 0px !important; }
+html[data-ob-col-date="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackList[aria-colcount="5"] .main-trackList-trackListRowGrid > [aria-colindex="4"] { visibility: hidden; overflow: hidden; }
+html[data-ob-col-date="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackList[aria-colcount="6"] { --var3-min-width: 0px !important; --var3-max-width: 0px !important; }
+html[data-ob-col-date="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackList[aria-colcount="6"] .main-trackList-trackListRowGrid > [aria-colindex="5"] { visibility: hidden; overflow: hidden; }
 
 /* ---- Light schemes: Spotify paints dark scrims over the home header and filter chips (made for dark UIs) ---- */
 html[data-ob-scheme="light"] .main-home-homeHeader { background-image: none !important; background-color: var(--ob-bg) !important; }
@@ -259,7 +186,6 @@ html[data-ob-scheme="light"] .main-home-filterChipsSection::after,
 html[data-ob-scheme="light"] .main-home-filterChipsSection::before { display: none !important; }
 html[data-ob-scheme="light"] .main-entityHeader-container .main-entityHeader-title,
 html[data-ob-scheme="light"] .main-entityHeader-container h1 { color: var(--ob-text) !important; text-shadow: none; }
-html[data-ob-scheme="light"] .main-entityHeader-withBackgroundImage::after { background: linear-gradient(to top, rgba(255,255,255,.65), rgba(255,255,255,0) 60%) !important; }
 html[data-ob-scheme="light"] .main-entityHeader-withBackgroundImage .main-entityHeader-title,
 html[data-ob-scheme="light"] .main-entityHeader-withBackgroundImage h1 { color: #fff !important; text-shadow: 0 2px 22px rgba(0,0,0,.55); }
 html[data-ob-scheme="light"] [class*="legacy-chip"]:not([aria-checked="true"]):not([class*="selected"]) { background-color: var(--ob-surface-3) !important; color: var(--ob-text) !important; }

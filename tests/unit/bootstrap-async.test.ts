@@ -130,6 +130,18 @@ describe("ObsidianApp lifecycle, CSS readiness, cancellation & teardown", () => 
     });
   });
 
+  it("finishes starting in a covered window that gets no animation frames", async () => {
+    await withMockEnv(async ({ scheduled }) => {
+      const app = new ObsidianApp({ requireCss: true });
+      app.start();
+      assert.equal(app.state, "initializing");
+      for (let i = 0; i < 30 && app.state !== "ready"; i++) await new Promise((r) => setTimeout(r, 50));
+      assert.equal(app.state, "ready");
+      app.dispose();
+      assert.equal(scheduled.size, 0, "frames that never came are cancelled");
+    });
+  });
+
   it("waits in preparing state until CSS is ready before mounting UI", () => {
     withMockEnv(({ attrs, vars, flushRaf, setCssReady }) => {
       setCssReady(false);

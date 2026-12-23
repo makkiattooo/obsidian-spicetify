@@ -35,6 +35,9 @@ export class ThemeEngine {
     this.prefersLight = light;
   }
 
+  /** True while a colour taken from artwork is applied. */
+  get hasDynamicColor(): boolean { return this.dynamicHex !== null; }
+
   cacheSize(): number {
     return this.colorCache.size;
   }
@@ -107,7 +110,8 @@ export class ThemeEngine {
     const reduced = cfg.performanceMode === "reduced" || perfMax;
 
     const useDynAccent = !perfMax && !!this.dynamicHex && (activeName === "Dynamic" || cfg.dynamicAccent);
-    const rawAccent = cfg.accentOverride || (useDynAccent ? this.dynamicHex! : p.accent);
+    // "Dynamic accent" is an explicit switch: with it on, the custom colour is only what is used until a cover is known.
+    const rawAccent = (cfg.dynamicAccent && useDynAccent ? this.dynamicHex! : "") || cfg.accentOverride || (useDynAccent ? this.dynamicHex! : p.accent);
     // An accent carried over from another preset (e.g. light grey on a light theme) makes buttons and
     // active states invisible. Keep it readable against the surface it sits on (WCAG non-text 3:1).
     let accent = rawAccent;
@@ -124,6 +128,10 @@ export class ThemeEngine {
     const text = cfg.textContrast === "high" ? (p.bg === "#f4f6f9" ? "#000000" : "#ffffff") : cfg.textContrast === "soft" ? mix(p.text, p.subtext, 0.25) : p.text;
     const subtext = cfg.textContrast === "high" ? mix(p.subtext, text, 0.35) : p.subtext;
 
+    // Small print (hints, durations) sits on cards: keep it at 3:1 or better in every preset.
+    let muted = p.muted;
+    for (let i = 0; i < 12 && Math.min(contrastRatio(muted, p.surface2), contrastRatio(muted, p.surface3)) < 3.1; i++) muted = mix(muted, p.text, 0.1);
+
     const durFast = reduced ? "0ms" : cfg.performanceMode === "full" ? "140ms" : "100ms";
     const durNorm = reduced ? "0ms" : cfg.performanceMode === "full" ? "200ms" : "150ms";
     const durSlow = reduced ? "0ms" : cfg.performanceMode === "full" ? "300ms" : "220ms";
@@ -137,7 +145,7 @@ export class ThemeEngine {
       "--ob-surface-3": p.surface3,
       "--ob-text": text,
       "--ob-subtext": subtext,
-      "--ob-muted": p.muted,
+      "--ob-muted": muted,
       "--ob-accent": accent,
       "--ob-accent-rgb": `${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}`,
       "--ob-accent-hover": accentHover,
@@ -183,7 +191,7 @@ export class ThemeEngine {
       "--spice-subtext": subtext,
       "--spice-button": accent,
       "--spice-button-active": accentHover,
-      "--spice-misc": p.muted,
+      "--spice-misc": muted,
     };
 
     for (const [k, v] of Object.entries(vars)) {

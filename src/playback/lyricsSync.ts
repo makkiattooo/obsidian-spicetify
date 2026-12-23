@@ -25,6 +25,16 @@ export function isInstrumental(lines: readonly LyricLine[], idx: number, progres
   return false;
 }
 
+/** Moves the highlight from line `prev` to line `idx`, touching only the lines whose state changes. */
+export function markLines(els: readonly HTMLElement[], prev: number, idx: number, active: string, past: string): void {
+  const all = prev < -1; // nothing painted yet
+  const from = all ? 0 : Math.max(0, Math.min(prev, idx)), to = all ? els.length - 1 : Math.min(els.length - 1, Math.max(prev, idx));
+  for (let i = from; i <= to; i++) {
+    els[i].classList.toggle(active, i === idx);
+    if (past) els[i].classList.toggle(past, i < idx);
+  }
+}
+
 /** Index of the active syllable (only when genuine syllable timings exist). */
 export function activeSyllable(line: LyricLine, progressMs: number): number {
   if (!line.syllables) return -1;

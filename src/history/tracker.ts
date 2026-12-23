@@ -161,6 +161,13 @@ export class ListenTracker {
     }
   }
 
+  /** Continues the session of an earlier run: restarting Spotify within the session gap does not split one sitting in two. */
+  resume(sessionId: string, endTs: number): void {
+    if (this.cur || this.sessionId || !sessionId || !(endTs > 0)) return;
+    this.sessionId = sessionId;
+    this.lastEndTs = endTs;
+  }
+
   /** New track began (or first observation on startup). */
   start(info: TrackInfo, progressMs: number, playing: boolean, now: number, monoNow: number = now): void {
     // Guard against duplicate start event delivery for the exact same track at the same moment
