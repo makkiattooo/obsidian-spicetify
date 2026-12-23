@@ -1,9 +1,9 @@
 /**
- * Obsidian Playback Dock — Compact Single-Row Architecture.
+ * Obsidian player bar.
  *
- * Horizontal order:
- * Artwork | Track metadata | Save | Shuffle | Prev | Play/Pause | Next | Repeat |
- * Elapsed | Seek bar (flex) | Duration | Volume (compact) | Utilities & Overflow
+ * One DOM for every arrangement: track, transport, timeline, volume and tools are siblings inside a grid, and the attributes
+ * written by the theme engine (data-ob-dock, -mode, -bg, -vol) place them. Changing the look never rebuilds the bar, so a drag
+ * on the timeline or the keyboard focus survives it.
  */
 import { h, safeImageUrl, setAttr, setText } from "../core/dom.ts";
 import { formatClock } from "../core/format.ts";
@@ -17,6 +17,8 @@ import { followProgress, type ProgressFollower } from "./progress.ts";
 import type { SleepTimer } from "../playback/sleepTimer.ts";
 import type { ConfigStore } from "../state/store.ts";
 import { openPopoverMenu } from "../components/ui.ts";
+import type { DockItem } from "../state/config.ts";
+import { openDevicePanel } from "./devices.ts";
 
 export interface DockCallbacks {
   openCinematic: () => void;
@@ -38,6 +40,8 @@ export class PlaybackDock {
   private platform: SpotifyPlatform;
   private store: ConfigStore;
   private timer: SleepTimer;
+  private wrap: HTMLElement | null = null;
+  private items = new Map<DockItem, HTMLElement[]>();
   private cb: DockCallbacks;
 
   // Cached element refs (updated in place without rebuilding DOM)
@@ -77,7 +81,12 @@ export class PlaybackDock {
     this.syncMount();
     this.scope.add(this.store.events.on("change", ({ keys }) => {
       if (keys.includes("dockEnabled")) this.syncMount();
-      else if (this.root && keys.includes("shuffleMode")) this.syncShuffleIcon();
+      else if (this.root) {
+        if (keys.includes("shuffleMode")) this.syncShuffleIcon();
+        if (keys.includes("dockItems")) this.syncItems();
+        if (keys.includes("dockBackground")) this.paintBackdrop();
+        if (keys.includes("timeDisplay")) this.pos?.sync();
+      }
     }));
     for (const ev of ["song", "playpause", "state"] as const) this.scope.add(this.platform.events.on(ev, (s) => this.updateState(s)));
     this.scope.add(this.timer.events.on("change", () => this.paintTimer()));
@@ -102,7 +111,8 @@ export class PlaybackDock {
     if (!host) return;
     if (this.root) this.unmount(); // detached together with Spotify's old bar
     this.build();
-    host.append(this.root!);
+    this.wrap = h("div", { class: "ob-dock-host" }, this.root!);
+    host.append(this.wrap);
     this.setNativeBarInert(host, true);
     this.updateState(this.platform.snapshot());
     this.paintTimer();
@@ -133,8 +143,10 @@ export class PlaybackDock {
     this.draggingSeek = false;
     this.artUrl = "";
     this.setNativeBarInert(null, false);
-    this.root?.remove();
+    this.wrap?.remove();
+    this.wrap = null;
     this.root = null;
+    this.items.clear();
   }
 
   private build(): void {
@@ -154,7 +166,7 @@ export class PlaybackDock {
       if (path) this.platform.navigate(path);
     } });
     // Shown only while another device is playing: this window then acts as a remote control for it.
-    this.deviceEl = h("button", { type: "button", class: "ob-dock-device", hidden: true, onClick: () => void this.openDevices(this.deviceEl) }, icon("connect", { size: 16 }), h("span", null, ""));
+    this.deviceEl = h("button", { type: "button", class: "ob-dock-device", hidden: true, onClick: () => openDevicePanel(this.deviceEl, this.platform.devices) }, icon("connect", { size: 16 }), h("span", null, ""));
     const meta = h("div", { class: "ob-dock-meta" }, this.titleBtn, this.artistBtn, this.deviceEl);
 
     // 3. Save track
@@ -227,7 +239,7 @@ export class PlaybackDock {
     const cinematicBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_cinematic"), "aria-label": t("dock_cinematic"), onClick: () => this.cb.openCinematic() }, icon("cinematic", { size: 20 }));
     const miniBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_mini"), "aria-label": t("dock_mini"), onClick: () => this.cb.toggleMini() }, icon("mini", { size: 20 }));
     const queueBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_queue"), "aria-label": t("dock_queue"), onClick: () => this.cb.toggleCenter("queue") }, icon("queue", { size: 20 }));
-    const connectBtn = this.connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_connect"), "aria-label": t("dock_connect"), onClick: () => void this.openDevices(connectBtn) }, icon("connect", { size: 20 }));
+    const connectBtn = this.connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_connect"), "aria-label": t("dock_connect"), "aria-haspopup": "dialog", "aria-expanded": "false", onClick: () => openDevicePanel(connectBtn, this.platform.devices) }, icon("connect", { size: 20 }));
 
     const overflowBtn = h("button", {
       type: "button",
@@ -241,7 +253,7 @@ export class PlaybackDock {
       openPopoverMenu(overflowBtn, [
         { label: t("dock_lyrics"), iconName: "lyrics", onSelect: () => this.cb.toggleCenter("lyrics") },
         { label: t("dock_queue"), iconName: "queue", onSelect: () => this.cb.toggleCenter("queue") },
-        { label: t("dock_connect"), iconName: "connect", onSelect: () => void this.openDevices(overflowBtn) },
+        { label: t("dock_connect"), iconName: "connect", onSelect: () => openDevicePanel(overflowBtn, this.platform.devices) },
         { label: t("dock_miniplayer"), iconName: "miniplayer", disabled: !this.platform.hasNative("miniplayerButton"), onSelect: () => this.platform.clickNative("miniplayerButton") },
         { label: t("dock_cinematic"), iconName: "cinematic", onSelect: () => this.cb.openCinematic() },
         { label: t("dock_fullscreen"), iconName: "fullscreen", onSelect: () => {
@@ -256,25 +268,37 @@ export class PlaybackDock {
     });
 
     const utils = h("div", { class: "ob-dock-utils" }, this.timerBadge, lyricsBtn, queueBtn, cinematicBtn, miniBtn, connectBtn, overflowBtn);
-
     const trackGroup = h("div", { class: "ob-dock-track" }, artBtn, meta, this.favBtn);
-    this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, h("div", { class: "ob-dock-center" }, transport, timeline), h("div", { class: "ob-dock-right" }, volGroup, utils));
+    this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, transport, timeline, h("div", { class: "ob-dock-end" }, volGroup, utils));
+    this.items = new Map<DockItem, HTMLElement[]>([
+      ["shuffle", [this.shuffleBtn]], ["repeat", [this.repeatBtn]], ["time", [this.elapsedEl, this.totalBtn]], ["lyrics", [lyricsBtn]], ["queue", [queueBtn]],
+      ["cinematic", [cinematicBtn]], ["mini", [miniBtn]], ["connect", [connectBtn]], ["more", [overflowBtn]],
+    ]);
+    this.syncItems();
   }
 
-  private async openDevices(anchor: HTMLElement): Promise<void> {
-    const devs = await this.platform.connectDevices();
-    const items = devs.length
-      ? devs.map((d) => ({
-          label: `${d.name}${d.local ? ` (${t("dock_this_device")})` : ""}`,
-          iconName: "connect" as const,
-          active: d.active,
-          disabled: d.disabled,
-          onSelect: () => {
-            void this.platform.connectTransfer(d).then((ok) => { if (!ok) this.platform.notify(t("dock_transfer_failed"), true); });
-          },
-        }))
-      : [{ label: t("dock_no_devices"), iconName: "connect" as const, disabled: true, onSelect: () => {} }];
-    openPopoverMenu(anchor, items, "right", true);
+  private syncItems(): void {
+    const on = this.store.get().dockItems;
+    for (const [k, els] of this.items) for (const el of els) el.hidden = !on[k];
+    this.syncHeart();
+  }
+
+  private syncHeart(): void {
+    const heart = this.lastSnap?.heart ?? null;
+    this.favBtn.hidden = heart === null || !this.store.get().dockItems.like;
+    if (heart === null) return;
+    setIcon(this.favIcon, "favorite", heart);
+    this.favBtn.classList.toggle("is-active", heart);
+    setAttr(this.favBtn, "aria-label", heart ? t("dock_favorite_remove") : t("dock_favorite_add"));
+    setAttr(this.favBtn, "aria-pressed", String(heart));
+  }
+
+  /** The cover as background is one small, already loaded image; the blur is baked by the compositor once per track. */
+  private paintBackdrop(): void {
+    if (!this.root) return;
+    const on = this.store.get().dockBackground === "artwork" && this.artUrl;
+    if (on) this.root.style.setProperty("--ob-dock-cover", `url("${this.artUrl}")`);
+    else this.root.style.removeProperty("--ob-dock-cover");
   }
 
   private onArtworkClick(): void {
@@ -320,14 +344,7 @@ export class PlaybackDock {
     this.playBtn.title = s.isPaused ? t("dock_play") : t("dock_pause");
     this.playBtn.setAttribute("aria-label", this.playBtn.title);
 
-    if (s.heart !== null) {
-      this.favBtn.style.display = "";
-      setIcon(this.favIcon, "favorite", s.heart);
-      this.favBtn.classList.toggle("is-active", s.heart);
-      this.favBtn.setAttribute("aria-label", s.heart ? t("dock_favorite_remove") : t("dock_favorite_add"));
-    } else {
-      this.favBtn.style.display = "none";
-    }
+    this.syncHeart();
 
     this.syncShuffleIcon();
 
@@ -345,6 +362,7 @@ export class PlaybackDock {
     const url = safeImageUrl(raw);
     if (url === this.artUrl) return;
     this.artUrl = url;
+    this.paintBackdrop();
     if (!url) { this.artImg.hidden = true; return; }
     const next = h("img", { alt: "", decoding: "async" });
     next.onload = () => { if (this.artUrl === url) { this.artImg.replaceWith(next); this.artImg = next; } };
@@ -373,7 +391,6 @@ export class PlaybackDock {
     }
     setIcon(this.volIcon, muted || pct === 0 ? "mute" : pct < 45 ? "volumeLow" : "volume");
     this.volBtn.title = muted ? t("dock_unmute") : t("dock_mute");
-    setAttr(this.volBtn, "aria-label", this.volBtn.title);
     setAttr(this.volBtn, "aria-label", this.volBtn.title);
   }
 

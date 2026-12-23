@@ -6,11 +6,15 @@
 import { Emitter, type Disposer } from "../core/lifecycle.ts";
 import { safeImageUrl, sanitizeText } from "../core/dom.ts";
 import { normalizeTrack, trackId, type Track } from "./track.ts";
+import { ConnectService } from "../playback/connect.ts";
 import { RemoteCache, RemoteError } from "./remote.ts";
 import { q, type SelectorKey } from "./selectors.ts";
 import { buildQueueModel, type QueueModel } from "../queue/parse.ts";
 
 const S = (): any => (globalThis as any).Spicetify;
+/** Address of a context that carries a sorted or filtered list; the page it came from follows the prefix. */
+const OWN_CONTEXT = "spotify:internal:obsidian:";
+const fromOwnContext = (uri: string): string => (uri.startsWith(OWN_CONTEXT) ? `spotify:${uri.slice(OWN_CONTEXT.length)}` : uri);
 /** Spicetify getters (Player.data, Queue.track, getVolume...) throw while Spotify is still booting. */
 const safe = <T>(fn: () => T, fallback: T): T => {
   try {
@@ -152,7 +156,11 @@ export class SpotifyPlatform {
   }
 
   /** Subscribes to native events once. Safe to call repeatedly. */
+  /** Connect devices and transfers, shared by every surface that lists them. */
+  readonly devices = new ConnectService(() => S()?.Platform);
+
   connect(): void {
+    this.devices.init();
     if (this.unsubs.length) return;
     const s = S();
     const P = s?.Player;
@@ -334,6 +342,7 @@ export class SpotifyPlatform {
   }
 
   disconnect(): void {
+    this.devices.dispose();
     this.historyHooked = false;
     this.queueHooked = false;
     this.libHooked = false;
@@ -361,7 +370,7 @@ export class SpotifyPlatform {
       volume: safe(() => Number(P?.getVolume?.() ?? 1), 1),
       muted: safe(() => !!P?.getMute?.(), false),
       heart: safe(() => (typeof P?.getHeart === "function" ? !!P.getHeart() : null), null),
-      contextUri: String(data.context?.uri ?? data.context_uri ?? apiState.context?.uri ?? ""),
+      contextUri: fromOwnContext(String(data.context?.uri ?? data.context_uri ?? apiState.context?.uri ?? "")),
     };
   }
   progress(): number {
@@ -473,6 +482,24 @@ export class SpotifyPlatform {
     }
   }
 
+  /**
+   * Plays a list from a page. `rows` null plays the context in Spotify's own order; otherwise the player gets exactly the shown
+   * order (sorted or filtered), still attributed to the same context.
+   */
+  async playList(contextUri: string, rows: { uri: string; uid?: string }[] | null, start: { uri: string; uid?: string; index: number } | null): Promise<boolean> {
+    const P = S()?.Platform?.PlayerAPI;
+    if (typeof P?.play !== "function") return false;
+    try {
+      // Spotify resolves a playlist or album address itself and ignores `pages` sent with it, so another order needs a context of its own.
+      const context = rows ? { uri: OWN_CONTEXT + contextUri.replace(/^spotify:/, ""), pages: [{ items: rows.map((r) => ({ uri: r.uri })) }] } : { uri: contextUri };
+      await P.play(context, {}, start ? { skipTo: { uri: start.uri, ...(start.uid && !rows ? { uid: start.uid } : {}), index: start.index } } : {});
+      return true;
+    } catch (e) {
+      console.warn("[Obsidian] playList failed", e);
+      return false;
+    }
+  }
+
   /* ---------------- Spotify Connect (real devices; the native popover cannot be anchored to our hidden bar) ---------------- */
   /** Playback state without building a full snapshot (called on every progress tick). */
   isPaused(): boolean {
@@ -493,41 +520,6 @@ export class SpotifyPlatform {
       return { id, name: sanitizeText(d.name ?? "", 80) || "—", local: !!d.isLocal };
     } catch {
       return null;
-    }
-  }
-
-  /** Devices from Platform.ConnectDevicesAPI (name, type, active, enabled). Empty when the API is unavailable. */
-  async connectDevices(): Promise<{ id: string; name: string; type: string; active: boolean; local: boolean; disabled: boolean }[]> {
-    const D = S()?.Platform?.ConnectDevicesAPI;
-    if (typeof D?.getDevices !== "function") return [];
-    try {
-      const list: any[] = (await D.getDevices()) ?? [];
-      return list.map((d) => ({
-        id: String(d.connectStateId || d.id || ""),
-        name: sanitizeText(d.name ?? "", 80) || "—",
-        type: String(d.type ?? "").toLowerCase(),
-        active: !!d.isActive,
-        local: !!d.isLocal,
-        disabled: !!d.isDisabled,
-      })).filter((d) => d.id);
-    } catch (e) {
-      console.warn("[Obsidian] getDevices failed", e);
-      return [];
-    }
-  }
-
-  /** Moves playback to a device (this computer: pull; others: Connect transfer). Returns false on failure. */
-  async connectTransfer(dev: { id: string; local: boolean; active: boolean }): Promise<boolean> {
-    const T = S()?.Platform?.ConnectTransferAPI;
-    if (dev.active) return true;
-    try {
-      if (dev.local && typeof T?.pullToLocalDevice === "function") await T.pullToLocalDevice(undefined, 0);
-      else if (typeof T?.transferPlayback === "function") await T.transferPlayback(dev.id, undefined);
-      else return false;
-      return true;
-    } catch (e) {
-      console.warn("[Obsidian] transfer failed", e);
-      return false;
     }
   }
 
@@ -883,8 +875,10 @@ export class SpotifyPlatform {
     return String(S()?.Platform?.History?.location?.pathname ?? "");
   }
   uriToPath(uri: string): string | null {
-    const m = /^spotify:(artist|album|playlist|track|show|episode|user):([^:]+)/.exec(uri);
+    if (uri === "spotify:collection:tracks" || uri.endsWith(":collection")) return "/collection/tracks";
+    const m = /^spotify:(artist|album|playlist|track|show|episode|user|genre|page|section):([^:]+)/.exec(uri);
     if (!m) return null;
+    if (m[1] === "page") return `/genre/${m[2]}`;
     return `/${m[1]}/${m[2]}`;
   }
   clickNative(key: SelectorKey): boolean {
@@ -991,15 +985,20 @@ export class SpotifyPlatform {
     return this.remote.get(`library:${kind}:${n}`, 5 * 60_000, () => this.fetchLibrary(kind, n)).then((l) => l.slice(0, limit));
   }
 
+  /** Library entries as Spotify delivers them (dates, owner, pin), shared by everything that lists the library. */
+  libraryRaw(limit = 200): Promise<any[]> {
+    return this.remote.get(`library:raw:${limit}`, 60_000, async () => {
+      const r = (await S()?.Platform?.LibraryAPI?.getContents?.({ limit, offset: 0, filters: [] }))?.items;
+      return Array.isArray(r) ? r : [];
+    });
+  }
+
   private async fetchLibrary(kind: "all" | "playlists" | "albums" | "artists", limit: number): Promise<SpotifyEntity[]> {
     const P = S()?.Platform;
     if (typeof P?.LibraryAPI?.getContents === "function") {
       // Spotify's numeric filter ids are positions that change between accounts and versions ("0" meant artists, then albums),
       // so the type comes from the item itself. Pinned items are always first, whatever the library size.
-      const items = await this.remote.get(`library:raw:${limit}`, 60_000, async (): Promise<any[]> => {
-        const r = (await P.LibraryAPI.getContents({ limit, offset: 0, filters: [] }))?.items;
-        return Array.isArray(r) ? r : [];
-      });
+      const items = await this.libraryRaw(limit);
       const type = kind.slice(0, -1);
       const out = toEntities(kind === "all" ? items : items.filter((x) => (x?.type ?? String(x?.uri).split(":")[1]) === type));
       if (out.length || items.length) return out;
@@ -1010,12 +1009,18 @@ export class SpotifyPlatform {
 
   /* ---------------- Spotify GraphQL first, public REST only as a fallback ---------------- */
   /** Runs one of Spotify's own GraphQL queries. undefined when this client does not have it; rejects on a failed answer. */
-  private async gql(def: string, variables: Record<string, unknown>): Promise<any> {
+  async query(def: string, variables: Record<string, unknown>): Promise<any> {
     const G = S()?.GraphQL;
     if (typeof G?.Request !== "function" || !G?.Definitions?.[def]) return undefined;
     const r = await G.Request(G.Definitions[def], variables);
     if (!r?.data) throw Object.assign(new Error(String(r?.errors?.[0]?.message ?? r?.message ?? `${def} failed`)), { status: r?.code ?? r?.status });
     return r.data;
+  }
+
+  /** Some queries only exist once Spotify has loaded the code of their page; that page is opening underneath, so wait for it. */
+  async queryWhenReady(def: string, variables: Record<string, unknown>, ms = 6000): Promise<any> {
+    for (const end = Date.now() + ms; !S()?.GraphQL?.Definitions?.[def] && Date.now() < end;) await new Promise((r) => setTimeout(r, 40));
+    return this.query(def, variables);
   }
 
   private restUntil = 0;
@@ -1041,7 +1046,7 @@ export class SpotifyPlatform {
     return this.remote.get(`search:${qStr}`, 10 * 60_000, async () => {
       const vars = { searchTerm: qStr, offset: 0, limit: 20, numberOfTopResults: 20, includeAudiobooks: false, includeArtistHasConcertsField: false, includePreReleases: false, includeAlbumPreReleases: false, includeEpisodeContentRatingsV2: false, includeLocalConcertsField: false, includeAuthors: false, sectionFilters: ["GENERIC"] };
       // The quick-search query is there from the start; searchDesktop only exists once the search page has been opened.
-      const found = (await this.gql("searchModalResults", vars) ?? await this.gql("searchDesktop", vars))?.searchV2;
+      const found = (await this.query("searchModalResults", vars) ?? await this.query("searchDesktop", vars))?.searchV2;
       let top: SpotifyEntity[] = [], lists: SpotifyEntity[][];
       if (found) {
         const map = (items: any): SpotifyEntity[] => (Array.isArray(items) ? items : []).map((x: any) => gqlEntity(x?.item?.data ?? x?.data)).filter((e): e is SpotifyEntity => !!e);
@@ -1060,7 +1065,7 @@ export class SpotifyPlatform {
   /** New releases from artists the user follows (Spotify's "What's New"), refreshed at most every 30 minutes. Rejects when unreachable and nothing is cached. */
   newReleases(limit = 12): Promise<SpotifyEntity[]> {
     return this.remote.get("releases", 30 * 60_000, async () => {
-      const feed = (await this.gql("queryWhatsNewFeed", { offset: 0, limit: 20, onlyUnPlayedItems: false, includedContentTypes: ["ALBUM"] }))?.whatsNewFeedItems;
+      const feed = (await this.query("queryWhatsNewFeed", { offset: 0, limit: 20, onlyUnPlayedItems: false, includedContentTypes: ["ALBUM"] }))?.whatsNewFeedItems;
       if (feed) return (Array.isArray(feed.items) ? feed.items : []).map((x: any) => gqlEntity(x?.content?.data)).filter((e: SpotifyEntity | null): e is SpotifyEntity => !!e);
       const res = await this.rest("browse/new-releases?limit=20");
       return (Array.isArray(res?.albums?.items) ? res.albums.items : []).filter((a: any) => a?.uri).map((a: any) => restEntity(a, "album"));
@@ -1078,9 +1083,9 @@ export class SpotifyPlatform {
         const r = await api.getMetadata(uri);
         return r?.name ? { uri, type, name: sanitizeText(String(r.name)), subtitle: sanitizeText(String(r.owner?.displayName ?? "")), image: safeImageUrl(r.images?.[0]?.url ?? "") } : null;
       }
-      const data = type === "track" ? (await this.gql("getTrack", { uri }))?.trackUnion
-        : type === "album" ? (await this.gql("getAlbum", { uri, locale: "", offset: 0, limit: 1 }))?.albumUnion
-        : type === "artist" ? (await this.gql("queryArtistOverview", { uri, locale: "", includePrerelease: true }))?.artistUnion : null;
+      const data = type === "track" ? (await this.query("getTrack", { uri }))?.trackUnion
+        : type === "album" ? (await this.query("getAlbum", { uri, locale: "", offset: 0, limit: 1 }))?.albumUnion
+        : type === "artist" ? (await this.query("queryArtistOverview", { uri, locale: "", includePrerelease: true }))?.artistUnion : null;
       const known = gqlEntity(data ? { ...data, uri } : null);
       if (known) return known;
       const r = await this.rest(`${type}s/${id}`);

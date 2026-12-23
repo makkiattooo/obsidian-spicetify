@@ -14,7 +14,10 @@ export function formatDuration(ms: number, locale: string): string {
   const hh = Math.floor(totalMin / 60);
   const mm = totalMin % 60;
   const unit = (v: number, u: "hour" | "minute") => new Intl.NumberFormat(locale, { style: "unit", unit: u, unitDisplay: "short" }).format(v);
-  if (totalMin === 0 && ms >= 1000) return new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "short" }).format(Math.floor(ms / 1000)); // "0 min" would deny a real listen
+  if (totalMin === 0 && ms > 0) { // "0 min" would deny a real listen
+    const sec = (n: number) => new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "short" }).format(n);
+    return ms < 1000 ? `<${sec(1)}` : sec(Math.floor(ms / 1000));
+  }
   if (hh === 0) return unit(mm, "minute");
   if (mm === 0) return unit(hh, "hour");
   return `${unit(hh, "hour")} ${unit(mm, "minute")}`;

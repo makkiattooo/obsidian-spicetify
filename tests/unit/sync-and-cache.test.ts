@@ -186,7 +186,7 @@ describe("dashboard and settings", () => {
   it("native Home is hidden without an inherited property (visibility animates every Spotify element)", () => {
     const css = readFileSync("styles/10-home.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const rule = css.split("}").find((r) => r.includes('data-ob-home-mode="obsidian"') && r.includes("main-view-container__scroll-node")) ?? "";
-    assert.ok(rule.includes("content-visibility: hidden"));
+    assert.ok(rule.includes("display: none"));
     assert.ok(!/(^|[\s;{])(visibility|color|opacity)\s*:/.test(rule));
   });
 

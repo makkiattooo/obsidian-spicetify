@@ -5,18 +5,30 @@
 import { replace, h } from "../../core/dom.ts";
 import { Scope } from "../../core/lifecycle.ts";
 import { t } from "../../i18n/index.ts";
-import type { FullAnalytics, TimeRangePreset } from "../../history/analytics.ts";
+import type { AnalyticsFilter, FullAnalytics, TimeRangePreset } from "../../history/analytics.ts";
 import type { SpotifyEntity } from "../../platform/spotify.ts";
 import type { Track } from "../../platform/track.ts";
 import type { DataDependency, ModuleCategory, ModuleConfigField, ModuleDefinition, ModuleRenderContext } from "../types.ts";
 import type { IconName } from "../../icons/map.ts";
-import { emptyBlock, errorBlock, mediaCard, skeleton } from "../kit.ts";
+import { emptyBlock, errorBlock, mediaCard, mediaRow, skeleton } from "../kit.ts";
 import { morph } from "../morph.ts";
 import { openEntityMenu } from "../../components/entityMenu.ts";
 
 export type Pattern = "picks" | "media" | "tracks" | "artists" | "playback" | "stats" | "chart" | "timer" | "utility" | "discovery" | "lyrics";
 
-export const RANGE_OPTIONS = ["today", "7d", "30d", "90d", "thisYear", "all"].map((v) => ({ value: v, label: `range.${v}` }));
+const opts = (prefix: string, ...values: string[]) => values.map((v) => ({ value: v, label: `${prefix}.${v}` }));
+export const selectField = (key: string, label: string, prefix: string, ...values: string[]): ModuleConfigField => ({ key, label, type: "select", options: opts(prefix, ...values) });
+export const multiField = (key: string, label: string, prefix: string, ...values: string[]): ModuleConfigField => ({ key, label, type: "multi", options: opts(prefix, ...values) });
+export const flag = (key: string, label = `cfg.${key}`): ModuleConfigField => ({ key, label, type: "boolean" });
+/** Chosen values of a "multi" field; nothing stored means everything. */
+export const chosen = (ctx: ModuleRenderContext, key: string, all: readonly string[]): string[] => { const v = ctx.instance.config[key]; return Array.isArray(v) ? all.filter((x) => v.includes(x)) : [...all]; };
+
+export const RANGE_OPTIONS = ["today", "yesterday", "7d", "30d", "90d", "thisMonth", "thisYear", "prevYear", "all"].map((v) => ({ value: v, label: `ins.r.${v}` }));
+export const SOURCE_FIELD = selectField("source", "ins.source", "ins.source", "all", "observed", "imported");
+export const METRIC_FIELD: ModuleConfigField = { key: "sortBy", label: "cfg.metric", type: "select", options: [{ value: "listenedMs", label: "ins.sort.duration" }, { value: "qualifiedPlays", label: "ins.sort.plays" }] };
+export const sourceOf = (ctx: ModuleRenderContext): AnalyticsFilter | undefined => { const s = ctx.instance.config.source; return s === "observed" || s === "imported" ? { source: s } : undefined; };
+/** Every module can carry its own title and stand on the page without a card. */
+const COMMON: ModuleConfigField[] = [{ key: "title", label: "cfg.title", type: "text", common: true }, { ...selectField("surface", "cfg.surface", "cfg.surface", "card", "plain"), common: true }, { ...flag("hideTitle"), common: true }];
 export const RANGE_FIELD: ModuleConfigField = { key: "range", label: "cfg.range", type: "select", options: RANGE_OPTIONS };
 export const limitField = (min = 3, max = 20): ModuleConfigField => ({ key: "limit", label: "cfg.limit", type: "number", min, max, step: 1 });
 
@@ -47,12 +59,18 @@ export function defineModule(o: {
     defaultSize: { w, h: hh },
     minSize: { w: mw, h: mh },
     maxSize: { w: xw, h: xh },
-    configSchema: o.config ?? [],
-    defaultConfig: o.defaults ?? {},
+    configSchema: [...(o.config ?? []), ...COMMON],
+    // An option without a default of its own starts at its first choice.
+    defaultConfig: { ...Object.fromEntries((o.config ?? []).filter((f) => f.options?.length && f.type === "select").map((f) => [f.key, f.options![0].value])), ...o.defaults },
     dataDependencies: o.deps,
     render: o.render,
   };
 }
+
+/** Modules whose own presentation replaces the card chrome when not editing. */
+export const CHROMELESS = new Set(["now-playing", "spacer", "divider", "large-artwork", "compact-now-playing", "playback-controls", "playback-progress", "up-next"]);
+/** The name the user gave a module, or its own. */
+export const instanceName = (def: ModuleDefinition, config: Record<string, unknown>): string => String(config.title ?? "").trim() || moduleName(def);
 
 /** Display name honoring the active language, falling back to the English registry name. */
 export function moduleName(def: ModuleDefinition): string {
@@ -181,7 +199,7 @@ export function bindAnalytics<T = FullAnalytics>(
     try {
       const range = (ctx.instance.config.range as TimeRangePreset) || defaultRange;
       const sortBy = (ctx.instance.config.sortBy as "listenedMs" | "qualifiedPlays") || "listenedMs";
-      const a = opts.fetch ? await opts.fetch(range, sortBy) : ((await ctx.deps.history.getAnalytics(range, { sortBy, includeComparison: opts.comparison ?? false })) as unknown as T);
+      const a = opts.fetch ? await opts.fetch(range, sortBy) : ((await ctx.deps.history.getAnalytics(range, { sortBy, includeComparison: opts.comparison ?? false, filter: sourceOf(ctx) })) as unknown as T);
       if (!alive || my !== seq) return; // obsolete response
       if (opts.direct) renderData(a, root);
       else {
@@ -221,7 +239,7 @@ export function entityGrid(ctx: ModuleRenderContext, items: SpotifyEntity[], emp
     ...items.map((it) => mediaCard({
       key: it.uri,
       title: it.name || it.uri,
-      subtitle: it.subtitle,
+      subtitle: it.subtitle || t(`home.kind.${it.type}`),
       image: it.image,
       round: round || it.type === "artist",
       fallback: it.type === "artist" ? "artist" : it.type === "album" ? "album" : "playlist",
@@ -253,6 +271,16 @@ export function entityGrid(ctx: ModuleRenderContext, items: SpotifyEntity[], emp
   return grid;
 }
 
+export const VIEW_FIELD = selectField("view", "cfg.view", "cfg.view", "covers", "list");
+/** Entities as covers that fill the module, or as a list. */
+export function entityView(ctx: ModuleRenderContext, items: SpotifyEntity[], emptyMsg: string, round = false): HTMLElement {
+  if (ctx.instance.config.view !== "list" || !items.length) return entityGrid(ctx, items, emptyMsg, round);
+  return h("div", { className: "oh-list" }, ...items.map((it) => mediaRow({
+    key: it.uri, title: it.name || it.uri, subtitle: it.subtitle || t(`home.kind.${it.type}`), image: it.image, round: round || it.type === "artist", fallback: it.type === "artist" ? "artist" : it.type === "album" ? "album" : "playlist",
+    onOpen: () => openEntity(ctx, it.uri), onPlay: () => ctx.deps.platform.play(it.uri), menu: (ev) => openEntityMenu(ctx.deps, it.uri, ev),
+  })));
+}
+
 /**
  * Loads entities asynchronously with loading + error states.
  * `library: true` refreshes (silently, in place, coalesced) when the Spotify library or a playlist changes.
@@ -265,7 +293,7 @@ export function asyncEntities(
   opts: { library?: boolean } = { library: true },
 ): () => void {
   const scope = new Scope(`mod:${ctx.instance.type}`);
-  const run = liveBody(ctx, scope, async () => [entityGrid(ctx, await load(), emptyMsg, round)]);
+  const run = liveBody(ctx, scope, async () => [entityView(ctx, await load(), emptyMsg, round)]);
   if (opts.library !== false) scope.add(ctx.deps.platform.events.on("library", run));
   return () => scope.dispose();
 }

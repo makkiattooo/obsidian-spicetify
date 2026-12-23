@@ -42,9 +42,3 @@ function setIconPath(svg: SVGSVGElement, name: IconName, fill: boolean): void {
   p.setAttribute("d", d);
 }
 
-/** SVG markup string for Spicetify APIs that only accept strings (Topbar.Button). */
-export function iconMarkup(name: IconName, fill = false): string {
-  const entry = ICON_PATHS[name];
-  const d = entry ? (fill ? entry[1] : entry[0]) : "";
-  return `<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
-}

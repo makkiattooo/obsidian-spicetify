@@ -33,6 +33,7 @@ function memDb(events: ListenEvent[] = []) {
   const calls = { query: 0, entities: 0, daily: 0 };
   return {
     rows, calls, supported: true,
+    entityIdsBefore: async (acct: string, kind: string, day: string) => new Set([...entities.values()].filter((e) => e.accountHash === acct && e.kind === kind && e.dayKey < day).map((e) => e.id)),
     query: async (q: { from?: number; to?: number; accountHash?: string } = {}) => { calls.query++; return rows.filter((e) => (q.from === undefined || e.endTs >= q.from) && (q.to === undefined || e.startTs <= q.to) && (!q.accountHash || (e.accountHash ?? "default") === q.accountHash)); },
     queryDailyAggregates: async (from?: string, to?: string) => { calls.daily++; return [...daily.values()].filter((d) => (!from || d.dayKey >= from) && (!to || d.dayKey <= to)); },
     queryEntities: async (acct: string, from: string, to: string, kind?: string) => { calls.entities++; return [...entities.values()].filter((r) => r.accountHash === acct && r.dayKey >= from && r.dayKey <= to && (!kind || r.kind === kind)); },

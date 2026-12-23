@@ -2,8 +2,8 @@
  * Safe DOM builder. Text is always assigned via textContent; the only raw
  * markup ever inserted is SVG from the compiled icon registry (trusted, build-time).
  */
-type Child = Node | string | number | null | undefined | false;
-type Attrs = Record<string, string | number | boolean | null | undefined | EventListener> & {
+export type Child = Node | string | number | null | undefined | false;
+type Attrs = Record<string, string | number | boolean | null | undefined | ((e: any) => void)> & {
   class?: string;
   style?: string;
 };

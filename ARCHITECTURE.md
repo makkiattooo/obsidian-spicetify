@@ -57,3 +57,11 @@ Obsidian/
 - `src/navigation/sidebar.ts` (left Obsidian section), `src/navigation/toasts.ts` (ToastDock), `src/queue/insights.ts` (right sidebar sections).
 - Data flow: tracker -> `HistoryService` (live overlay + IndexedDB) -> subscribers (Home modules, Insights, sidebars, dock). Heavy windows go through the worker; small ones through the exact in-memory path.
 - Bundle: `scripts/build.mjs` builds the worker first and injects it with an esbuild `define`.
+
+## Phase II additions
+
+- `src/pages/`: Obsidian's own pages. `view.ts` maps a route to a page, keeps scroll positions, falls back to Spotify's page and handles a missing connection; `collection.ts`, `artist.ts`, `search.ts` and `browse.ts` draw them. Spotify's page stays mounted underneath with `display: none`.
+- `src/library/` (left library), `src/navigation/searchBox.ts` (search dropdown), `src/queue/nowPlaying.ts` (right panel sections; replaces `queue/insights.ts`).
+- `src/playback/connect.ts` and `devices.ts`: device transfer state machine and list. A device is active only when the client reports it.
+- `src/dashboard/form.ts` (module options and preview), `src/settings/editors.ts` (player and panel editors), `styles/11-pages.css`.
+- Configuration schema 8. Version 7 is migrated and left in storage.

@@ -57,3 +57,9 @@ export function heatGrid(days: DayValue[], weekStartsOn = 1): { cells: HeatCell[
   });
   return { cells, weeks: Math.floor((days.length - 1 + offset) / 7) + 1, monthStarts };
 }
+
+/** The compared period laid under the days of the current one: the first day with the first, and so on. */
+export function alignPrevious(days: DayValue[], previous: readonly { key: string; listenedMs: number; qualifiedPlays: number }[], from: number): DayValue[] {
+  const by = new Map(previous.map((d) => [d.key, d])), f = new Date(from);
+  return days.map((_, i) => { const key = keyOf(new Date(f.getFullYear(), f.getMonth(), f.getDate() + i)), v = by.get(key); return { key, listenedMs: v?.listenedMs ?? 0, qualifiedPlays: v?.qualifiedPlays ?? 0 }; });
+}

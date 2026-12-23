@@ -35,11 +35,6 @@ export function sectionOf(t: Track): QueueSection {
   return "context";
 }
 
-/** Stable per-occurrence key (uid when present, otherwise uri + position). */
-export function occurrenceKey(t: Track, position: number): string {
-  return t.uid ? `uid:${t.uid}` : `${t.uri}#${position}`;
-}
-
 export function buildQueueModel(current: Track | null, rawNext: Track[], repeatMode: number = 0): QueueModel {
   const upcoming: Track[] = [];
   let dropped = 0;

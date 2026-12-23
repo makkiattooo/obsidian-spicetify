@@ -166,19 +166,8 @@ html[data-ob-route="artist"][data-ob-artist-hdr="amoled"]:not([data-ob-scheme="l
 .main-trackList-trackListRow[aria-selected="true"] { background-color: var(--ob-surface-3); }
 .main-trackList-playingIcon, .main-trackList-rowPlayPauseButton { color: var(--ob-accent); }
 .main-trackList-indexable { scroll-behavior: auto; }
-html[data-ob-playlist-layout="compact"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackListRow img { width: 28px; height: 28px; margin-inline: 6px; }
-html[data-ob-playlist-layout="compact"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackListRow { font-size: 13px; }
-html[data-ob-playlist-layout="expanded"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackListRow img { width: 46px; height: 46px; margin: -3px; }
-html[data-ob-playlist-layout="expanded"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-rowTitle { font-size: 17px; }
-html[data-ob-playlist-layout="grid"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackListRow { box-shadow: inset 0 -1px 0 var(--ob-border-subtle), inset -1px 0 0 var(--ob-border-subtle); border-radius: 0; }
 
 /* Hidden columns: the cell, its heading and its track all go; only on playlists (column 3 of an album is the play count) */
-html[data-ob-col-album="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackList { --var1-min-width: 0px !important; --var1-max-width: 0px !important; }
-html[data-ob-col-album="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackListRowGrid > [aria-colindex="3"] { visibility: hidden; overflow: hidden; }
-html[data-ob-col-date="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackList[aria-colcount="5"] { --var2-min-width: 0px !important; --var2-max-width: 0px !important; }
-html[data-ob-col-date="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackList[aria-colcount="5"] .main-trackList-trackListRowGrid > [aria-colindex="4"] { visibility: hidden; overflow: hidden; }
-html[data-ob-col-date="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackList[aria-colcount="6"] { --var3-min-width: 0px !important; --var3-max-width: 0px !important; }
-html[data-ob-col-date="false"]:is([data-ob-route="playlist"], [data-ob-route="collection"]) .main-trackList-trackList[aria-colcount="6"] .main-trackList-trackListRowGrid > [aria-colindex="5"] { visibility: hidden; overflow: hidden; }
 
 /* ---- Light schemes: Spotify paints dark scrims over the home header and filter chips (made for dark UIs) ---- */
 html[data-ob-scheme="light"] .main-home-homeHeader { background-image: none !important; background-color: var(--ob-bg) !important; }

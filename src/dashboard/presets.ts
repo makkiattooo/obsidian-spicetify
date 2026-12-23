@@ -123,7 +123,7 @@ export function createPresetLayout(presetId: DashboardPresetId): DashboardLayout
           { id: "cus-now", type: "now-playing", x: 0, y: 0, w: 7, h: 4, config: {} },
           { id: "cus-quick", type: "quick-access", x: 7, y: 0, w: 5, h: 4, config: { limit: 0 } },
           { id: "cus-recent", type: "recently-played", x: 0, y: 4, w: 6, h: 5, config: { limit: 6 } },
-          { id: "cus-today", type: "listening-today", x: 6, y: 4, w: 6, h: 5, config: {} },
+          { id: "cus-activity", type: "listening-activity", x: 6, y: 4, w: 6, h: 5, config: { range: "7d" } },
         ],
       };
   }

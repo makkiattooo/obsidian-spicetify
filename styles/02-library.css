@@ -5,7 +5,7 @@
   min-width: 0;
   background-color: var(--ob-surface-1);
   border: 1px solid var(--ob-border);
-  border-radius: var(--ob-radius);
+  border-radius: var(--ob-r-panel);
   overflow-x: hidden;
 }
 
@@ -60,7 +60,7 @@ html[data-ob-left-icons] .ob-sb-head, html[data-ob-left-icons] .ob-sb-item { jus
 .main-yourLibraryX-listItem img {
   width: var(--ob-lib-art);
   height: var(--ob-lib-art);
-  border-radius: var(--ob-radius-sm);
+  border-radius: var(--ob-r-art);
   object-fit: cover;
 }
 
@@ -120,3 +120,53 @@ html[data-ob-hide-podcasts="true"] section[aria-label*="podcast"] {
 .main-yourLibraryX-header button[aria-label="Utwórz"], .main-yourLibraryX-header button[aria-label="Create"] {
   width: 36px; height: 36px; min-width: 36px; padding: 0 !important; border-radius: 50% !important; justify-content: center;
 }
+
+/* ---- Obsidian's library panel (src/library/panel.ts) ---- */
+html[data-ob-lib-own] .Root__nav-bar { display: flex; flex-direction: column; overflow: hidden; }
+html[data-ob-lib-own] .Root__nav-bar > :is(.main-navBar-mainNav, .LayoutResizer__resize-bar) { display: none !important; }
+html[data-ob-lib-own] .Root__nav-bar > .ob-sb { order: -1; flex: none; }
+.ob-lib { flex: 1; min-height: 0; display: flex; flex-direction: column; color: var(--ob-text); font-family: var(--ob-font); font-size: calc(13.5px * var(--ob-font-scale)); }
+.ob-lib, .ob-lib * { box-sizing: border-box; }
+.ob-lib [hidden] { display: none !important; }
+.ob-lib-head { flex: none; display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 8px; }
+.ob-lib-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 1.08em; font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.ob-lib-name { cursor: pointer; }
+.ob-lib .ob-lib-find { flex: none; margin: 0 12px 8px; height: 34px; min-width: 0; width: auto; }
+.ob-lib-chips { flex: none; display: flex; gap: 6px; padding: 0 12px 10px; overflow-x: auto; scrollbar-width: none; }
+.ob-lib-chip { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: var(--ob-r-button); background: var(--ob-surface-2); color: var(--ob-text); font: inherit; font-size: .92em; cursor: pointer; }
+.ob-lib-chip:hover { background: var(--ob-surface-3); }
+.ob-lib-chip.is-on { background: var(--ob-accent); color: var(--ob-accent-fg); }
+.ob-lib-list { flex: 1; min-height: 0; margin: 0 4px 4px 8px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: var(--ob-surface-3) transparent; overscroll-behavior: contain; }
+.ob-lib-body { position: relative; contain: layout style; }
+.ob-lib-item { position: absolute; display: flex; align-items: center; gap: 12px; padding: 0 8px; border-radius: var(--ob-r-button); cursor: pointer; outline-offset: -2px; user-select: none; }
+.ob-lib-item:hover { background: var(--ob-surface-2); }
+.ob-lib-item.is-here { background: var(--ob-surface-3); }
+.ob-lib-item.is-drop { box-shadow: inset 0 0 0 2px var(--ob-accent); }
+.ob-lib :is(button, .ob-lib-item):focus-visible { outline: 2px solid var(--ob-accent); }
+.ob-lib-art { flex: none; display: grid; place-items: center; width: var(--lib-art, 48px); height: var(--lib-art, 48px); border-radius: min(var(--ob-r-art), 10px); overflow: hidden; background: var(--ob-surface-3); color: var(--ob-subtext); }
+.ob-lib-item.is-collection .ob-lib-art { background: var(--ob-accent-soft); color: var(--ob-accent); }
+.ob-lib-item.is-artist .ob-lib-art { border-radius: 50%; }
+.ob-lib-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ob-lib-txt { flex: 1; min-width: 0; }
+.ob-lib-txt > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-lib-txt strong { font-weight: 600; }
+.ob-lib-txt small { margin-top: 2px; color: var(--ob-subtext); font-size: .9em; }
+.ob-lib-txt small svg { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; color: var(--ob-accent); }
+.ob-lib-item.is-playing strong { color: var(--ob-accent); }
+.ob-lib-play { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--ob-accent); color: var(--ob-accent-fg); cursor: pointer; opacity: 0; }
+.ob-lib-item:is(:hover, :focus-within) .ob-lib-play { opacity: 1; }
+.ob-lib.is-compact .ob-lib-art, .ob-lib.is-compact small { display: none; }
+.ob-lib.is-compact .ob-lib-play { width: 26px; height: 26px; }
+.ob-lib.is-artwork .ob-lib-item { flex-direction: column; align-items: stretch; gap: 6px; padding: 0; }
+.ob-lib.is-artwork .ob-lib-item:is(:hover, .is-here) { background: none; }
+.ob-lib.is-artwork .ob-lib-art { width: 100%; height: auto; aspect-ratio: 1; }
+.ob-lib.is-artwork .is-here .ob-lib-art { outline: 2px solid var(--ob-accent); outline-offset: -2px; }
+.ob-lib.is-artwork small { font-size: .84em; }
+.ob-lib.is-artwork .ob-lib-play { position: absolute; right: 6px; bottom: 48px; }
+.ob-lib.is-rail .ob-lib-head { flex-direction: column; height: auto; padding: 4px 0; }
+.ob-lib.is-rail .ob-lib-list { margin: 0; scrollbar-width: none; scrollbar-gutter: auto; }
+.ob-lib.is-rail .ob-lib-item { justify-content: center; padding: 0; margin-inline: 8px; }
+.ob-lib.is-rail .ob-lib-art { width: 46px; height: 46px; }
+.ob-lib.is-rail :is(.ob-lib-txt, .ob-lib-play) { display: none; }
+.ob-lib.is-rail .ob-lib-item.is-playing .ob-lib-art { box-shadow: 0 0 0 2px var(--ob-accent); }
+.ob-lib-note { display: grid; gap: 12px; justify-items: center; padding: 32px 16px; color: var(--ob-subtext); text-align: center; }

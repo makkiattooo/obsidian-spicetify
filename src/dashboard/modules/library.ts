@@ -1,41 +1,48 @@
-/**
- * Library modules (10): quick-access, pinned-albums, pinned-artists, pinned-playlists, liked-songs,
- * recently-played, recently-added, favorite-collections, my-pins, custom-shortcuts.
- */
+/** Library modules: everything the user keeps in Spotify, pins of their own and links they chose. */
 import { replace, h } from "../../core/dom.ts";
 import { Scope } from "../../core/lifecycle.ts";
-import { t } from "../../i18n/index.ts";
+import { locale, t, tp } from "../../i18n/index.ts";
 import { fmtClock } from "../../core/format.ts";
 import type { ModuleDefinition, ModuleRenderContext } from "../types.ts";
 import type { Track } from "../../platform/track.ts";
-import { emptyBlock, mediaCard, mediaRow } from "../kit.ts";
+import { emptyBlock, mediaCard, mediaRow, statTile } from "../kit.ts";
 import { morph } from "../morph.ts";
 import { openEntityMenu } from "../../components/entityMenu.ts";
-import { artistNames, asyncEntities, defineModule, limitField, liveBody, openEntity } from "./shared.ts";
+import { LIB_SORTS, arrange, toLibItem, type LibItem, type LibSort } from "../../library/model.ts";
+import { loadCollection } from "../../pages/source.ts";
+import { VIEW_FIELD, artistNames, asyncEntities, chosen, defineModule, flag, limitField, liveBody, multiField, openEntity, selectField } from "./shared.ts";
 
-function entityModule(type: string, name: string, icon: ModuleDefinition["icon"], kind: "all" | "playlists" | "albums" | "artists", pinnedOnly: boolean, size: [number, number], emptyKey: string): ModuleDefinition {
+const KINDS = ["playlist", "album", "artist", "show"] as const;
+type LibKind = (typeof KINDS)[number];
+/** Library entries of the given kinds. Pinned entries lead unless the module asks for pinned ones only or for the newest. */
+function entityModule(type: string, name: string, icon: ModuleDefinition["icon"], kinds: LibKind[], o: { pinned?: boolean; sort?: LibSort; size: [number, number]; empty: string }): ModuleDefinition {
+  const many = kinds.length > 1;
   return defineModule({
-    type, category: "library", pattern: "media", name, icon, size: [size[0], size[1], 3, 2, 12, 6], config: [limitField(0, 48)], defaults: { limit: 0 }, deps: ["library"],
+    type, category: "library", pattern: "media", name, icon, size: [...o.size, 2, 2, 12, 8],
+    config: [...(many ? [multiField("kinds", "cfg.kinds", "cfg.kind", ...kinds)] : []), VIEW_FIELD, ...(o.pinned || o.sort === "added" ? [] : [selectField("sort", "cfg.sort", "lib.sort", ...LIB_SORTS)]), flag("showSub"), limitField(0, 48)],
+    defaults: { limit: 0, view: "covers", showSub: true, ...(many ? { kinds: [...kinds] } : {}), ...(o.pinned || o.sort === "added" ? {} : { sort: o.sort ?? "recent" }) }, deps: ["library"],
     render(ctx) {
-      const limit = Number(ctx.instance.config.limit) || 24; // 0 = fit the available space
+      const c = ctx.instance.config, limit = Number(c.limit) || 24; // 0 = fit the available space
       return asyncEntities(ctx, async () => {
-        const items = await ctx.deps.platform.libraryItems(kind, Math.max(limit * 2, 24));
-        const filtered = pinnedOnly ? items.filter((i) => i.pinned) : items;
-        return (filtered.length ? filtered : pinnedOnly ? [] : items).slice(0, limit);
-      }, t(emptyKey));
+        const want = many ? chosen(ctx, "kinds", kinds) : kinds;
+        const all = (await ctx.deps.platform.libraryRaw()).map(toLibItem).filter((i): i is LibItem => !!i && want.includes(i.type as LibKind) && (!o.pinned || i.pinned));
+        const list = o.sort === "added" ? all.filter((i) => i.added).sort((x, y) => y.added - x.added) : arrange(all, { tab: "all", text: "", sort: (c.sort as LibSort) || "recent", hidePodcasts: false });
+        return list.slice(0, limit).map((i) => ({ uri: i.uri, type: i.type, name: i.name, image: i.image, subtitle: c.showSub === false ? "" : i.by || t(`home.kind.${i.type}`) }));
+      }, t(o.empty));
     },
   });
 }
 
 function trackList(ctx: ModuleRenderContext, tracks: Track[], limit: number): HTMLElement {
-  const p = ctx.deps.platform;
-  return h("div", { className: "oh-list" }, ...tracks.slice(0, limit).map((tr) =>
-    mediaRow({ key: tr.uri, title: tr.title, subtitle: artistNames(tr), trailing: tr.durationMs ? fmtClock(tr.durationMs) : undefined, image: tr.image || p.trackImage(tr.uri), onOpen: () => p.play(tr.uri), onPlay: () => p.play(tr.uri), menu: (ev) => openEntityMenu(ctx.deps, tr.uri, ev, tr) })));
+  const p = ctx.deps.platform, c = ctx.instance.config, list = tracks.slice(0, limit);
+  const common = (tr: Track) => ({ key: tr.uri, title: tr.title, subtitle: artistNames(tr), image: tr.image || p.trackImage(tr.uri), onOpen: () => p.play(tr.uri), onPlay: () => p.play(tr.uri), menu: (ev: MouseEvent) => openEntityMenu(ctx.deps, tr.uri, ev, tr) });
+  if (c.view === "covers") return h("div", { className: "oh-media-grid" }, ...list.map((tr) => mediaCard(common(tr))));
+  return h("div", { className: "oh-list" }, ...list.map((tr, i) => mediaRow({ ...common(tr), rank: c.showRank ? i + 1 : undefined, trailing: c.showDuration !== false && tr.durationMs ? fmtClock(tr.durationMs) : undefined })));
 }
 
 function trackModule(type: string, name: string, icon: ModuleDefinition["icon"], deps: ModuleDefinition["dataDependencies"], load: (ctx: ModuleRenderContext, limit: number) => Promise<Track[]>, emptyKey: string, redraw: "recorded" | null, onSong = false): ModuleDefinition {
   return defineModule({
-    type, category: "library", pattern: "tracks", name, icon, size: [6, 4, 3, 2, 12, 8], config: [limitField(3, 25)], defaults: { limit: 6 }, deps,
+    type, category: "library", pattern: "tracks", name, icon, size: [6, 4, 3, 2, 12, 8], config: [selectField("view", "cfg.view", "cfg.view", "list", "covers"), flag("showRank"), flag("showDuration"), limitField(3, 50)], defaults: { limit: 6, view: "list", showRank: false, showDuration: true }, deps,
     render(ctx) {
       const scope = new Scope(`mod:${type}`);
       const limit = Number(ctx.instance.config.limit) || 6;
@@ -53,11 +60,12 @@ function trackModule(type: string, name: string, icon: ModuleDefinition["icon"],
 }
 
 export const LIBRARY_MODULES: ModuleDefinition[] = [
-  entityModule("quick-access", "Quick Access", "homePage", "all", false, [12, 3], "home.mod.noLibrary"),
-  entityModule("pinned-albums", "Pinned Albums", "album", "albums", true, [6, 3], "home.mod.noPinned"),
-  entityModule("pinned-artists", "Pinned Artists", "artist", "artists", true, [6, 3], "home.mod.noPinned"),
-  entityModule("pinned-playlists", "Pinned Playlists", "playlist", "playlists", true, [6, 3], "home.mod.noPinned"),
-  entityModule("favorite-collections", "Favorite Collections", "library", "playlists", false, [6, 3], "home.mod.noLibrary"),
+  entityModule("quick-access", "Quick Access", "homePage", [...KINDS], { size: [12, 3], empty: "home.mod.noLibrary" }),
+  entityModule("pinned-albums", "Pinned Albums", "album", ["album"], { pinned: true, size: [6, 3], empty: "home.mod.noPinned" }),
+  entityModule("pinned-artists", "Pinned Artists", "artist", ["artist"], { pinned: true, size: [6, 3], empty: "home.mod.noPinned" }),
+  entityModule("pinned-playlists", "Pinned Playlists", "playlist", ["playlist"], { pinned: true, size: [6, 3], empty: "home.mod.noPinned" }),
+  entityModule("favorite-collections", "Playlists", "library", ["playlist"], { size: [6, 3], empty: "home.mod.noLibrary" }),
+  entityModule("recently-added", "Recently Added", "add", ["playlist", "album", "artist", "show"], { sort: "added", size: [6, 4], empty: "home.mod.noRecentAdded" }),
 
   trackModule("liked-songs", "Liked Songs", "favorite", ["library"], (ctx, n) => ctx.deps.platform.likedTracks(n), "home.mod.noLiked", null),
   trackModule("recently-played", "Recently Played", "history", ["library", "history"], async (ctx, n) => {
@@ -68,7 +76,38 @@ export const LIBRARY_MODULES: ModuleDefinition[] = [
     if (!local.length && failed) throw failed;
     return local.map((ev) => ({ uri: ev.uri, id: ev.uri.split(":").pop() ?? "", title: ev.title, artists: ev.artists, album: "", albumUri: "", image: "", durationMs: 0, isLocal: false, isEpisode: false }) as Track);
   }, "home.mod.noRecent", "recorded", true),
-  trackModule("recently-added", "Recently Added", "add", ["library"], (ctx, n) => ctx.deps.platform.likedTracks(n), "home.mod.noRecentAdded", null),
+  defineModule({
+    type: "playlist-tracks", category: "library", pattern: "tracks", name: "Playlist Contents", icon: "playlist", size: [6, 4, 3, 2, 12, 10],
+    config: [{ key: "uri", label: "cfg.playlist", type: "select", load: async (deps) => (await deps.platform.libraryItems("playlists", 200)).map((x) => ({ value: x.uri, label: x.name })) }, selectField("order", "cfg.order", "cfg.order", "original", "newest", "random"), selectField("view", "cfg.view", "cfg.view", "list", "covers"), flag("showRank"), flag("showDuration"), limitField(3, 50)],
+    defaults: { uri: "", order: "original", view: "list", showRank: false, showDuration: true, limit: 8 }, deps: ["library"],
+    render(ctx) {
+      const uri = String(ctx.instance.config.uri ?? ""), p = ctx.deps.platform;
+      if (!/^spotify:playlist:[A-Za-z0-9]+$/.test(uri)) { replace(ctx.container, emptyBlock(t("home.mod.choosePlaylist"), "playlist")); return; }
+      const scope = new Scope("mod:playlist-tracks"), limit = Number(ctx.instance.config.limit) || 8, order = ctx.instance.config.order, dice = new Map<string, number>();
+      const run = liveBody(ctx, scope, async () => {
+        const c = await p.remote.get(`home-list:${uri}`, 5 * 60_000, () => loadCollection("playlist", uri, p, ""));
+        if (!c?.rows.length) return [emptyBlock(t("home.mod.playlistEmpty"), "playlist")];
+        const rows = [...c.rows], roll = (u: string) => dice.get(u) ?? dice.set(u, Math.random()).get(u)!; // the draw stays put through refreshes
+        if (order === "newest") rows.sort((x, y) => (y.addedAt ?? 0) - (x.addedAt ?? 0));
+        else if (order === "random") rows.sort((x, y) => roll(x.uri) - roll(y.uri));
+        return [h("button", { className: "oh-btn oh-btn-ghost oh-list-head", type: "button", "data-key": "head", onClick: () => openEntity(ctx, uri) }, `${c.name} · ${tp("home.unit.tracks", c.total)}`), trackList(ctx, rows, limit)];
+      }, 5);
+      scope.add(p.events.on("library", () => { p.remote.invalidate(`home-list:${uri}`); run(); }));
+      return () => scope.dispose();
+    },
+  }),
+  defineModule({
+    type: "library-stats", category: "library", pattern: "stats", name: "Library in Numbers", icon: "library", size: [6, 2, 3, 2, 12, 3], deps: ["library"],
+    render(ctx) {
+      const scope = new Scope("mod:library-stats"), p = ctx.deps.platform;
+      const run = liveBody(ctx, scope, async () => {
+        const all = (await p.libraryRaw(5000)).map(toLibItem).filter((i): i is LibItem => !!i), n = (k: string) => new Intl.NumberFormat(locale()).format(all.filter((i) => i.type === k).length);
+        return [h("div", { className: "oh-stat-grid" }, ...KINDS.map((k) => statTile({ label: t(`cfg.kind.${k}`), value: n(k) })))];
+      });
+      scope.add(p.events.on("library", run));
+      return () => scope.dispose();
+    },
+  }),
 
   defineModule({
     type: "my-pins", category: "library", pattern: "media", name: "My Pins", icon: "pin",

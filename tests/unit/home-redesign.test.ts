@@ -33,12 +33,6 @@ describe("Home redesign regressions (6.1.0-beta.2)", () => {
     assert.ok(/z-index: 100000/.test(c));
   });
 
-  it("legacy bar chart collapse is fixed: Insights bar containers have an explicit height", () => {
-    const c = css("09-insights.css");
-    assert.ok(/\.ob-mod-bars \{[^}]*height: 120px/.test(c));
-    assert.ok(!/\.ob-mod-bars \{[^}]*min-height/.test(c));
-  });
-
   it("chart helpers: nice axis maximum, non-overlapping labels, localized date labels", () => {
     assert.equal(niceMax(0), 1);
     assert.equal(niceMax(7), 10);
@@ -53,9 +47,9 @@ describe("Home redesign regressions (6.1.0-beta.2)", () => {
     assert.equal(formatAxisLabel("custom"), "custom");
   });
 
-  it("every one of the 50 modules has a localized name in all 15 languages", () => {
+  it("every one of the 57 modules has a localized name in all 15 languages", () => {
     const reg = createDefaultRegistry();
-    assert.equal(reg.all().length, 50);
+    assert.equal(reg.all().length, 57);
     for (const def of reg.all()) {
       assert.ok(def.nameKey, `${def.type} has no nameKey`);
       assert.ok(def.pattern, `${def.type} has no presentation pattern`);
@@ -133,7 +127,7 @@ describe("Home redesign regressions (6.1.0-beta.2)", () => {
       assert.ok(readFileSync(join(root, f), "utf8").includes("followProgress("), `${f} uses the shared follower`);
   });
 
-  it("all 50 modules have an INDIVIDUAL localized description in every language (no generic reuse, no English substitute)", () => {
+  it("all 57 modules have an INDIVIDUAL localized description in every language (no generic reuse, no English substitute)", () => {
     const reg = createDefaultRegistry();
     for (const loc of SUPPORTED_LOCALES) {
       const d = DICTS[loc] as Record<string, string>;
@@ -158,10 +152,10 @@ describe("Home redesign regressions (6.1.0-beta.2)", () => {
   it("sidebar and Now Playing section configuration validates, keeps order and never drops sections", () => {
     const d = validateConfig({});
     assert.equal(d.sidebarSection.enabled, true);
-    assert.deepEqual(d.nowPlayingSections.map((x) => x.id), ["track", "artist", "artistTracks", "session", "activity"]);
-    const c = validateConfig({ nowPlayingSections: [{ id: "activity", enabled: true }, { id: "bogus", enabled: true }, { id: "track", enabled: false, collapsed: true }, { id: "activity" }], sidebarSection: { enabled: false, stats: "no", streak: false } });
-    assert.deepEqual(c.nowPlayingSections.map((x) => x.id), ["activity", "track", "artist", "artistTracks", "session"]);
-    assert.equal(c.nowPlayingSections.find((x) => x.id === "track")?.enabled, false);
+    assert.deepEqual(d.centerSections.map((x) => x.id), ["artwork", "title", "artist", "album", "next", "bio"]);
+    const c = validateConfig({ centerSections: [{ id: "bio", on: true }, { id: "bogus", on: true }, { id: "title", on: false }, { id: "bio" }], sidebarSection: { enabled: false, stats: "no", streak: false } });
+    assert.deepEqual(c.centerSections.map((x) => x.id), ["bio", "title", "artwork", "artist", "album", "next"]);
+    assert.equal(c.centerSections.find((x) => x.id === "title")?.on, false);
     assert.equal(c.sidebarSection.enabled, false);
     assert.equal(c.sidebarSection.stats, DEFAULT_CONFIG_SIDEBAR_STATS);
     assert.equal(c.sidebarSection.streak, false);

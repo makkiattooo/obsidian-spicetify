@@ -19,12 +19,16 @@ export type DataDependency = "playback" | "queue" | "lyrics" | "history" | "libr
 export interface ModuleConfigField {
   key: string;
   label: string;
-  type: "boolean" | "number" | "select" | "text" | "uri-list";
+  type: "boolean" | "number" | "select" | "multi" | "text" | "uri-list";
   min?: number;
   max?: number;
   step?: number;
   options?: { value: string; label: string }[];
+  /** Choices only Spotify knows (names are shown as they are). */
+  load?: (deps: DashboardRuntimeDeps) => Promise<{ value: string; label: string }[]>;
   placeholder?: string;
+  /** Offered by every module: title and surface. */
+  common?: boolean;
 }
 
 export interface GridRect {

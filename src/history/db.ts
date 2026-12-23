@@ -342,6 +342,16 @@ export class HistoryDB {
     });
   }
 
+  /** Ids of everything of one kind recorded before a day: what counts as already known. Reads keys only. */
+  async entityIdsBefore(acct: string, kind: EntityAgg["kind"], day: string): Promise<Set<string>> {
+    const db = await this.open(), lo = `${acct}|${kind}|`;
+    return new Promise((resolve, reject) => {
+      const req = db.transaction(STORE_ENTITY, "readonly").objectStore(STORE_ENTITY).getAllKeys(IDBKeyRange.bound(lo, `${lo}${day}|`, false, true));
+      req.onsuccess = () => resolve(new Set((req.result as string[]).map((k) => k.slice(lo.length + 11))));
+      req.onerror = () => reject(req.error);
+    });
+  }
+
   /** Per-day entity rows of one kind between two day keys (inclusive): the read side of the incremental aggregates. One batched getAll over a contiguous key range. */
   async queryEntities(acct: string, fromDay: string, toDay: string, kind: EntityAgg["kind"]): Promise<EntityAgg[]> {
     const db = await this.open();

@@ -47,7 +47,7 @@ export class ThemeEngine {
   }
 
   extractArtworkColor(url: string, cfg: Config, onDone: (hex: string | null) => void): void {
-    const needed = cfg.preset === "Dynamic" || cfg.dynamicAccent || cfg.ambientArtwork || cfg.cinematicBg === "ambient";
+    const needed = cfg.preset === "Dynamic" || cfg.dynamicAccent || cfg.ambientArtwork || cfg.cine.bg === "ambient" || cfg.cine.bg === "gradient";
     if (!url || !needed || cfg.performanceMode === "maximum") {
       this.dynamicHex = null;
       onDone(null);
@@ -122,8 +122,6 @@ export class ThemeEngine {
 
     const ambientHex = !perfMax && cfg.ambientArtwork && this.dynamicHex ? this.dynamicHex : accent;
     const ambientRgb = hexToRgb(ambientHex);
-    const bgRgb = hexToRgb(p.bg);
-    const s1Rgb = hexToRgb(p.surface1);
 
     const text = cfg.textContrast === "high" ? (p.bg === "#f4f6f9" ? "#000000" : "#ffffff") : cfg.textContrast === "soft" ? mix(p.text, p.subtext, 0.25) : p.text;
     const subtext = cfg.textContrast === "high" ? mix(p.subtext, text, 0.35) : p.subtext;
@@ -138,9 +136,7 @@ export class ThemeEngine {
 
     const vars: Record<string, string> = {
       "--ob-bg": p.bg,
-      "--ob-bg-rgb": `${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}`,
       "--ob-surface-1": p.surface1,
-      "--ob-surface-1-rgb": `${s1Rgb.r}, ${s1Rgb.g}, ${s1Rgb.b}`,
       "--ob-surface-2": p.surface2,
       "--ob-surface-3": p.surface3,
       "--ob-text": text,
@@ -155,9 +151,14 @@ export class ThemeEngine {
       "--ob-border": cfg.borders ? p.border : "transparent",
       "--ob-border-subtle": p.border,
       "--ob-border-strong": mix(p.border, text, 0.14),
-      "--ob-radius": `${cfg.radius}px`,
-      "--ob-radius-sm": `${Math.max(4, Math.round(cfg.radius * 0.6))}px`,
-      "--ob-radius-lg": `${Math.min(20, Math.round(cfg.radius * 1.4))}px`,
+      "--ob-r-panel": `${cfg.radii.panel}px`,
+      "--ob-r-card": `${cfg.radii.card}px`,
+      "--ob-r-button": `${cfg.radii.button}px`,
+      "--ob-r-art": `${cfg.radii.artwork}px`,
+      "--ob-r-float": `${cfg.radii.floating}px`,
+      "--ob-gap": `${cfg.panelGap}px`,
+      "--ob-dock-r": `${cfg.dockRadius < 0 ? cfg.radii.panel : cfg.dockRadius}px`,
+      "--ob-dock-alpha": `${cfg.dockOpacity}`,
       "--ob-font": cfg.fontFamily ? `"${cfg.fontFamily}", ${cfg.fontFamily === "Cascadia Code" ? CASCADIA_FALLBACK : FONT_STACKS.system}` : cfg.typography === "custom" && cfg.customFont ? `"${cfg.customFont}", ${FONT_STACKS.system}` : FONT_STACKS[cfg.typography === "custom" ? "system" : cfg.typography],
       "--ob-focus-dim": `${cfg.focusDim}`,
       "--ob-center-art-max": `${cfg.centerArtMax}px`,
@@ -167,15 +168,6 @@ export class ThemeEngine {
       "--ob-dock-height": `${cfg.dockHeight}px`,
       "--ob-dock-art": `${cfg.dockArtwork}px`,
       "--ob-center-lyrics-size": `${cfg.centerLyricsSize}px`,
-      "--ob-cine-font": `${cfg.cinematicFontSize}px`,
-      "--ob-cine-art": `${cfg.cinematicArtSize}px`,
-      "--ob-cine-island-alpha": `${cfg.cinematicIslandOpacity}`,
-      "--ob-cine-clock-size": `${cfg.cinematicClockSize}px`,
-      "--ob-cine-lh": `${cfg.cinematicLineHeight}`,
-      "--ob-cine-inactive": `${cfg.cinematicInactiveOpacity}`,
-      "--ob-cine-static": cfg.cinematicStaticColor,
-      "--ob-cine-brightness": `${cfg.cinematicBrightness}`,
-      "--ob-cine-blur": `${cfg.cinematicBlur}px`,
       "--ob-dur-fast": durFast,
       "--ob-dur-norm": durNorm,
       "--ob-dur-slow": durSlow,
@@ -214,22 +206,20 @@ export class ThemeEngine {
     setAttr(root, "data-ob-artist-hdr", cfg.artistHeader);
     setAttr(root, "data-ob-album-hdr", cfg.albumHeader);
     setAttr(root, "data-ob-playlist-hdr", cfg.playlistHeader);
-    setAttr(root, "data-ob-playlist-layout", cfg.playlistLayout);
-    setAttr(root, "data-ob-col-album", cfg.showAlbumColumn ? "true" : "false");
-    setAttr(root, "data-ob-col-date", cfg.showDateAddedColumn ? "true" : "false");
-    setAttr(root, "data-ob-cine-island", cfg.cinematicIslandStyle);
     setAttr(root, "data-ob-fullh", cfg.sidebarFullHeight);
     setManagedCss("ob-font-css", cfg.fontCssUrl);
-    setAttr(root, "data-ob-cine-artist", cfg.cinematicShowArtist ? "true" : "false");
     setAttr(root, "data-ob-scheme", luminance(p.bg) > 0.5 ? "light" : "dark");
     setAttr(root, "data-ob-font-global", cfg.fontEverywhere && (cfg.fontFamily !== "" || cfg.typography !== "system") ? "true" : "false");
     setAttr(root, "data-ob-focus", cfg.focusHide);
     setAttr(root, "data-ob-dock", cfg.dockEnabled ? cfg.dockLayout : "native");
+    setAttr(root, "data-ob-dock-mode", cfg.dockEnabled ? cfg.dockMode : "floating");
+    setAttr(root, "data-ob-dock-bg", cfg.dockBackground);
+    setAttr(root, "data-ob-dock-vol", cfg.dockVolume);
     setAttr(root, "data-ob-progress", cfg.progressStyle);
     setAttr(root, "data-ob-center", cfg.centerEnabled ? "true" : "false");
+    setAttr(root, "data-ob-ambient", cfg.ambientArtwork && !perfMax && this.dynamicHex ? "true" : "false");
     setAttr(root, "data-ob-focus-ring", cfg.focusRing);
     setAttr(root, "data-ob-scrollbar", cfg.scrollbarStyle);
-    setAttr(root, "data-ob-ambient", cfg.ambientArtwork && !perfMax ? "true" : "false");
   }
 
   /** Removes all inline CSS variables, data-ob-* attributes, and managed font links applied to :root. */
@@ -250,7 +240,7 @@ export class ThemeEngine {
       "data-ob-hide-podcasts", "data-ob-artist-hdr", "data-ob-album-hdr", "data-ob-playlist-hdr",
       "data-ob-playlist-layout", "data-ob-col-album", "data-ob-col-date", "data-ob-cine-island",
       "data-ob-fullh", "data-ob-cine-artist", "data-ob-scheme", "data-ob-font-global",
-      "data-ob-focus", "data-ob-dock", "data-ob-progress", "data-ob-center", "data-ob-focus-ring",
+      "data-ob-focus", "data-ob-dock", "data-ob-dock-mode", "data-ob-dock-bg", "data-ob-dock-vol", "data-ob-progress", "data-ob-center", "data-ob-focus-ring",
       "data-ob-scrollbar", "data-ob-ambient",
     ];
     for (const a of attrs) root.removeAttribute(a);

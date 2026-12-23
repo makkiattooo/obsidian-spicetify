@@ -60,16 +60,16 @@ ok(!/\beval\s*\(|new Function\s*\(/.test(js), "theme.js uses no eval/new Functio
 
 // 6. private data in tracked files
 let tracked = [];
-try { tracked = execSync("git ls-files", { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean); } catch { /* not a git checkout */ }
+try { tracked = execSync("git ls-files -co --exclude-standard", { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean); } catch { /* not a git checkout */ }
 const SKIP = /^(package-lock\.json|fonts\/|theme\.js|user\.css|scripts\/verify\.mjs)/;
 const PRIVATE = [/mikol/i, /makkiatto006|@gmail\.com/i, /C:\\Users\\/i, /C:\/Users\//i, /AppData[\\/]Roaming/i];
 let leaks = 0;
 for (const f of tracked) {
-  if (SKIP.test(f) || /\.(png|jpg|woff2|zip)$/i.test(f)) continue;
+  if (SKIP.test(f) || /\.(png|jpg|woff2|zip)$/i.test(f) || !existsSync(join(root, f))) continue;
   const t = readFileSync(join(root, f), "utf8");
   for (const re of PRIVATE) if (re.test(t)) { leaks++; console.log(`  LEAK ${f}: ${re}`); }
 }
-ok(leaks === 0, "no personal paths/e-mail/usernames in tracked source and docs");
+ok(leaks === 0, "no personal paths/e-mail/usernames in source and docs");
 
 console.log(failures.length ? `\n${failures.length} FAILED:\n - ${failures.join("\n - ")}` : "\nAll release checks passed.");
 process.exit(failures.length ? 1 : 0);

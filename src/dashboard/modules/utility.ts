@@ -4,7 +4,14 @@ import { Scope } from "../../core/lifecycle.ts";
 import { fmtDuration } from "../../core/format.ts";
 import { locale, t } from "../../i18n/index.ts";
 import type { ModuleDefinition } from "../types.ts";
-import { defineModule, refreshPaused } from "./shared.ts";
+import { defineModule, flag, refreshPaused, selectField } from "./shared.ts";
+
+/** ISO 8601 week number. */
+export function isoWeek(d: Date): number {
+  const x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  x.setUTCDate(x.getUTCDate() + 4 - (x.getUTCDay() || 7));
+  return Math.ceil(((x.getTime() - Date.UTC(x.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7);
+}
 
 const APP_START = Date.now();
 
@@ -22,20 +29,25 @@ export const UTILITY_MODULES: ModuleDefinition[] = [
         setText(timeEl, now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: ctx.instance.config.showSeconds ? "2-digit" : undefined, hour12: ctx.instance.config.format === "12h" }));
         setText(dateEl, ctx.instance.config.showDate !== false ? now.toLocaleDateString(locale(), { weekday: "long", month: "long", day: "numeric" }) : "");
       };
-      tick(); scope.interval(tick, 1000);
+      tick(); scope.interval(() => { if (!refreshPaused()) tick(); }, 1000);
+      if (typeof document !== "undefined") { scope.on(document, "oh-resume", tick); scope.on(document, "visibilitychange", tick); }
       return () => scope.dispose();
     },
   }),
   defineModule({
     type: "date", category: "utility", pattern: "timer", name: "Date", icon: "calendar", size: [3, 2, 2, 1, 6, 3], deps: ["clock"],
+    config: [flag("showYear"), flag("showWeek")], defaults: { showYear: true, showWeek: false },
     render(ctx) {
-      const scope = new Scope("mod:date");
+      const scope = new Scope("mod:date"), c = ctx.instance.config;
       const day = h("span", { className: "oh-timer-value" }), rest = h("span", { className: "oh-muted" });
       replace(ctx.container, h("div", { className: "oh-timer" }, day, rest));
       const draw = () => {
         const d = new Date();
         setText(day, d.toLocaleDateString(locale(), { day: "numeric", month: "long" }));
-        setText(rest, d.toLocaleDateString(locale(), { weekday: "long", year: "numeric" }));
+        const parts = [d.toLocaleDateString(locale(), { weekday: "long" })];
+        if (c.showYear !== false) parts.push(String(d.getFullYear()));
+        if (c.showWeek) parts.push(t("cfg.weekNo", { n: isoWeek(d) }));
+        setText(rest, parts.join(" · "));
       };
       draw();
       scope.interval(draw, 30_000); // rolls over at midnight and after the computer wakes up
@@ -63,12 +75,12 @@ export const UTILITY_MODULES: ModuleDefinition[] = [
   }),
   defineModule({
     type: "configurable-text", category: "utility", pattern: "utility", name: "Configurable Text", icon: "typography", size: [4, 2, 2, 1, 12, 4],
-    config: [{ key: "heading", label: "cfg.heading", type: "text", placeholder: "" }, { key: "body", label: "cfg.body", type: "text", placeholder: "" }],
-    defaults: { heading: "", body: "" }, deps: [],
+    config: [{ key: "heading", label: "cfg.heading", type: "text", placeholder: "" }, { key: "body", label: "cfg.body", type: "text", placeholder: "" }, selectField("align", "cfg.align", "cfg.align", "start", "center")],
+    defaults: { heading: "", body: "", align: "start" }, deps: [],
     render(ctx) {
       const heading = String(ctx.instance.config.heading ?? ""), body = String(ctx.instance.config.body ?? "");
       if (!heading && !body) { replace(ctx.container, h("p", { className: "oh-muted" }, t("home.mod.textEmpty"))); return; }
-      replace(ctx.container, h("div", { className: "oh-note" }, heading ? h("h4", {}, heading) : null, body ? h("p", {}, body) : null));
+      replace(ctx.container, h("div", { className: `oh-note${ctx.instance.config.align === "center" ? " is-center" : ""}` }, heading ? h("h4", {}, heading) : null, body ? h("p", {}, body) : null));
     },
   }),
   defineModule({

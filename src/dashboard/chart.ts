@@ -11,6 +11,8 @@ export interface ChartPoint {
   key: string; // YYYY-MM-DD | YYYY-Www | YYYY-MM | free label
   value: number;
   detail?: string;
+  /** The same point of the compared period: a dashed line behind the data. */
+  compare?: number;
 }
 
 export interface ChartOptions {
@@ -120,7 +122,7 @@ export function mountChart(host: HTMLElement, initial: ChartPoint[], opts: Chart
     const W = Math.floor(wrap.clientWidth);
     const H = Math.floor(wrap.clientHeight);
     if (W < 40 || H < 40) return null; // container not laid out yet; the observer re-fires when it is
-    const maxV = (opts.niceMax ?? niceMax)(points.reduce((m, p) => Math.max(m, p.value), 0));
+    const maxV = (opts.niceMax ?? niceMax)(points.reduce((m, p) => Math.max(m, p.value, p.compare ?? 0), 0));
     const ticks = [0, 1, 2, 3].map((i) => opts.formatValue((maxV / 3) * i));
     // Room for the longest label: a cut-off "1 h 30 min" reads as "30 min", which is a wrong value and not a cosmetic flaw.
     const padL = Math.max(40, Math.min(W * 0.4, Math.ceil(Math.max(...ticks.map((x) => x.length)) * 6.6) + 12)), padR = 8, padT = 10, padB = 24;
@@ -155,6 +157,7 @@ export function mountChart(host: HTMLElement, initial: ChartPoint[], opts: Chart
       const pts = points.map((p, i) => [xAt(i), yAt(p.value)] as const);
       const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
       s.append(svgEl("path", { d: `${line} L${xAt(n - 1).toFixed(1)} ${padT + ih} L${xAt(0).toFixed(1)} ${padT + ih} Z`, class: "oh-chart-area" }));
+      if (points.some((p) => p.compare !== undefined)) s.append(svgEl("path", { d: points.map((p, i) => `${i ? "L" : "M"}${xAt(i).toFixed(1)} ${yAt(p.compare ?? 0).toFixed(1)}`).join(" "), class: "oh-chart-compare", fill: "none" }));
       s.append(svgEl("path", { d: line, class: "oh-chart-line", fill: "none" }));
     }
     s.append(svgEl("line", { y1: padT, y2: padT + ih, class: "oh-chart-guide", visibility: "hidden" }), svgEl("circle", { r: 4, class: "oh-chart-dot", visibility: "hidden" }));

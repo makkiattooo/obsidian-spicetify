@@ -1,46 +1,43 @@
 /*
- * Obsidian 5.1.1 Playback Dock — Balanced Single-Row Architecture.
- * Order: Artwork | Metadata | Save | Transport | Balanced Timeline | Usable Vol | Utilities
+ * Player bar. The native container is only a grid cell: it has no surface, margin or padding of its own, because the one it brings
+ * along painted a full-width band under the panels. The bar is as wide as the panels and keeps the same gap (--ob-gap).
  */
+html .Root__now-playing-bar.Root__now-playing-bar { position: relative; margin: 0; padding: 0; background: none; min-width: 0; }
 
-html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-container {
-  position: relative;
-}
-html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-nowPlayingBar {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
+.ob-dock-host { container: ob-dock / inline-size; }
 .ob-dock {
   position: relative;
   z-index: var(--ob-z-dock);
+  isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(300px, 640px) minmax(200px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 38%) minmax(0, 1fr);
+  grid-template-areas: "track transport tools" "track timeline tools";
+  grid-template-rows: auto auto;
+  align-content: center;
   align-items: center;
   column-gap: var(--ob-s5);
+  row-gap: 3px;
   height: var(--ob-dock-height);
-  /* a rounded block that floats above the window edge, like the panels above it */
-  margin: 0 var(--ob-s2) var(--ob-s2);
-  width: calc(100% - var(--ob-s2) * 2);
-  padding: 6px var(--ob-s4);
+  padding: 0 var(--ob-s4);
   background-color: var(--ob-surface-1);
-  border: 1px solid var(--ob-border-subtle);
-  border-radius: var(--ob-radius);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--ob-border);
+  border-radius: var(--ob-dock-r);
   box-sizing: border-box;
   user-select: none;
 }
+.ob-dock-track { grid-area: track; }
+.ob-dock-transport { grid-area: transport; justify-self: center; }
+.ob-dock-timeline { grid-area: timeline; }
+.ob-dock-end { grid-area: tools; justify-self: end; display: flex; align-items: center; gap: var(--ob-s3); }
+/* other arrangements place volume and tools on their own */
+html:is([data-ob-dock="inline"], [data-ob-dock="left"], [data-ob-dock-vol="transport"]) .ob-dock-end { display: contents; }
+.ob-dock-vol { grid-area: volume; }
+.ob-dock-utils { grid-area: tools; justify-self: end; }
 
 .ob-dock button,
 .ob-dock input {
   -webkit-app-region: no-drag;
 }
-
-html[data-ob-dock="compact"] .ob-dock { height: 68px; --ob-dock-art: 44px; }
 
 /* LEFT: artwork, title and artist (or the playing device), save */
 .ob-dock-track { display: flex; align-items: center; gap: var(--ob-s3); justify-self: start; max-width: 100%; min-width: 0; }
@@ -52,7 +49,7 @@ html[data-ob-dock="compact"] .ob-dock { height: 68px; --ob-dock-art: 44px; }
   height: var(--ob-dock-art);
   border: 0;
   padding: 0;
-  border-radius: var(--ob-radius-sm);
+  border-radius: var(--ob-r-art);
   background-color: var(--ob-surface-2);
   color: var(--ob-muted);
   overflow: hidden;
@@ -142,9 +139,7 @@ html[data-ob-dock="compact"] .ob-dock { height: 68px; --ob-dock-art: 44px; }
   transform: scale(0.96);
 }
 
-/* CENTER: transport above the timeline. Together they fit the default 76 px dock. */
-.ob-dock-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; width: 100%; }
-.ob-dock-timeline { display: flex; align-items: center; gap: var(--ob-s2); width: 100%; min-width: 140px; height: 16px; }
+.ob-dock-timeline { display: flex; align-items: center; gap: var(--ob-s2); width: 100%; min-width: 0; height: 16px; }
 
 .ob-dock-time {
   min-width: 38px;
@@ -228,17 +223,66 @@ html[data-ob-progress="pill"] .ob-seek {
   cursor: pointer;
 }
 
-/* RIGHT: volume and tools */
-.ob-dock-right { display: flex; align-items: center; justify-content: flex-end; gap: var(--ob-s3); min-width: 0; }
+/* ---- arrangements ---- */
+/* one row: track, transport, timeline, volume, tools */
+html[data-ob-dock="inline"] .ob-dock { grid-template-columns: minmax(140px, 1fr) auto minmax(160px, 2fr) auto auto; grid-template-areas: "track transport timeline volume tools"; grid-template-rows: auto; }
+/* transport first, the track with its timeline in the middle */
+html[data-ob-dock="left"] .ob-dock { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "transport track volume tools" "transport timeline volume tools"; }
+html[data-ob-dock="left"] .ob-dock-track { --ob-dock-art: calc(var(--ob-dock-height) * .5); }
+/* volume next to the playback buttons */
+html[data-ob-dock="stacked"][data-ob-dock-vol="transport"] .ob-dock { grid-template-columns: minmax(0, 1fr) minmax(280px, 38%) auto minmax(0, 1fr); grid-template-areas: "track transport volume tools" "track timeline volume tools"; }
+html[data-ob-dock="inline"][data-ob-dock-vol="transport"] .ob-dock { grid-template-columns: minmax(140px, 1fr) auto auto minmax(160px, 2fr) auto; grid-template-areas: "track transport volume timeline tools"; }
+html[data-ob-dock="left"][data-ob-dock-vol="transport"] .ob-dock { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "transport volume track tools" "transport volume timeline tools"; }
+html[data-ob-dock-vol="hidden"] .ob-dock-vol { display: none; }
 
-@media (max-width: 1120px) {
-  .ob-dock { grid-template-columns: minmax(160px, 1fr) minmax(260px, 520px) auto; column-gap: var(--ob-s3); }
-  .ob-dock-secondary, .ob-dock-right .ob-dock-vol { display: none; }
+/* progress along the upper edge of the bar */
+html[data-ob-progress="edge"] .ob-dock-timeline { position: absolute; inset: -1px 0 auto; z-index: 2; height: 4px; gap: 0; }
+html[data-ob-progress="edge"] .ob-dock-timeline .ob-seek { height: 3px; border-radius: 0; }
+html[data-ob-progress="edge"] .ob-dock-timeline:hover .ob-seek { height: 6px; }
+html[data-ob-progress="edge"] .ob-dock-time { position: absolute; top: 9px; right: var(--ob-s4); font-size: 11px; }
+html[data-ob-progress="edge"] .ob-dock-time:first-child { right: auto; left: var(--ob-s4); }
+html[data-ob-progress="edge"] .ob-dock { grid-template-rows: auto; }
+
+/* integrated: the bar closes the window edge to edge */
+html[data-ob-dock-mode="integrated"] .Root__top-container.Root__top-container { padding-bottom: 0; }
+html[data-ob-dock-mode="integrated"] .ob-dock { border-width: 1px 0 0; border-color: var(--ob-border-subtle); border-radius: 0; }
+html[data-ob-dock-mode="integrated"][data-ob-fullh="none"] .ob-dock-host { margin-inline: calc(var(--ob-gap) * -1); }
+
+/* backgrounds */
+html[data-ob-dock-bg="glass"] .ob-dock { background-color: color-mix(in srgb, var(--ob-surface-2) calc(var(--ob-dock-alpha) * 100%), transparent); border-color: var(--ob-border-subtle); }
+html[data-ob-dock-bg="clear"] .ob-dock { background: none; border-color: transparent; }
+html[data-ob-dock-bg="artwork"] .ob-dock { overflow: hidden; }
+html[data-ob-dock-bg="artwork"] .ob-dock::before { content: ""; position: absolute; inset: -40px; z-index: -1; background: var(--ob-dock-cover, none) center / cover; filter: blur(32px) saturate(1.2) brightness(.45); opacity: var(--ob-dock-alpha); }
+html[data-ob-scheme="light"][data-ob-dock-bg="artwork"] .ob-dock::before { filter: blur(32px) saturate(.9) brightness(1.5); }
+
+/* ---- narrow bars: measured on the bar, which can be narrower than the window ---- */
+@container ob-dock (max-width: 1000px) {
+  .ob-dock-vol-slider { display: none; }
+  .ob-dock { column-gap: var(--ob-s3); }
 }
-@media (max-width: 780px) {
-  .ob-dock { grid-template-columns: 1fr auto; grid-template-rows: auto auto; row-gap: var(--ob-s2); height: auto; padding: var(--ob-s2) var(--ob-s3); }
-  .ob-dock-center { grid-column: 1 / -1; grid-row: 2; }
+@container ob-dock (max-width: 760px) {
+  .ob-dock .ob-dock-vol, .ob-dock-secondary { display: none; }
+  html:is([data-ob-dock="stacked"], [data-ob-dock="left"]) .ob-dock.ob-dock { grid-template-columns: minmax(0, 1fr) minmax(200px, 44%) auto; grid-template-areas: "track transport tools" "track timeline tools"; }
 }
+
+/* ---- devices ---- */
+.ob-dev-panel { display: flex; flex-direction: column; min-height: 0; }
+.ob-dev-list { display: flex; flex-direction: column; gap: 2px; }
+.ob-dev { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: var(--ob-s3); width: 100%; min-height: 56px; padding: var(--ob-s2) var(--ob-s3) var(--ob-s2) var(--ob-s2); border: 0; border-radius: var(--ob-r-button); background: none; color: var(--ob-text); font: inherit; text-align: left; cursor: pointer; }
+.ob-dev:hover { background: var(--ob-surface-3); }
+.ob-dev-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--ob-r-button); background: var(--ob-surface-3); color: var(--ob-subtext); }
+.ob-dev-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ob-dev-txt strong { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-dev-txt small { font-size: 12px; color: var(--ob-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-dev.is-active { background: var(--ob-accent-soft); cursor: default; }
+.ob-dev.is-active .ob-dev-ic { background: var(--ob-accent); color: var(--ob-accent-fg); }
+.ob-dev.is-active small, .ob-dev.is-active > svg { color: var(--ob-accent); }
+.ob-dev.is-failed small { color: var(--ob-danger); }
+.ob-dev-retry { font-size: 12px; font-weight: 600; color: var(--ob-accent); }
+.ob-dev:disabled { opacity: .5; cursor: default; }
+.ob-dev-empty { margin: 0; padding: var(--ob-s4) var(--ob-s2); color: var(--ob-subtext); font-size: 13px; line-height: 1.5; }
+.ob-spin { width: 16px; height: 16px; border: 2px solid var(--ob-border-strong); border-top-color: var(--ob-accent); border-radius: 50%; animation: ob-spin .8s linear infinite; }
+@keyframes ob-spin { to { transform: rotate(1turn); } }
 
 /* The native bar stays laid out at its normal size (invisible, click-through) so its Connect / device
    popover has a real anchor near the dock; a 1px or off-screen anchor made the popover never open. */
@@ -256,7 +300,6 @@ html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-now
 /* Spotify Connect "listening on <device>" bar.
    Native layout: absolutely positioned inside a 0-px wrapper that sits on the window's bottom edge, so the 112-px dock
    covered it. Anchor it to the top edge of the whole playback bar instead (the bar is the positioned ancestor). */
-.Root__now-playing-bar { position: relative; }
 html .Root__now-playing-bar .main-nowPlayingBar-container { position: static !important; }
 .Root__now-playing-bar .main-connectBar-connectBar {
   top: auto !important;

@@ -1,14 +1,13 @@
-/**
- * Obsidian Settings Workspace.
- * Includes Layout & Sidebars controls (swap, collapse, widths, reset),
- * custom Obsidian Dropdowns, no Music Statistics clutter.
- */
+/** Settings: fourteen sections made of titled groups, a search over all of them, reset per section, import and export. Every row writes to the store at once. */
 import { clear, h } from "../core/dom.ts";
 import { findConflicts } from "../core/keys.ts";
 import { icon } from "../icons/index.ts";
+import { Scope } from "../core/lifecycle.ts";
+import { fold } from "../pages/model.ts";
+import { deviceList } from "../playback/devices.ts";
 import type { IconName } from "../icons/map.ts";
 import { LOCALE_LABELS, SUPPORTED_LOCALES, t } from "../i18n/index.ts";
-import { BUILTIN_PRESETS, CATEGORY_KEYS, DEFAULT_CONFIG, ENUMS, RELEASE_NAME, VERSION, resetCategory, resolvePreset, sanitizePresetName, validateConfig, validatePreset, type Config, type Shortcuts } from "../state/config.ts";
+import { BUILTIN_PRESETS, CATEGORY_KEYS, LIST_KINDS, PAGE_VIEWS, SEARCH_SECTIONS, TRACK_COLUMNS, DEFAULT_CONFIG, ENUMS, RELEASE_NAME, VERSION, resetCategory, resolvePreset, sanitizePresetName, validateConfig, validatePreset, type Config, type Shortcuts } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
 import type { HistoryService } from "../history/service.ts";
@@ -20,6 +19,7 @@ import { downloadText } from "../history/utils.ts";
 import { renderDiagnosticsPanel } from "../diagnostics/view.ts";
 import { formatClock } from "../core/format.ts";
 import { FONT_SYSTEM, GOOGLE_FONTS, INSTALLED_FONTS, googleCssUrl, loadGooglePreviews, parseFontInput, type FontDef } from "../design-system/fonts.ts";
+import { cornersEditor, cineEditor, dockEditor, sectionsEditor } from "./editors.ts";
 import { PERIODS, VariantPicker, buildGreeting, type PersonalizationPrefs } from "../home/context.ts";
 import { Button, ColorControl, FontSelect, confirmDialog, IconButton, PresetThumb, Segmented, Select, Slider, Switch, TextField } from "../components/ui.ts";
 
@@ -37,72 +37,35 @@ export interface SettingsDeps {
   openShufflePreview: () => void;
 }
 
-const CATEGORIES: [string, IconName][] = [
-  ["layout", "homePage"],
-  ["appearance", "appearance"],
-  ["presets", "presets"],
-  ["colors", "colors"],
-  ["typography", "typography"],
-  ["general", "general"],
-  ["library", "library"],
-  ["home", "grid"],
-  ["artists", "artist"],
-  ["albums", "album"],
-  ["playlists", "playlist"],
-  ["dock", "dock"],
-  ["center", "center"],
-  ["cinematic", "cinematic"],
-  ["shuffle", "smartShuffle"],
-  ["history", "history"],
-  ["audio", "audio"],
-  ["sleep", "timer"],
-  ["accessibility", "accessibility"],
-  ["shortcuts", "keyboard"],
-  ["performance", "performance"],
-  ["privacy", "privacy"],
-  ["storage", "storage"],
-  ["io", "export"],
-  ["language", "language"],
-  ["diagnostics", "diagnostics"],
-  ["about", "info"],
+/** Sections of the settings and the groups each of them shows, in order. A group is a titled block with its own rows. */
+const SECTIONS: [string, IconName, string[]][] = [
+  ["appearance", "appearance", ["presets", "colors", "shape", "typography", "daynight"]],
+  ["layout", "swap", ["panels", "sidebar"]],
+  ["library", "library", ["library"]],
+  ["lists", "playlist", ["pages", "lists", "headers"]],
+  ["search", "search", ["search"]],
+  ["player", "dock", ["dock", "sleep", "shuffle", "audio"]],
+  ["panel", "center", ["center"]],
+  ["cinematic", "cinematic", ["cinematic"]],
+  ["widgets", "homePage", ["home", "greeting"]],
+  ["insights", "insights", ["history", "privacy"]],
+  ["connect", "connect", ["connect"]],
+  ["performance", "performance", ["performance", "diagnostics"]],
+  ["accessibility", "accessibility", ["accessibility", "language"]],
+  ["advanced", "settings", ["shortcuts", "focus", "io", "about"]],
 ];
-
-/** Categories shown in Basic mode; Advanced reveals everything. Search always covers all categories. */
-const BASIC_CATS = new Set(["home", "layout", "appearance", "presets", "colors", "dock", "center", "cinematic", "shuffle", "sleep", "history", "language", "about"]);
-const MODE_KEY = "obsidian:settings-mode";
-const loadMode = (): "basic" | "advanced" => {
-  try {
-    return localStorage.getItem(MODE_KEY) === "advanced" ? "advanced" : "basic";
-  } catch {
-    return "basic";
-  }
-};
-
-const GROUPS: [string, string[]][] = [
-  ["personalization", ["appearance", "presets", "colors", "typography", "layout"]],
-  ["spotify", ["home", "library", "artists", "albums", "playlists"]],
-  ["playback", ["dock", "center", "cinematic", "shuffle", "audio", "sleep"]],
-  ["application", ["general", "accessibility", "shortcuts", "performance", "privacy", "history", "storage", "io", "language", "diagnostics", "about"]],
-];
+const sectionOf = (id = ""): string => (SECTIONS.find(([s]) => s === id) ?? SECTIONS.find(([, , g]) => g.includes(ALIAS[id] ?? id)))?.[0] ?? "appearance";
+/** Older names other parts of Obsidian still open the settings with. */
+const ALIAS: Record<string, string> = { general: "focus", storage: "privacy", artists: "headers", albums: "headers", playlists: "lists" };
 
 interface SettingRow {
   cat: string;
   label: string;
   desc?: string;
   icon?: IconName;
+  /** The control needs the full width below its label. */
+  wide?: boolean;
   render: () => HTMLElement;
-}
-
-/** Ordered, switchable list of the Obsidian sections in the Now Playing panel. */
-function npSectionsEditor(list: Config["nowPlayingSections"], save: (v: Config["nowPlayingSections"]) => void): HTMLElement {
-  const move = (i: number, d: -1 | 1) => { const a = list.map((x) => ({ ...x })); const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; save(a); };
-  const patch = (i: number, p: Partial<Config["nowPlayingSections"][number]>) => save(list.map((x, k) => (k === i ? { ...x, ...p } : { ...x })));
-  return h("div", { class: "ob-np-editor" }, h("div", { class: "ob-np-editor-row ob-np-editor-head", "aria-hidden": "true" }, h("span", { class: "ob-np-editor-name" }, ""), h("span", { class: "ob-np-col" }, t("set.np.show")), h("span", { class: "ob-np-col" }, t("set.np.collapsed")), h("span", { class: "ob-np-col2" }, ""), h("span", { class: "ob-np-col2" }, "")), ...list.map((s, i) => h("div", { class: "ob-np-editor-row" },
-    h("span", { class: "ob-np-editor-name" }, t(`np.s.${s.id}`)),
-    Switch(s.enabled, `${t("set.np.show")}: ${t(`np.s.${s.id}`)}`, (v) => patch(i, { enabled: v })),
-    Switch(s.collapsed, `${t("set.np.collapsed")}: ${t(`np.s.${s.id}`)}`, (v) => patch(i, { collapsed: v })),
-    IconButton("chevronRight", `${t("set.np.moveUp")}: ${t(`np.s.${s.id}`)}`, () => move(i, -1), { size: 20, disabled: i === 0, className: "is-up" }),
-    IconButton("chevronRight", `${t("set.np.moveDown")}: ${t(`np.s.${s.id}`)}`, () => move(i, 1), { size: 20, disabled: i === list.length - 1, className: "is-down" }))));
 }
 
 /** Shows the greeting of every time-of-day state with the current options (deterministic: first variant of the chosen style). */
@@ -115,77 +78,44 @@ function greetingPreview(prefs: PersonalizationPrefs): HTMLElement {
   }));
 }
 
-export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): HTMLElement {
-  let activeCat = deps.initialCategory && CATEGORIES.some(([c]) => c === deps.initialCategory) ? deps.initialCategory : "layout";
+export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): { el: HTMLElement; dispose(): void } {
+  let active = sectionOf(deps.initialCategory);
   let searchQuery = "";
-  let mode = loadMode();
-  if (mode === "basic" && !BASIC_CATS.has(activeCat)) mode = "advanced";
+  let views = new Scope("settings");
 
   const searchInp = h("input", { type: "search", class: "ob-input", placeholder: t("settings_search"), "aria-label": t("settings_search") });
   const navEl = h("nav", { class: "ob-ws-nav", "aria-label": t("settings_title") });
   const titleEl = h("h1", null, "");
-  const resetCatBtn = Button(t("settings_reset_cat"), () => {
-    deps.store.replace(resetCategory(deps.store.get(), activeCat));
+  const resetCatBtn = Button(t("settings_reset_cat"), async () => {
+    if (!(await confirmDialog(t("settings_reset_cat"), t("set.resetAsk", { name: t(`set.sec.${active}`) })))) return;
+    deps.store.backup();
+    deps.store.replace(groupsOf(active).reduce(resetCategory, deps.store.get()));
     renderBody();
   }, { iconName: "reset" });
   const contentEl = h("div", { class: "ob-ws-container" });
-
-  const modeBtns = new Map<"basic" | "advanced", HTMLButtonElement>();
-  const modeBar = h("div", { class: "ob-ws-mode", role: "group", "aria-label": t("settings_mode") });
-  for (const m of ["basic", "advanced"] as const) {
-    const b = h("button", { type: "button", class: "ob-ws-mode-btn", onClick: () => {
-      mode = m;
-      try { localStorage.setItem(MODE_KEY, m); } catch { /* storage unavailable */ }
-      if (mode === "basic" && !BASIC_CATS.has(activeCat)) { activeCat = "layout"; renderBody(); }
-      syncNav();
-    } }, t(`settings_mode_${m}`));
-    modeBtns.set(m, b);
-    modeBar.append(b);
-  }
+  const groupsOf = (id: string): string[] => SECTIONS.find(([s]) => s === id)![2];
 
   const navBtns = new Map<string, HTMLButtonElement>();
-  const groupEls: { head: HTMLElement; ids: string[] }[] = [];
-  const iconOf = new Map(CATEGORIES);
-  for (const [gid, ids] of GROUPS) {
-    const head = h("div", { class: "ob-ws-group" }, t(`group_${gid}`));
-    navEl.append(head);
-    groupEls.push({ head, ids });
-    for (const id of ids) {
-      const ic = iconOf.get(id);
-      if (!ic) continue;
-      const b = h("button", { type: "button", class: "ob-ws-nav-btn", onClick: () => {
-        activeCat = id;
-        searchQuery = "";
-        searchInp.value = "";
-        syncNav();
-        renderBody();
-      } }, icon(ic, { size: 20 }), t(`cat_${id}`));
-      navBtns.set(id, b);
-      navEl.append(b);
-    }
-  }
-
-  searchInp.addEventListener("input", () => {
-    searchQuery = searchInp.value.trim().toLowerCase();
+  const open = (id: string, group = "") => {
+    active = id;
+    searchQuery = searchInp.value = "";
     renderBody();
-  });
-
-  const syncNav = () => {
-    for (const [id, b] of navBtns) {
-      b.classList.toggle("is-active", id === activeCat && !searchQuery);
-      b.hidden = mode === "basic" && !BASIC_CATS.has(id) && id !== activeCat;
-    }
-    for (const g of groupEls) g.head.hidden = g.ids.every((id) => navBtns.get(id)?.hidden);
-    for (const [m, b] of modeBtns) {
-      b.classList.toggle("is-active", m === mode);
-      b.setAttribute("aria-pressed", String(m === mode));
-    }
+    const at = group && contentEl.querySelector(`[data-group="${group}"]`);
+    if (at) at.scrollIntoView({ block: "start" }); else contentEl.parentElement!.scrollTop = 0;
   };
+  for (const [id, ic] of SECTIONS) {
+    const b = h("button", { type: "button", class: "ob-ws-nav-btn", onClick: () => open(id) }, icon(ic, { size: 20 }), t(`set.sec.${id}`));
+    navBtns.set(id, b);
+    navEl.append(b);
+  }
+  searchInp.addEventListener("input", () => { searchQuery = searchInp.value.trim(); renderBody(); });
+  searchInp.addEventListener("keydown", (e) => { if (e.key === "Escape" && searchInp.value) { e.stopPropagation(); open(active); } });
+  const syncNav = () => { for (const [id, b] of navBtns) { const on = id === active && !searchQuery; b.classList.toggle("is-active", on); if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); } };
 
   const u = (patch: Partial<Config>) => {
     deps.store.update(patch);
     // These settings decide which other rows exist.
-    if (["focusTimer", "cinematicMode", "cinematicIslandStyle"].some((k) => k in patch)) {
+    if (["focusTimer", "appearanceMode", "homePersonalization"].some((k) => k in patch)) {
       const label = document.activeElement?.closest?.(".ob-setting-row")?.querySelector(".ob-setting-label")?.textContent;
       renderBody();
       const row = [...contentEl.querySelectorAll(".ob-setting-row")].find((r) => r.querySelector(".ob-setting-label")?.textContent === label);
@@ -200,43 +130,41 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
     const allPresets = [...Object.keys(BUILTIN_PRESETS), ...Object.keys(c.customPresets)].map((k) => [k, BUILTIN_PRESETS[k] ? t(`preset_${k}`) : k] as [string, string]);
     const hdrOpts = ENUMS.headerStyle.map((x) => [x, t(`opt_hdr_${x}`)] as [Config["artistHeader"], string]);
     return [
-      // Obsidian sections of the Now Playing panel: enable, collapse by default, reorder
-      { cat: "center", label: t("set.np.title"), desc: t("set.np.desc"), render: () => npSectionsEditor(c.nowPlayingSections, (v) => u({ nowPlayingSections: v })) },
-      { cat: "center", label: t("s_centerShowArtist"), render: () => Switch(c.centerShowArtist, t("s_centerShowArtist"), (v) => u({ centerShowArtist: v })) },
-      { cat: "center", label: t("s_centerShowAlbum"), render: () => Switch(c.centerShowAlbum, t("s_centerShowAlbum"), (v) => u({ centerShowAlbum: v })) },
-      { cat: "center", label: t("s_centerShowNext"), render: () => Switch(c.centerShowNext, t("s_centerShowNext"), (v) => u({ centerShowNext: v })) },
+      { cat: "center", wide: true, label: t("panel.sections"), desc: t("panel.sections_desc"), render: () => sectionsEditor(() => deps.store.get().centerSections, (v) => u({ centerSections: v }), (id) => t(`panel.s.${id}`)) },
+      { cat: "center", label: t("panel.nextCount"), render: () => Slider(c.centerNextCount, 1, 10, 1, "", t("panel.nextCount"), (v) => u({ centerNextCount: v })) },
       { cat: "center", label: t("s_centerArtMax"), desc: t("s_centerArtMax_desc"), render: () => Slider(c.centerArtMax, 200, 480, 10, "px", t("s_centerArtMax"), (v) => u({ centerArtMax: v })) },
       // Focus mode
-      { cat: "general", label: t("s_focusHide"), desc: t("s_focusHide_desc"), render: () => Segmented(c.focusHide, [["dim", t("opt_focus_dim")], ["sidebars", t("opt_focus_sidebars")], ["all", t("opt_focus_all")]], (v) => u({ focusHide: v })) },
-      { cat: "general", label: t("s_focusTimer"), desc: t("s_focusTimer_desc"), render: () => Segmented(c.focusTimer, [["free", t("opt_focus_free")], ["pomodoro", "Pomodoro"], ["custom", t("opt_focus_custom")]], (v) => u({ focusTimer: v })) },
+      { cat: "focus", label: t("s_focusHide"), desc: t("s_focusHide_desc"), render: () => Segmented(c.focusHide, [["dim", t("opt_focus_dim")], ["sidebars", t("opt_focus_sidebars")], ["all", t("opt_focus_all")]], (v) => u({ focusHide: v })) },
+      { cat: "focus", label: t("s_focusTimer"), desc: t("s_focusTimer_desc"), render: () => Segmented(c.focusTimer, [["free", t("opt_focus_free")], ["pomodoro", "Pomodoro"], ["custom", t("opt_focus_custom")]], (v) => u({ focusTimer: v })) },
       ...(c.focusTimer === "free" ? [] : [
-        { cat: "general", label: t("s_focusLength"), render: () => Slider(c.focusLength, 5, 180, 5, " min", t("s_focusLength"), (v) => u({ focusLength: v })) },
-        ...(c.focusTimer === "pomodoro" ? [{ cat: "general", label: t("s_focusBreak"), render: () => Slider(c.focusBreak, 1, 30, 1, " min", t("s_focusBreak"), (v) => u({ focusBreak: v })) }] : []),
+        { cat: "focus", label: t("s_focusLength"), render: () => Slider(c.focusLength, 5, 180, 5, " min", t("s_focusLength"), (v) => u({ focusLength: v })) },
+        ...(c.focusTimer === "pomodoro" ? [{ cat: "focus", label: t("s_focusBreak"), render: () => Slider(c.focusBreak, 1, 30, 1, " min", t("s_focusBreak"), (v) => u({ focusBreak: v })) }] : []),
       ]),
-      { cat: "general", label: t("s_focusDim"), render: () => Slider(c.focusDim, 0.02, 0.6, 0.02, "", t("s_focusDim"), (v) => u({ focusDim: v })) },
+      { cat: "focus", label: t("s_focusDim"), render: () => Slider(c.focusDim, 0.02, 0.6, 0.02, "", t("s_focusDim"), (v) => u({ focusDim: v })) },
       // Layout & Sidebars
       // Obsidian section in the library sidebar
-      { cat: "layout", label: t("set.sb.enabled"), desc: t("set.sb.enabled_desc"), render: () => Switch(c.sidebarSection.enabled, t("set.sb.enabled"), (v) => us({ enabled: v })) },
-      ...(([["home", "homePage", "sb.home"], ["insights", "insights", "sb.insights"], ["history", "history", "sb.history"], ["shuffle", "smartShuffle", "sb.shuffle"], ["settings", "settings", "sb.settings"], ["customize", "edit", "sb.customize"]]) as [keyof Config["sidebarSection"], IconName, string][]).map(([k, ic, lk]): SettingRow => ({ cat: "layout", label: t(lk), icon: ic, render: () => Switch(c.sidebarSection[k] as boolean, t(lk), (v) => us({ [k]: v } as Partial<Config["sidebarSection"]>)) })),
-      { cat: "layout", label: t("set.sb.stats"), desc: t("set.sb.stats_desc"), render: () => Switch(c.sidebarSection.stats, t("set.sb.stats"), (v) => us({ stats: v })) },
-      { cat: "layout", label: t("set.sb.streak"), render: () => Switch(c.sidebarSection.streak, t("set.sb.streak"), (v) => us({ streak: v })) },
-      { cat: "layout", label: t("layout_swap"), desc: t("layout_swap_desc"), render: () => Switch(c.sidebarSwap, t("layout_swap"), (v) => u({ sidebarSwap: v })) },
-      { cat: "layout", label: t("layout_left_collapse"), render: () => Switch(c.leftCollapsed, t("layout_left_collapse"), (v) => u({ leftCollapsed: v })) },
-      { cat: "layout", label: t("layout_right_collapse"), render: () => Switch(c.rightCollapsed, t("layout_right_collapse"), (v) => u({ rightCollapsed: v })) },
-      { cat: "layout", label: t("layout_left_width"), render: () => Slider(c.leftWidth, 220, 460, 10, "px", t("layout_left_width"), (v) => u({ leftWidth: v })) },
-      { cat: "layout", label: t("layout_right_width"), render: () => Slider(c.rightWidth, 280, 480, 10, "px", t("layout_right_width"), (v) => u({ rightWidth: v })) },
-      { cat: "layout", label: t("layout_fullh"), desc: t("layout_fullh_desc"), render: () => Select(c.sidebarFullHeight, [["none", t("opt_fullh_none")], ["left", t("opt_fullh_left")], ["right", t("opt_fullh_right")], ["both", t("opt_fullh_both")]], t("layout_fullh"), (v) => u({ sidebarFullHeight: v })) },
+      { cat: "sidebar", label: t("set.sb.enabled"), desc: t("set.sb.enabled_desc"), render: () => Switch(c.sidebarSection.enabled, t("set.sb.enabled"), (v) => us({ enabled: v })) },
+      ...(([["home", "homePage", "sb.home"], ["insights", "insights", "sb.insights"], ["history", "history", "sb.history"], ["shuffle", "smartShuffle", "sb.shuffle"], ["settings", "settings", "sb.settings"], ["customize", "edit", "sb.customize"]]) as [keyof Config["sidebarSection"], IconName, string][]).map(([k, ic, lk]): SettingRow => ({ cat: "sidebar", label: t(lk), icon: ic, render: () => Switch(c.sidebarSection[k] as boolean, t(lk), (v) => us({ [k]: v } as Partial<Config["sidebarSection"]>)) })),
+      { cat: "sidebar", label: t("set.sb.stats"), desc: t("set.sb.stats_desc"), render: () => Switch(c.sidebarSection.stats, t("set.sb.stats"), (v) => us({ stats: v })) },
+      { cat: "sidebar", label: t("set.sb.streak"), render: () => Switch(c.sidebarSection.streak, t("set.sb.streak"), (v) => us({ streak: v })) },
+      { cat: "panels", label: t("layout_swap"), desc: t("layout_swap_desc"), render: () => Switch(c.sidebarSwap, t("layout_swap"), (v) => u({ sidebarSwap: v })) },
+      { cat: "panels", label: t("set.hideLeft"), render: () => Switch(c.leftCollapsed, t("set.hideLeft"), (v) => u({ leftCollapsed: v })) },
+      { cat: "panels", label: t("set.hideRight"), render: () => Switch(c.rightCollapsed, t("set.hideRight"), (v) => u({ rightCollapsed: v })) },
+      { cat: "panels", label: t("layout_left_width"), render: () => Slider(c.leftWidth, 220, 460, 10, "px", t("layout_left_width"), (v) => u({ leftWidth: v })) },
+      { cat: "panels", label: t("layout_right_width"), render: () => Slider(c.rightWidth, 280, 480, 10, "px", t("layout_right_width"), (v) => u({ rightWidth: v })) },
+      { cat: "panels", label: t("layout_fullh"), desc: t("layout_fullh_desc"), render: () => Select(c.sidebarFullHeight, [["none", t("opt_fullh_none")], ["left", t("opt_fullh_left")], ["right", t("opt_fullh_right")], ["both", t("opt_fullh_both")]], t("layout_fullh"), (v) => u({ sidebarFullHeight: v })) },
       // General
-      { cat: "general", label: t("s_artworkClick"), desc: t("s_artworkClick_desc"), render: () => Select(c.artworkClickAction, [["navigate", t("opt_navigate")], ["cinematic", t("opt_cinematic")], ["center", t("opt_center")]], t("s_artworkClick"), (v) => u({ artworkClickAction: v })) },
+      { cat: "dock", label: t("s_artworkClick"), desc: t("s_artworkClick_desc"), render: () => Select(c.artworkClickAction, [["navigate", t("opt_navigate")], ["cinematic", t("opt_cinematic")], ["center", t("opt_center")]], t("s_artworkClick"), (v) => u({ artworkClickAction: v })) },
       // Appearance
-      { cat: "appearance", label: t("s_appearanceMode"), desc: t("s_appearanceMode_desc"), render: () => Select(c.appearanceMode, [["manual", t("opt_manual")], ["daynight", t("opt_daynight")], ["system", t("opt_system")]], t("s_appearanceMode"), (v) => u({ appearanceMode: v })) },
-      { cat: "appearance", label: t("s_dayPreset"), render: () => Select(c.dayPreset, allPresets, t("s_dayPreset"), (v) => u({ dayPreset: v })) },
-      { cat: "appearance", label: t("s_nightPreset"), render: () => Select(c.nightPreset, allPresets, t("s_nightPreset"), (v) => u({ nightPreset: v })) },
-      { cat: "appearance", label: t("s_dayStart"), render: () => Slider(c.dayStartHour, 0, 23, 1, ":00", t("s_dayStart"), (v) => u({ dayStartHour: v })) },
-      { cat: "appearance", label: t("s_nightStart"), render: () => Slider(c.nightStartHour, 0, 23, 1, ":00", t("s_nightStart"), (v) => u({ nightStartHour: v })) },
-      { cat: "appearance", label: t("s_radius"), desc: t("s_radius_desc"), render: () => Slider(c.radius, 0, 20, 1, "px", t("s_radius"), (v) => u({ radius: v })) },
-      { cat: "appearance", label: t("s_borders"), desc: t("s_borders_desc"), render: () => Switch(c.borders, t("s_borders"), (v) => u({ borders: v })) },
-      { cat: "appearance", label: t("s_ambientArtwork"), desc: t("s_ambientArtwork_desc"), render: () => Switch(c.ambientArtwork, t("s_ambientArtwork"), (v) => u({ ambientArtwork: v })) },
+      { cat: "daynight", label: t("s_appearanceMode"), desc: t("s_appearanceMode_desc"), render: () => Select(c.appearanceMode, [["manual", t("opt_manual")], ["daynight", t("opt_daynight")], ["system", t("opt_system")]], t("s_appearanceMode"), (v) => u({ appearanceMode: v })) },
+      { cat: "daynight", label: t("s_dayPreset"), render: () => Select(c.dayPreset, allPresets, t("s_dayPreset"), (v) => u({ dayPreset: v })) },
+      { cat: "daynight", label: t("s_nightPreset"), render: () => Select(c.nightPreset, allPresets, t("s_nightPreset"), (v) => u({ nightPreset: v })) },
+      { cat: "daynight", label: t("s_dayStart"), render: () => Slider(c.dayStartHour, 0, 23, 1, ":00", t("s_dayStart"), (v) => u({ dayStartHour: v })) },
+      { cat: "daynight", label: t("s_nightStart"), render: () => Slider(c.nightStartHour, 0, 23, 1, ":00", t("s_nightStart"), (v) => u({ nightStartHour: v })) },
+      { cat: "shape", wide: true, label: t("s_radius"), desc: t("s_radius_desc"), render: () => cornersEditor({ get: () => deps.store.get(), save: u }) },
+      { cat: "shape", label: t("s_panelGap"), desc: t("s_panelGap_desc"), render: () => Slider(c.panelGap, 0, 16, 1, "px", t("s_panelGap"), (v) => u({ panelGap: v })) },
+      { cat: "shape", label: t("s_borders"), desc: t("s_borders_desc"), render: () => Switch(c.borders, t("s_borders"), (v) => u({ borders: v })) },
+      { cat: "colors", label: t("s_ambientArtwork"), desc: t("s_ambientArtwork_desc"), render: () => Switch(c.ambientArtwork, t("s_ambientArtwork"), (v) => u({ ambientArtwork: v })) },
       // Colors
       { cat: "colors", label: t("s_accentOverride"), desc: t("s_accentOverride_desc"), render: () => ColorControl(c.accentOverride, "#8ab4ff", (v) => u({ accentOverride: v })) },
       { cat: "colors", label: t("s_dynamicAccent"), desc: t("s_dynamicAccent_desc"), render: () => Switch(c.dynamicAccent, t("s_dynamicAccent"), (v) => u({ dynamicAccent: v })) },
@@ -267,6 +195,28 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "typography", label: t("s_fontGlobal"), desc: t("s_fontGlobal_desc"), render: () => Switch(c.fontEverywhere, t("s_fontGlobal"), (v) => u({ fontEverywhere: v })) },
       { cat: "typography", label: t("s_fontScale"), render: () => Slider(c.fontScale, 85, 125, 5, "%", t("s_fontScale"), (v) => u({ fontScale: v })) },
       // Library
+      { cat: "library", label: t("set.lib.own"), desc: t("set.lib.own_desc"), render: () => Switch(c.libraryOwn, t("set.lib.own"), (v) => u({ libraryOwn: v })) },
+      { cat: "library", label: t("set.lib.rail"), render: () => Switch(c.libraryRail, t("set.lib.rail"), (v) => u({ libraryRail: v })) },
+      { cat: "library", label: t("cfg.sort"), render: () => Select(c.librarySort, ENUMS.librarySort.map((x) => [x, t(`lib.sort.${x}`)] as [Config["librarySort"], string]), t("cfg.sort"), (v) => u({ librarySort: v })) },
+      // Pages and track lists
+      ...PAGE_VIEWS.map((k): SettingRow => ({ cat: "pages", label: t(`set.page.${k}`), desc: k === "playlist" ? t("set.page.desc") : undefined, render: () => Switch(c.pageViews[k], t(`set.page.${k}`), (v) => u({ pageViews: { ...deps.store.get().pageViews, [k]: v } })) })),
+      ...LIST_KINDS.map((k): SettingRow => ({ cat: "lists", label: t(`set.list.${k}`), render: () => Select(c.listLayouts[k], ENUMS.listLayout.map((x) => [x, t(`layout.${x}`)] as [Config["listLayouts"]["playlist"], string]), t(`set.list.${k}`), (v) => u({ listLayouts: { ...deps.store.get().listLayouts, [k]: v } })) })),
+      { cat: "lists", label: t("page.density"), render: () => Segmented(c.listDensity, [["dense", t("page.dense")], ["normal", t("page.normal")], ["roomy", t("page.roomy")]], (v) => u({ listDensity: v })) },
+      { cat: "lists", wide: true, label: t("page.columns"), desc: t("page.columnsHint"), render: () => h("div", { class: "ob-checks" }, ...TRACK_COLUMNS.map((k) => {
+        const b = h("button", { type: "button", class: `ob-check${c.listColumns[k] ? " is-on" : ""}`, "aria-pressed": String(c.listColumns[k]), onClick: () => {
+          const on = !deps.store.get().listColumns[k];
+          u({ listColumns: { ...deps.store.get().listColumns, [k]: on } });
+          b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", String(on));
+        } }, t(k === "plays" || k === "lastPlayed" ? `set.col.${k}` : `col.${k}`));
+        return b;
+      })) },
+      // Search
+      { cat: "search", label: t("set.search.own"), desc: t("set.search.own_desc"), render: () => Switch(c.searchOwn, t("set.search.own"), (v) => u({ searchOwn: v })) },
+      { cat: "search", label: t("set.search.layout"), render: () => Segmented(c.searchLayout, [["cards", t("cfg.view.covers")], ["list", t("cfg.view.list")]], (v) => u({ searchLayout: v })) },
+      { cat: "search", wide: true, label: t("find.sections"), desc: t("set.search.sections_desc"), render: () => {
+        const on = () => deps.store.get().searchSections;
+        return sectionsEditor(() => [...on(), ...SEARCH_SECTIONS.filter((k) => !on().includes(k))].map((id) => ({ id, on: on().includes(id) })), (v) => u({ searchSections: v.filter((x) => x.on).map((x) => x.id) }), (id) => t(`find.kind.${id}`));
+      } },
       { cat: "library", label: t("s_density"), render: () => Segmented(c.density, [["compact", t("opt_compact")], ["comfortable", t("opt_comfortable")], ["spacious", t("opt_spacious")]], (v) => u({ density: v })) },
       { cat: "library", label: t("s_libraryMode"), render: () => Segmented(c.libraryMode, [["expanded", t("opt_expanded")], ["compact", t("opt_compact")], ["artwork", t("opt_artwork")]], (v) => u({ libraryMode: v })) },
       { cat: "library", label: t("s_libraryArtwork"), render: () => Slider(c.libraryArtwork, 32, 64, 4, "px", t("s_libraryArtwork"), (v) => u({ libraryArtwork: v })) },
@@ -310,62 +260,34 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "home", label: t("s_density"), render: () => Segmented(c.dashboardDensity, [["compact", t("opt_compact")], ["comfortable", t("opt_comfortable")], ["spacious", t("opt_spacious")]], (v) => u({ dashboardDensity: v })) },
       { cat: "home", label: t("home.set.font"), desc: t("home.set.font_desc"), render: () => Segmented(c.dashboardFont, [["sans", t("home.font.sans")], ["theme", t("home.font.theme")], ["mono", t("home.font.mono")]], (v) => u({ dashboardFont: v })) },
       // Home -> Personalization (every option is independent)
-      { cat: "home", label: t("home.pers.title"), desc: "", render: () => h("span", { className: "ob-muted" }, "") },
-      { cat: "home", label: t("home.pers.dynamicGreetings"), desc: t("home.pers.dynamicGreetings_desc"), render: () => Switch(c.homePersonalization.dynamicGreetings, t("home.pers.dynamicGreetings"), (v) => up({ dynamicGreetings: v })) },
-      { cat: "home", label: t("home.pers.greetingStyle"), render: () => Segmented(c.homePersonalization.greetingStyle, [["minimal", t("home.pers.style.minimal")], ["friendly", t("home.pers.style.friendly")], ["expressive", t("home.pers.style.expressive")], ["custom", t("home.pers.style.custom")]], (v) => up({ greetingStyle: v })) },
-      { cat: "home", label: t("home.pers.customGreeting"), desc: t("home.pers.customGreeting_desc"), render: () => TextField(c.homePersonalization.customGreeting, "{greeting}, {name}", (v) => up({ customGreeting: v })) },
-      { cat: "home", label: t("home.pers.displayName"), desc: t("home.pers.displayName_desc"), render: () => TextField(c.homePersonalization.displayName, "", (v) => up({ displayName: v })) },
-      { cat: "home", label: t("home.pers.contextMessages"), desc: t("home.pers.contextMessages_desc"), render: () => Switch(c.homePersonalization.contextMessages, t("home.pers.contextMessages"), (v) => up({ contextMessages: v })) },
-      { cat: "home", label: t("home.pers.statsInGreeting"), desc: t("home.pers.statsInGreeting_desc"), render: () => Switch(c.homePersonalization.statsInGreeting, t("home.pers.statsInGreeting"), (v) => up({ statsInGreeting: v })) },
-      { cat: "home", label: t("home.pers.seasonal"), desc: t("home.pers.seasonal_desc"), render: () => Switch(c.homePersonalization.seasonal, t("home.pers.seasonal"), (v) => up({ seasonal: v })) },
-      { cat: "home", label: t("home.pers.holidays"), desc: t("home.pers.holidays_desc"), render: () => Switch(c.homePersonalization.holidays, t("home.pers.holidays"), (v) => up({ holidays: v })) },
-      { cat: "home", label: t("home.pers.atmosphere"), desc: t("home.pers.atmosphere_desc"), render: () => Switch(c.homePersonalization.atmosphere, t("home.pers.atmosphere"), (v) => up({ atmosphere: v })) },
-      { cat: "home", label: t("home.pers.contextRecs"), desc: t("home.pers.contextRecs_desc"), render: () => Switch(c.homePersonalization.contextRecs, t("home.pers.contextRecs"), (v) => up({ contextRecs: v })) },
-      { cat: "home", label: t("home.pers.preview"), render: () => greetingPreview(c.homePersonalization) },
+            { cat: "greeting", label: t("home.pers.dynamicGreetings"), desc: t("home.pers.dynamicGreetings_desc"), render: () => Switch(c.homePersonalization.dynamicGreetings, t("home.pers.dynamicGreetings"), (v) => up({ dynamicGreetings: v })) },
+      { cat: "greeting", label: t("home.pers.greetingStyle"), render: () => Segmented(c.homePersonalization.greetingStyle, [["minimal", t("home.pers.style.minimal")], ["friendly", t("home.pers.style.friendly")], ["expressive", t("home.pers.style.expressive")], ["custom", t("home.pers.style.custom")]], (v) => up({ greetingStyle: v })) },
+      { cat: "greeting", label: t("home.pers.customGreeting"), desc: t("home.pers.customGreeting_desc"), render: () => TextField(c.homePersonalization.customGreeting, "{greeting}, {name}", (v) => up({ customGreeting: v })) },
+      { cat: "greeting", label: t("home.pers.displayName"), desc: t("home.pers.displayName_desc"), render: () => TextField(c.homePersonalization.displayName, "", (v) => up({ displayName: v })) },
+      { cat: "greeting", label: t("home.pers.contextMessages"), desc: t("home.pers.contextMessages_desc"), render: () => Switch(c.homePersonalization.contextMessages, t("home.pers.contextMessages"), (v) => up({ contextMessages: v })) },
+      { cat: "greeting", label: t("home.pers.statsInGreeting"), desc: t("home.pers.statsInGreeting_desc"), render: () => Switch(c.homePersonalization.statsInGreeting, t("home.pers.statsInGreeting"), (v) => up({ statsInGreeting: v })) },
+      { cat: "greeting", label: t("home.pers.seasonal"), desc: t("home.pers.seasonal_desc"), render: () => Switch(c.homePersonalization.seasonal, t("home.pers.seasonal"), (v) => up({ seasonal: v })) },
+      { cat: "greeting", label: t("home.pers.holidays"), desc: t("home.pers.holidays_desc"), render: () => Switch(c.homePersonalization.holidays, t("home.pers.holidays"), (v) => up({ holidays: v })) },
+      { cat: "greeting", label: t("home.pers.atmosphere"), desc: t("home.pers.atmosphere_desc"), render: () => Switch(c.homePersonalization.atmosphere, t("home.pers.atmosphere"), (v) => up({ atmosphere: v })) },
+      { cat: "greeting", label: t("home.pers.contextRecs"), desc: t("home.pers.contextRecs_desc"), render: () => Switch(c.homePersonalization.contextRecs, t("home.pers.contextRecs"), (v) => up({ contextRecs: v })) },
+      { cat: "greeting", label: t("home.pers.preview"), render: () => greetingPreview(c.homePersonalization) },
       { cat: "home", label: t("s_borders"), render: () => Segmented(c.dashboardBorders, [["subtle", t("home.border.subtle")], ["none", t("home.border.none")], ["prominent", t("home.border.prominent")]], (v) => u({ dashboardBorders: v })) },
-      { cat: "home", label: t("home.set.greeting"), render: () => Switch(c.dashboardHeader.showGreeting, t("home.set.greeting"), (v) => u({ dashboardHeader: { ...c.dashboardHeader, showGreeting: v } })) },
+      { cat: "greeting", label: t("home.set.greeting"), render: () => Switch(c.dashboardHeader.showGreeting, t("home.set.greeting"), (v) => u({ dashboardHeader: { ...c.dashboardHeader, showGreeting: v } })) },
       // Artists / Albums / Playlists
-      { cat: "artists", label: t("s_artistHeader"), render: () => Select(c.artistHeader, hdrOpts, t("s_artistHeader"), (v) => u({ artistHeader: v })) },
-      { cat: "albums", label: t("s_albumHeader"), render: () => Select(c.albumHeader, hdrOpts, t("s_albumHeader"), (v) => u({ albumHeader: v })) },
-      { cat: "playlists", label: t("s_playlistHeader"), render: () => Select(c.playlistHeader, hdrOpts, t("s_playlistHeader"), (v) => u({ playlistHeader: v })) },
-      { cat: "playlists", label: t("s_playlistLayout"), render: () => Select(c.playlistLayout, [["compact", t("opt_compact")], ["standard", t("opt_standard")], ["expanded", t("opt_expanded")], ["grid", t("opt_grid")]], t("s_playlistLayout"), (v) => u({ playlistLayout: v })) },
-      { cat: "playlists", label: t("s_showAlbumCol"), render: () => Switch(c.showAlbumColumn, t("s_showAlbumCol"), (v) => u({ showAlbumColumn: v })) },
-      { cat: "playlists", label: t("s_showDateCol"), render: () => Switch(c.showDateAddedColumn, t("s_showDateCol"), (v) => u({ showDateAddedColumn: v })) },
+      { cat: "headers", label: t("s_artistHeader"), render: () => Select(c.artistHeader, hdrOpts, t("s_artistHeader"), (v) => u({ artistHeader: v })) },
+      { cat: "headers", label: t("s_albumHeader"), render: () => Select(c.albumHeader, hdrOpts, t("s_albumHeader"), (v) => u({ albumHeader: v })) },
+      { cat: "headers", label: t("s_playlistHeader"), render: () => Select(c.playlistHeader, hdrOpts, t("s_playlistHeader"), (v) => u({ playlistHeader: v })) },
       // Playback Dock
       { cat: "dock", label: t("s_dockEnabled"), desc: t("s_dockEnabled_desc"), render: () => Switch(c.dockEnabled, t("s_dockEnabled"), (v) => u({ dockEnabled: v })) },
-      { cat: "dock", label: t("s_dockLayout"), render: () => Segmented(c.dockLayout, [["standard", t("dock_layout_standard")], ["compact", t("dock_layout_compact")]], (v) => u({ dockLayout: v })) },
-      { cat: "dock", label: t("s_dockHeight"), render: () => Slider(c.dockHeight, 64, 92, 2, "px", t("s_dockHeight"), (v) => u({ dockHeight: v })) },
-      { cat: "dock", label: t("s_dockArtwork"), render: () => Slider(c.dockArtwork, 40, 64, 2, "px", t("s_dockArtwork"), (v) => u({ dockArtwork: v })) },
-      { cat: "dock", label: t("s_progressStyle"), render: () => Segmented(c.progressStyle, [["line", t("opt_line")], ["thick", t("opt_thick")], ["pill", t("opt_pill")]], (v) => u({ progressStyle: v })) },
+      { cat: "dock", wide: true, label: t("dock.editor"), desc: t("dock.editor_desc"), render: () => dockEditor({ get: () => deps.store.get(), save: u }) },
       { cat: "dock", label: t("s_timeDisplay"), render: () => Segmented(c.timeDisplay, [["total", t("opt_total")], ["remaining", t("opt_remaining")]], (v) => u({ timeDisplay: v })) },
       // Playback Center
       { cat: "center", label: t("s_centerEnabled"), desc: t("s_centerEnabled_desc"), render: () => Switch(c.centerEnabled, t("s_centerEnabled"), (v) => u({ centerEnabled: v })) },
       { cat: "center", label: t("s_centerDefaultTab"), render: () => Segmented(c.centerDefaultTab, [["now", t("center_tab_now")], ["lyrics", t("center_tab_lyrics")], ["queue", t("center_tab_queue")]], (v) => u({ centerDefaultTab: v })) },
       { cat: "center", label: t("s_centerLyricsSize"), render: () => Slider(c.centerLyricsSize, 14, 30, 1, "px", t("s_centerLyricsSize"), (v) => u({ centerLyricsSize: v })) },
       // Cinematic
-      { cat: "cinematic", label: t("s_cineMode"), render: () => Select(c.cinematicMode, ENUMS.cinematicMode.map((m) => [m, t(`cine_mode_${m}`)] as [Config["cinematicMode"], string]), t("s_cineMode"), (v) => u({ cinematicMode: v })) },
-      { cat: "cinematic", label: t("s_cineBg"), render: () => Select(c.cinematicBg, ENUMS.cinematicBg.map((b) => [b, t(`cine_bg_${b}`)] as [Config["cinematicBg"], string]), t("s_cineBg"), (v) => u({ cinematicBg: v })) },
-      { cat: "cinematic", label: t("s_cineStaticColor"), render: () => ColorControl(c.cinematicStaticColor, "#09090b", (v) => u({ cinematicStaticColor: v || "#09090b" })) },
-      { cat: "cinematic", label: t("s_cineAlign"), render: () => Segmented(c.cinematicAlign, [["left", t("opt_left")], ["center", t("opt_align_center")]], (v) => u({ cinematicAlign: v })) },
-      { cat: "cinematic", label: t("s_cineFontSize"), render: () => Slider(c.cinematicFontSize, 28, 96, 2, "px", t("s_cineFontSize"), (v) => u({ cinematicFontSize: v })) },
-      { cat: "cinematic", label: t("s_cineLineHeight"), render: () => Slider(c.cinematicLineHeight, 1.1, 1.9, 0.05, "", t("s_cineLineHeight"), (v) => u({ cinematicLineHeight: v })) },
-      { cat: "cinematic", label: t("s_cineInactiveOpacity"), render: () => Slider(c.cinematicInactiveOpacity, 0.1, 0.7, 0.05, "", t("s_cineInactiveOpacity"), (v) => u({ cinematicInactiveOpacity: v })) },
+      { cat: "cinematic", label: t("cine.editor"), desc: t("cine.editor.desc"), wide: true, render: () => cineEditor({ get: () => deps.store.get(), save: u }) },
       { cat: "cinematic", label: t("s_cineOffset"), render: () => Slider(c.cinematicOffsetMs, -3000, 3000, 100, "ms", t("s_cineOffset"), (v) => u({ cinematicOffsetMs: v })) },
-      { cat: "cinematic", label: t("s_cineIdle"), render: () => Slider(c.cinematicIdleSec, 0, 30, 1, "s", t("s_cineIdle"), (v) => u({ cinematicIdleSec: v })) },
-      { cat: "cinematic", label: t("s_cineBrightness"), render: () => Slider(c.cinematicBrightness, 0.15, 1, 0.05, "", t("s_cineBrightness"), (v) => u({ cinematicBrightness: v })) },
-      { cat: "cinematic", label: t("s_cineBlur"), render: () => Slider(c.cinematicBlur, 0, 120, 4, "px", t("s_cineBlur"), (v) => u({ cinematicBlur: v })) },
-      { cat: "cinematic", label: t("s_cineIslandStyle"), desc: t("s_cineIslandStyle_desc"), render: () => Segmented(c.cinematicIslandStyle, [["transparent", t("opt_island_transparent")], ["glass", t("opt_island_glass")], ["solid", t("opt_island_solid")]], (v) => u({ cinematicIslandStyle: v })) },
-      ...(c.cinematicIslandStyle === "transparent" ? [] : [{ cat: "cinematic", label: t("s_cineIslandOpacity"), render: () => Slider(c.cinematicIslandOpacity, 0.05, 0.95, 0.05, "", t("s_cineIslandOpacity"), (v) => u({ cinematicIslandOpacity: v })) }]),
-      ...(c.cinematicMode === "clock" ? [] : [
-        { cat: "cinematic", label: t("s_cineArtSize"), desc: t("s_cineArtSize_desc"), render: () => Slider(c.cinematicArtSize, 160, 560, 10, "px", t("s_cineArtSize"), (v) => u({ cinematicArtSize: v })) },
-      ]),
-      { cat: "cinematic", label: t("s_cineShowArtist"), render: () => Switch(c.cinematicShowArtist, t("s_cineShowArtist"), (v) => u({ cinematicShowArtist: v })) },
-      ...(c.cinematicMode === "clock" ? [
-        { cat: "cinematic", label: t("s_clockFormat"), desc: t("s_clock_group"), render: () => Segmented(c.cinematicClockFormat, [["24h", "24h"], ["12h", "12h"]], (v) => u({ cinematicClockFormat: v })) },
-        { cat: "cinematic", label: t("s_clockSeconds"), render: () => Switch(c.cinematicClockSeconds, t("s_clockSeconds"), (v) => u({ cinematicClockSeconds: v })) },
-        { cat: "cinematic", label: t("s_clockDate"), render: () => Switch(c.cinematicClockDate, t("s_clockDate"), (v) => u({ cinematicClockDate: v })) },
-        { cat: "cinematic", label: t("s_clockSize"), render: () => Slider(c.cinematicClockSize, 56, 280, 4, "px", t("s_clockSize"), (v) => u({ cinematicClockSize: v })) },
-      ] : []),
       { cat: "cinematic", label: t("s_cineFullscreen"), render: () => Switch(c.cinematicFullscreen, t("s_cineFullscreen"), (v) => u({ cinematicFullscreen: v })) },
       // Intelligent Shuffle
       { cat: "shuffle", label: t("s_shuffleMode"), desc: t(`shuffle_explain_${c.shuffleMode}`), render: () => Select(c.shuffleMode, ENUMS.shuffleMode.map((m) => [m, t(`shuffle_mode_${m}`)] as [Config["shuffleMode"], string]), t("s_shuffleMode"), (v) => { u({ shuffleMode: v }); renderBody(); }) },
@@ -379,6 +301,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       { cat: "shuffle", label: t("s_shuffleQueueLen"), render: () => Slider(c.shuffleWeights.queueLength, 5, 100, 5, "", t("s_shuffleQueueLen"), (v) => u({ shuffleWeights: { ...deps.store.get().shuffleWeights, queueLength: v } })) },
       // History
       { cat: "history", label: t("s_historyEnabled"), desc: t("s_historyEnabled_desc"), render: () => Switch(c.historyEnabled, t("s_historyEnabled"), (v) => u({ historyEnabled: v })) },
+      { cat: "history", label: t("set.ins.period"), render: () => Select(c.insightsDefaultPeriod, (["today", "7d", "30d", "90d", "thisMonth", "thisYear", "all"] as const).map((x) => [x, t(`ins.r.${x}`)] as [Config["insightsDefaultPeriod"], string]), t("set.ins.period"), (v) => u({ insightsDefaultPeriod: v })) },
       { cat: "history", label: t("s_historyRetention"), render: () => Slider(c.historyRetentionDays, 0, 365, 15, "d", t("s_historyRetention"), (v) => u({ historyRetentionDays: v })) },
       // Accessibility
       { cat: "accessibility", label: t("s_textContrast"), render: () => Segmented(c.textContrast, [["soft", t("opt_soft")], ["standard", t("opt_standard")], ["high", t("opt_high")]], (v) => u({ textContrast: v })) },
@@ -403,31 +326,46 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
   };
 
   const renderRow = (r: SettingRow) =>
-    h("div", { class: "ob-setting-row" },
+    h("div", { class: `ob-setting-row${r.wide ? " is-wide" : ""}` },
       h("div", { class: "ob-setting-info" }, h("span", { class: "ob-setting-label" }, r.icon ? icon(r.icon, { size: 16 }) : null, r.label), r.desc ? h("span", { class: "ob-setting-desc" }, r.desc) : null),
       r.render(),
     );
 
+  const groupTitle = (g: string) => t(`set.grp.${g}`);
+
   const renderBody = () => {
     clear(contentEl);
+    views.dispose();
+    views = new Scope("settings");
     syncNav();
-    const cfg = deps.store.get();
-
     if (searchQuery) {
-      titleEl.textContent = `${t("search")}: "${searchQuery}"`;
-      resetCatBtn.style.display = "none";
-      const matches = buildRows().filter((r) => `${r.label} ${r.desc || ""}`.toLowerCase().includes(searchQuery));
-      const cats = CATEGORIES.filter(([id]) => t(`cat_${id}`).toLowerCase().includes(searchQuery));
-      if (cats.length) contentEl.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, ...cats.map(([id, ic]) => Button(t(`cat_${id}`), () => navBtns.get(id)?.click(), { iconName: ic }))));
-      if (!matches.length && !cats.length) contentEl.append(h("div", { class: "ob-empty" }, t("settings_no_results")));
-      else if (matches.length) contentEl.append(h("div", { class: "ob-section" }, ...matches.map(renderRow)));
+      titleEl.textContent = `${t("search")}: “${searchQuery}”`;
+      resetCatBtn.hidden = true;
+      const words = fold(searchQuery).split(/\s+/).filter(Boolean), all = buildRows();
+      let hits = 0;
+      for (const [id, ic, groups] of SECTIONS) for (const g of groups) {
+        const place = `${t(`set.sec.${id}`)} ${groupTitle(g)}`, named = words.every((w) => fold(place).includes(w));
+        const rows = all.filter((r) => r.cat === g && words.every((w) => fold(`${r.label} ${r.desc ?? ""} ${place}`).includes(w)));
+        if (!rows.length && !named) continue;
+        hits += Math.max(1, rows.length);
+        contentEl.append(h("section", { class: "ob-set-group" }, h("button", { type: "button", class: "ob-set-place", onClick: () => open(id, g) }, icon(ic, { size: 16 }), t(`set.sec.${id}`), groups.length > 1 ? ` · ${groupTitle(g)}` : "", icon("chevronRight", { size: 16 })), h("div", { class: "ob-section" }, ...rows.map(renderRow))));
+      }
+      if (!hits) contentEl.append(h("div", { class: "ob-empty" }, t("settings_no_results")));
       return;
     }
+    const groups = groupsOf(active);
+    titleEl.textContent = t(`set.sec.${active}`);
+    resetCatBtn.hidden = !groups.some((g) => CATEGORY_KEYS[g]);
+    for (const g of groups) {
+      const box = h("section", { class: "ob-set-group", "data-group": g }, groups.length > 1 ? h("h2", null, groupTitle(g)) : null);
+      contentEl.append(box);
+      renderGroup(g, box);
+    }
+  };
 
-    titleEl.textContent = t(`cat_${activeCat}`);
-    resetCatBtn.style.display = CATEGORY_KEYS[activeCat] ? "" : "none";
-
-    if (activeCat === "presets") {
+  const renderGroup = (g: string, out: HTMLElement) => {
+    const cfg = deps.store.get();
+    if (g === "presets") {
       const grid = h("div", { class: "ob-preset-grid" });
       const all = { ...BUILTIN_PRESETS, ...cfg.customPresets };
       for (const [name, preset] of Object.entries(all)) {
@@ -438,9 +376,10 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
             h("strong", { style: "font-size:13.5px" }, isCustom ? name : t(`preset_${name}`)),
             h("div", { style: "display:flex;gap:2px" },
               IconButton("copy", t("duplicate"), () => {
-                const rawName = window.prompt?.(t("preset_name_prompt"), `${name} Copy`) ?? `${name} Copy`;
-                const safe = sanitizePresetName(rawName);
-                if (!safe || BUILTIN_PRESETS[safe]) return;
+                let n = 2;
+                const base = sanitizePresetName(isCustom ? name : t(`preset_${name}`)) || "Preset", taken = (x: string) => !!(BUILTIN_PRESETS[x] || deps.store.get().customPresets[x]);
+                let safe = isCustom ? `${base} ${n}` : base;
+                while (taken(safe)) safe = `${base} ${n++}`;
                 u({ customPresets: { ...deps.store.get().customPresets, [safe]: { ...preset } }, preset: safe });
                 deps.platform.notify(t("preset_saved"));
                 renderBody();
@@ -477,11 +416,11 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
           f.click();
         }, { iconName: "import" }),
       );
-      contentEl.append(ioBar, grid);
+      out.append(ioBar, grid);
       return;
     }
 
-    if (activeCat === "audio") {
+    if (g === "audio") {
       const nameInp = h("input", { type: "text", class: "ob-input", placeholder: t("audio_name_placeholder"), style: "flex:1" });
       const saveBtn = Button(t("audio_save_current"), () => {
         const name = nameInp.value.trim().slice(0, 40);
@@ -491,7 +430,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
         u({ audioProfiles: list });
         renderBody();
       }, { variant: "primary", iconName: "add" });
-      contentEl.append(
+      out.append(
         h("p", { style: "margin:0;color:var(--ob-subtext);font-size:13px" }, t("audio_desc")),
         h("div", { style: "display:flex;gap:8px" }, nameInp, saveBtn),
         h("div", { class: "ob-section" },
@@ -511,7 +450,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       return;
     }
 
-    if (activeCat === "sleep") {
+    if (g === "sleep") {
       const st = deps.timer.get();
       const active = st.mode !== "off";
       const clockEl = h("div", { class: "ob-sleep-clock" }, "");
@@ -533,7 +472,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       const tile = (label: string, ic: Parameters<typeof icon>[0], fn: () => void, on = false) =>
         h("button", { type: "button", class: `ob-sleep-tile${on ? " is-on" : ""}`, onClick: () => { fn(); renderBody(); } }, icon(ic, { size: 20 }), h("span", null, label));
 
-      contentEl.append(
+      out.append(
         h("div", { class: "ob-sleep" },
           h("div", { class: "ob-sleep-hero" }, ring,
             h("div", { class: "ob-sleep-actions" },
@@ -559,7 +498,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       return;
     }
 
-    if (activeCat === "shortcuts") {
+    if (g === "shortcuts") {
       const conflicts = findConflicts(cfg.shortcuts as unknown as Record<string, string>);
       const section = h("div", { class: "ob-section" });
       for (const k of Object.keys(cfg.shortcuts) as (keyof Shortcuts)[]) {
@@ -584,16 +523,15 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
           inp,
         ));
       }
-      contentEl.append(section);
+      out.append(section);
       return;
     }
 
-    if (activeCat === "privacy" || activeCat === "storage") {
+    if (g === "privacy") {
       const recEl = h("span", null, t("loading"));
-      contentEl.append(
+      out.append(
         h("div", { class: "ob-card", style: "font-size:13px;line-height:1.5" }, t("priv_summary")),
         h("div", { class: "ob-section" },
-          renderRow({ cat: "history", label: t("s_historyEnabled"), desc: t("s_historyEnabled_desc"), render: () => Switch(cfg.historyEnabled, t("s_historyEnabled"), (v) => u({ historyEnabled: v })) }),
           h("div", { class: "ob-setting-row" }, h("span", { class: "ob-setting-label" }, t("storage_records")), recEl),
         ),
         h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
@@ -623,10 +561,16 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       return;
     }
 
-    if (activeCat === "io") {
-      contentEl.append(
+    if (g === "connect") {
+      const devices = deps.platform.devices;
+      out.append(h("p", { class: "ob-set-note" }, t("set.connect.note")), deviceList(devices, views));
+      return;
+    }
+
+    if (g === "io") {
+      out.append(
         h("div", { style: "display:flex;flex-wrap:wrap;gap:10px" },
-          Button(t("io_export_cfg"), () => downloadText("obsidian-config-v7.json", JSON.stringify(deps.store.get(), null, 2), "application/json"), { variant: "primary", iconName: "export" }),
+          Button(t("io_export_cfg"), () => downloadText("obsidian-settings.json", JSON.stringify(deps.store.get(), null, 2), "application/json"), { variant: "primary", iconName: "export" }),
           Button(t("io_import_cfg"), () => {
             const f = h("input", { type: "file", accept: ".json" });
             f.onchange = async () => {
@@ -655,13 +599,13 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       return;
     }
 
-    if (activeCat === "diagnostics") {
-      contentEl.append(renderDiagnosticsPanel({ cfg, platform: deps.platform, history: deps.history, theme: deps.theme, profiler: deps.profiler }));
+    if (g === "diagnostics") {
+      out.append(renderDiagnosticsPanel({ cfg, platform: deps.platform, history: deps.history, theme: deps.theme, profiler: deps.profiler }));
       return;
     }
 
-    if (activeCat === "about") {
-      contentEl.append(
+    if (g === "about") {
+      out.append(
         h("div", { class: "ob-card", style: "display:flex;flex-direction:column;gap:8px" },
           h("h2", { style: "margin:0;font-size:22px" }, `${t("app_name")} ${VERSION}`),
           h("span", { class: "ob-badge is-accent", style: "align-self:flex-start" }, RELEASE_NAME),
@@ -674,18 +618,17 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
       return;
     }
 
-    const rows = buildRows().filter((r) => r.cat === activeCat);
-    if (rows.length) contentEl.append(h("div", { class: "ob-section" }, ...rows.map(renderRow)));
-    if (activeCat === "layout") contentEl.append(Button(t("layout_reset"), () => { deps.layout.resetLayout(); deps.platform.notify(t("layout_reset_done")); renderBody(); }, { iconName: "reset" }));
-    if (activeCat === "history") contentEl.append(Button(t("nav_history"), deps.openHistory, { variant: "primary", iconName: "history" }));
-    if (activeCat === "shuffle") contentEl.append(Button(t("shuffle_preview_title"), deps.openShufflePreview, { variant: "primary", iconName: "smartShuffle" }));
+    const rows = buildRows().filter((r) => r.cat === g);
+    if (rows.length) out.append(h("div", { class: "ob-section" }, ...rows.map(renderRow)));
+    if (g === "panels") out.append(Button(t("layout_reset"), () => { deps.layout.resetLayout(); deps.platform.notify(t("layout_reset_done")); renderBody(); }, { iconName: "reset" }));
+    if (g === "history") out.append(Button(t("nav_history"), deps.openHistory, { variant: "primary", iconName: "history" }));
+    if (g === "shuffle") out.append(Button(t("shuffle_preview_title"), deps.openShufflePreview, { variant: "primary", iconName: "smartShuffle" }));
   };
 
   const ws = h("section", { class: "ob-workspace", role: "region", "aria-label": t("settings_title") },
     h("aside", { class: "ob-ws-sidebar" },
       h("div", { class: "ob-ws-brand" }, h("h2", null, t("app_name")), h("span", null, `v${VERSION}`)),
       searchInp,
-      modeBar,
       navEl,
     ),
     h("div", { class: "ob-ws-main" },
@@ -699,5 +642,5 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): H
 
   host.append(ws);
   renderBody();
-  return ws;
+  return { el: ws, dispose: () => views.dispose() };
 }

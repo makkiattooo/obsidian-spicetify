@@ -78,7 +78,7 @@ export class ObsidianSidebar {
     if (!c.enabled) { this.el?.remove(); this.el = null; return; }
     if (this.el?.isConnected) return;
     const lib = q("leftSidebar");
-    const container = lib?.querySelector(".main-yourLibraryX-libraryContainer") ?? lib;
+    const container = this.deps.store.get().libraryOwn ? lib : lib?.querySelector(".main-yourLibraryX-libraryContainer") ?? lib;
     if (!container) return;
     this.el?.remove();
     this.el = this.build();

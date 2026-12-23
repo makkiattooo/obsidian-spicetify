@@ -40,6 +40,7 @@ export class LibraryTabs {
   }
 
   private mount(): boolean {
+    if (document.documentElement.hasAttribute?.("data-ob-lib-own")) return false; // only decorates Spotify's own library
     const opts = this.options();
     if (!opts.length) return false;
     const holder = opts[0].parentElement?.parentElement ?? opts[0].parentElement;

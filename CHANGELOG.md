@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### Phase II: product redesign
+
+**New pages and panels**
+- Playlists, liked songs, albums, artists, search results, Browse and its categories are Obsidian's own pages. Track lists have five layouts (Classic, Compact, Detailed, Gallery, Analytics), a choice of columns and density, filters (artist, liked, not played, duplicates, video), sorting and search. Each page can be handed back to Spotify in Settings, and a page that cannot be loaded falls back by itself.
+- The left library is rebuilt: own views, filters, sorting, search, pins and folders.
+- The search box has its own dropdown with history and keyboard control.
+- The right panel shows the cover, artist, album and what is next, in the order you choose. Its statistics moved to Insights.
+- The player has presets, an editor and your own saved presets. It lines up with the panels.
+- Cinematic mode is new: Album, Lyrics, Minimal, Ambient, Immersive and Stage, plus custom presets.
+- Insights, the module catalogue and Settings are rebuilt. Modules have their own options and a live preview; there are 57 types.
+- Spotify Connect shows a device as active only after Spotify confirms it, with pending, failed and timed-out states. Tested with a mock, not with a second real device.
+- Corner radii, spacing and surfaces come from one set of tokens and can be changed in Settings.
+- All 15 languages are complete.
+
+**Fixed**
+- Without a connection an unopened page says so after 1.5 s and opens by itself when the connection returns, instead of showing placeholders. Pictures that fail to load no longer show a broken image icon and are fetched again.
+- Tracks passed over before they made a sound no longer count as unique, discovered or logged listens. They still count as skips, so some totals are lower than before.
+- "Duplicates" no longer treats live versions, remixes and demos as the same track.
+- Collapsed panels can no longer receive keyboard focus.
+
+**Performance** (*live*, Spotify 1.3.14, medians of 3; time until the full content is there, without the theme / `6a8a297` / now)
+- Album 162 / 157 / 86 ms, artist 384 / 403 / 107, playlist 217 / 168 / 189, liked songs 354 / 426 / 136, search 292 / 370 / 130, Home 770 / 327 / 333.
+- After a reload the first Home images appear after 1.38 s (2.65 s without the theme; medians of 4).
+- Over 210 navigations Obsidian's own listeners, timers and observers stay constant; idle use of the main thread is 0.6 %.
+
+### Phase I: performance and stability
+
 Figures come from `npm run bench`: a headless browser with a mocked Spotify client (400 tracks, 600 library items, 3000 listens, 60 ms latency), before → after. They are not measurements of the live client; entries marked *live* were measured in Spotify 1.3.14.
 
 **Performance**

@@ -2,20 +2,23 @@
  * Playback modules (11): now-playing (hero), compact-now-playing, large-artwork, playback-controls,
  * playback-progress, queue, up-next, lyrics, connect-devices, sleep-timer, focus-session.
  */
+import { deviceList } from "../../playback/devices.ts";
 import { replace, h, safeImageUrl, setAttr, setText } from "../../core/dom.ts";
 import { Scope } from "../../core/lifecycle.ts";
-import { fmtClock, formatClock } from "../../core/format.ts";
+import { fmtClock, fmtDuration, formatClock } from "../../core/format.ts";
 import { icon } from "../../icons/index.ts";
-import { t } from "../../i18n/index.ts";
+import { t, tp } from "../../i18n/index.ts";
 import type { ModuleDefinition, ModuleRenderContext } from "../types.ts";
 import { artwork, emptyBlock, mediaRow, setArtwork, skeleton } from "../kit.ts";
 import { morph } from "../morph.ts";
-import { iconBtn, onPlayer, progressBar, transport } from "../player.ts";
+import { iconBtn, onPlayer, progressBar, transport, type TransportKey } from "../player.ts";
 import { activeLineIndex, isInstrumental, markLines, ProgressClock } from "../../playback/lyricsSync.ts";
 import type { LyricsResult } from "../../platform/spotify.ts";
 import type { Track } from "../../platform/track.ts";
 import { openEntityMenu } from "../../components/entityMenu.ts";
-import { artistNames, defineModule, liveBody, refreshPaused, whenVisible } from "./shared.ts";
+import { artistNames, chosen, defineModule, flag, limitField, multiField, refreshPaused, selectField, whenVisible } from "./shared.ts";
+
+const BUTTONS: TransportKey[] = ["shuffle", "prev", "play", "next", "repeat"];
 
 /** Switches a module between its persistent content and an empty state; the content nodes are never rebuilt. */
 function swapper(root: HTMLElement, content: Node[], empty: () => HTMLElement): (hasContent: boolean) => void {
@@ -39,11 +42,12 @@ const trackMenu = (ctx: ModuleRenderContext, el: HTMLElement, track: () => Track
 export const PLAYBACK_MODULES: ModuleDefinition[] = [
   defineModule({
     type: "now-playing", category: "playback", pattern: "playback", name: "Now Playing", icon: "play",
-    size: [7, 4, 4, 3, 12, 6], config: [{ key: "showAlbum", label: "cfg.showAlbum", type: "boolean" }], defaults: { showAlbum: true }, deps: ["playback"],
+    size: [7, 4, 4, 3, 12, 6], config: [flag("showAlbum"), flag("showProgress"), flag("showActions"), flag("backdrop")], defaults: { showAlbum: true, showProgress: true, showActions: true, backdrop: true }, deps: ["playback"],
     render(ctx) {
       const scope = new Scope("mod:now-playing");
       const p = ctx.deps.platform;
-      const root = h("div", { className: "oh-hero" });
+      const c = ctx.instance.config;
+      const root = h("div", { className: `oh-hero${c.backdrop === false ? " is-plain" : ""}` });
       replace(ctx.container, root);
       const art = artwork("", "oh-art-hero", "album");
       const kicker = h("span", { className: "oh-hero-kicker" });
@@ -54,11 +58,11 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
         const path = p.uriToPath(p.snapshot().track?.albumUri ?? "");
         if (path) p.navigate(path);
       } }, icon("album", { size: 16 }), h("span", {}, t("home.action.openAlbum")));
-      const body = h("div", { className: "oh-hero-body" }, kicker, title, artist, album, progressBar(p, scope),
+      const body = h("div", { className: "oh-hero-body" }, kicker, title, artist, album, c.showProgress === false ? null : progressBar(p, scope),
         h("div", { className: "oh-hero-controls" },
           h("div", { className: "oh-hero-transport" }, ...transport(p, scope, ["shuffle", "prev", "play", "next", "repeat"], true)),
           h("span", { className: "oh-spacer" }),
-          h("div", { className: "oh-hero-actions" }, albumBtn,
+          c.showActions === false ? null : h("div", { className: "oh-hero-actions" }, albumBtn,
             h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => ctx.deps.openCinematic() }, icon("cinematic", { size: 16 }), h("span", {}, t("home.action.cinematic"))))));
       const show = swapper(root, [art, body], () => emptyBlock(t("home.mod.nothingPlaying"), "album"));
       trackMenu(ctx, root, () => p.snapshot().track);
@@ -83,7 +87,7 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
 
   defineModule({
     type: "compact-now-playing", category: "playback", pattern: "playback", name: "Compact Now Playing", icon: "dock",
-    size: [4, 1, 3, 1, 12, 2], deps: ["playback"],
+    size: [4, 1, 3, 1, 12, 2], config: [multiField("buttons", "cfg.buttons", "cfg.btn", ...BUTTONS)], defaults: { buttons: ["play", "next"] }, deps: ["playback"],
     render(ctx) {
       const scope = new Scope("mod:compact-now");
       const p = ctx.deps.platform;
@@ -91,7 +95,7 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
       replace(ctx.container, root);
       const art = artwork("", "oh-art-row", "album");
       const title = h("span", { className: "oh-row-title oh-trunc" }), sub = h("span", { className: "oh-row-sub oh-trunc" });
-      const show = swapper(root, [art, h("span", { className: "oh-row-meta" }, title, sub), ...transport(p, scope, ["play", "next"])], () => h("span", { className: "oh-muted" }, t("home.mod.nothingPlaying")));
+      const show = swapper(root, [art, h("span", { className: "oh-row-meta" }, title, sub), ...transport(p, scope, chosen(ctx, "buttons", BUTTONS) as TransportKey[])], () => h("span", { className: "oh-muted" }, t("home.mod.nothingPlaying")));
       trackMenu(ctx, root, () => p.snapshot().track);
       onPlayer(p, scope, ({ track: tr }) => {
         show(!!tr);
@@ -129,10 +133,10 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
 
   defineModule({
     type: "playback-controls", category: "playback", pattern: "playback", name: "Playback Controls", icon: "audio",
-    size: [4, 1, 3, 1, 8, 2], deps: ["playback"],
+    size: [4, 1, 2, 1, 8, 2], config: [multiField("buttons", "cfg.buttons", "cfg.btn", ...BUTTONS)], defaults: { buttons: [...BUTTONS] }, deps: ["playback"],
     render(ctx) {
       const scope = new Scope("mod:controls");
-      replace(ctx.container, h("div", { className: "oh-controls" }, ...transport(ctx.deps.platform, scope, ["shuffle", "prev", "play", "next", "repeat"])));
+      replace(ctx.container, h("div", { className: "oh-controls" }, ...transport(ctx.deps.platform, scope, chosen(ctx, "buttons", BUTTONS) as TransportKey[])));
       return () => scope.dispose();
     },
   }),
@@ -149,20 +153,21 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
 
   defineModule({
     type: "queue", category: "playback", pattern: "tracks", name: "Queue", icon: "queue",
-    size: [5, 4, 3, 2, 12, 8], config: [{ key: "limit", label: "cfg.limit", type: "number", min: 3, max: 30, step: 1 }], defaults: { limit: 8 }, deps: ["queue"],
+    size: [5, 4, 3, 2, 12, 8], config: [flag("showRank"), flag("showDuration"), flag("showTotal"), limitField(3, 50)], defaults: { limit: 8, showRank: true, showDuration: true, showTotal: true }, deps: ["queue"],
     render(ctx) {
       const scope = new Scope("mod:queue");
       const list = h("div", { className: "oh-list" });
       replace(ctx.container, list);
       const p = ctx.deps.platform;
       const draw = whenVisible(scope, () => {
-        const items = p.queue().next.slice(0, Number(ctx.instance.config.limit) || 8);
+        const c = ctx.instance.config, next = p.queue().next, items = next.slice(0, Number(c.limit) || 8);
+        const sum = c.showTotal !== false && next.length ? h("p", { className: "oh-muted", "data-key": "sum" }, `${tp("home.unit.tracks", next.length)} · ${fmtDuration(next.reduce((n, x) => n + x.durationMs, 0))}`) : null;
         const seen = new Map<string, number>();
-        morph(list, items.length ? items.map((tr, i) => {
+        morph(list, items.length ? [...(sum ? [sum] : []), ...items.map((tr, i) => {
           const id = tr.uid || tr.uri, nth = (seen.get(id) ?? 0) + 1;
           seen.set(id, nth);
-          return mediaRow({ key: `${id}#${nth}`, rank: i + 1, title: tr.title, subtitle: artistNames(tr), trailing: fmtClock(tr.durationMs), image: tr.image, onOpen: () => p.play(tr.uri), onPlay: () => p.play(tr.uri), menu: (ev) => openEntityMenu(ctx.deps, tr.uri, ev, tr) });
-        }) : [emptyBlock(t("home.mod.queueEmpty"), "queue")]);
+          return mediaRow({ key: `${id}#${nth}`, rank: c.showRank === false ? undefined : i + 1, title: tr.title, subtitle: artistNames(tr), trailing: c.showDuration === false ? undefined : fmtClock(tr.durationMs), image: tr.image, onOpen: () => p.play(tr.uri), onPlay: () => p.play(tr.uri), menu: (ev) => openEntityMenu(ctx.deps, tr.uri, ev, tr) });
+        })] : [emptyBlock(t("home.mod.queueEmpty"), "queue")]);
       });
       draw();
       scope.add(p.events.on("queue", draw));
@@ -200,10 +205,10 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
 
   defineModule({
     type: "lyrics", category: "playback", pattern: "lyrics", name: "Lyrics", icon: "lyrics",
-    size: [4, 5, 3, 3, 8, 8], deps: ["playback", "lyrics"],
+    size: [4, 5, 3, 3, 12, 10], config: [selectField("size", "cfg.textSize", "cfg.size", "small", "normal", "large"), selectField("align", "cfg.align", "cfg.align", "start", "center")], defaults: { size: "normal", align: "start" }, deps: ["playback", "lyrics"],
     render(ctx) {
       const scope = new Scope("mod:lyrics");
-      const root = h("div", { className: "oh-lyrics" });
+      const root = h("div", { className: `oh-lyrics is-${ctx.instance.config.size ?? "normal"}${ctx.instance.config.align === "center" ? " is-center" : ""}` });
       replace(ctx.container, root);
 
       const clock = new ProgressClock();
@@ -406,44 +411,25 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
     size: [4, 3, 3, 2, 6, 6], deps: ["connect"],
     render(ctx) {
       const scope = new Scope("mod:connect");
-      const deviceTypeLabel = (raw: string): string => {
-        const key = `device.type.${raw.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
-        const label = t(key);
-        return label !== key ? label : t("device.type.unknown");
-      };
-      const p = ctx.deps.platform;
-      const run = liveBody(ctx, scope, async () => {
-        const devices = await p.connectDevices();
-        if (!devices.length) return [emptyBlock(t("home.mod.noDevices"), "connect")];
-        return [h("div", { className: "oh-list" }, ...devices.map((d) => h("button", { className: `oh-device${d.active ? " is-active" : ""}`, "data-key": d.id, type: "button", disabled: d.disabled, "aria-pressed": String(d.active), onClick: async () => {
-          const ok = await p.connectTransfer(d);
-          if (!ok) p.notify(t("dock_transfer_failed"), true);
-          else ctx.deps.history.tracker.deviceChanged(Date.now());
-          run();
-        } },
-          icon("connect", { size: 20 }), h("span", { className: "oh-row-meta" }, h("span", { className: "oh-row-title oh-trunc" }, d.name), h("span", { className: "oh-row-sub" }, deviceTypeLabel(d.type))),
-          d.active ? h("span", { className: "oh-badge" }, t("home.mod.active")) : null)))];
-      }, 2);
-      // The active device arrives as an event; the slow poll only finds devices that came online or left.
-      let active = p.connectDevice()?.id ?? "";
-      scope.add(p.events.on("state", () => { const id = p.connectDevice()?.id ?? ""; if (id !== active) { active = id; run(); } }));
-      scope.interval(run, 30_000);
+      const devices = ctx.deps.platform.devices;
+      replace(ctx.container, deviceList(devices, scope));
       return () => scope.dispose();
     },
   }),
 
   defineModule({
     type: "sleep-timer", category: "playback", pattern: "timer", name: "Sleep Timer", icon: "timer",
-    size: [4, 3, 3, 2, 6, 4], deps: ["clock"],
+    size: [4, 3, 3, 2, 6, 4], config: [{ key: "minutes", label: "cfg.minutes", type: "text", placeholder: "15, 30, 45, 60" }], defaults: { minutes: "15, 30, 45, 60" }, deps: ["clock"],
     render(ctx) {
       const scope = new Scope("mod:sleep");
+      const times = [...new Set(String(ctx.instance.config.minutes ?? "").split(/[^0-9]+/).map(Number).filter((n) => n >= 1 && n <= 600))].slice(0, 8);
       const timer = ctx.deps.timer;
       const value = h("span", { className: "oh-timer-value" });
       const chip = (label: string, fn: () => void, cls = "") => h("button", { className: `oh-chip${cls}`, type: "button", onClick: fn }, label);
       const endTrack = chip(t("sleep_end_track"), () => timer.startEndOfTrack());
       const cancel = chip(t("home.action.cancel"), () => timer.cancel(), " is-danger");
       replace(ctx.container, h("div", { className: "oh-timer" }, value,
-        h("div", { className: "oh-chips" }, ...[15, 30, 45, 60].map((min) => chip(`${min} ${t("home.unit.min")}`, () => timer.startMinutes(min))), endTrack, cancel)));
+        h("div", { className: "oh-chips" }, ...(times.length ? times : [15, 30, 45, 60]).map((min) => chip(`${min} ${t("home.unit.min")}`, () => timer.startMinutes(min))), endTrack, cancel)));
       const draw = () => {
         const { mode } = timer.get();
         setText(value, mode === "duration" ? formatClock(timer.remainingMs()) : mode === "end_track" ? t("sleep_end_track") : mode === "end_queue" ? t("sleep_end_queue") : t("home.mod.off"));

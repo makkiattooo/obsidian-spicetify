@@ -30,14 +30,16 @@ import { PlaybackCenter, type CenterTab } from "./queue/center.ts";
 import { CinematicView } from "./cinematic/cinematic.ts";
 import { CommandPalette } from "./navigation/palette.ts";
 import { mountSettingsWorkspace } from "./settings/workspace.ts";
-import { mountHistoryWorkspace } from "./history/workspace.ts";
 import { mountInsightsWorkspace } from "./insights/workspace.ts";
 import { ObsidianHome } from "./dashboard/home.ts";
+import { SearchBox } from "./navigation/searchBox.ts";
+import { LibraryPanel } from "./library/panel.ts";
+import { PageHost } from "./pages/view.ts";
 import { openPlaylistIntelligenceModal, openShufflePreviewModal } from "./playlists/panel.ts";
 import { buildSanitizedReport } from "./diagnostics/view.ts";
 
 /** Settings that never change a CSS variable or attribute: saving them must not touch the theme. */
-const NOT_VISUAL = new Set<string>(["pins", "dashboardLayouts", "activeLayoutId", "dashboardHeader", "homePersonalization", "homeUiRev", "sidebarSection", "nowPlayingSections", "audioProfiles", "shortcuts", "historyEnabled", "historyRetentionDays", "shuffleMode", "shuffleWeights", "profiling", "insightsDefaultPeriod", "timeDisplay", "artworkClickAction", "language"]);
+const NOT_VISUAL = new Set<string>(["pins", "dashboardLayouts", "activeLayoutId", "dashboardHeader", "homePersonalization", "homeUiRev", "sidebarSection", "audioProfiles", "shortcuts", "historyEnabled", "historyRetentionDays", "shuffleMode", "shuffleWeights", "profiling", "insightsDefaultPeriod", "timeDisplay", "artworkClickAction", "language"]);
 
 export type LifecycleState = "idle" | "preparing" | "initializing" | "ready" | "disposing" | "failed";
 
@@ -81,6 +83,10 @@ export class ObsidianApp {
   readonly cinematic: CinematicView;
   readonly palette: CommandPalette;
   readonly home: ObsidianHome;
+  readonly pages: PageHost;
+  private library: LibraryPanel | null = null;
+  private searchBox: SearchBox | null = null;
+  private readonly searchDeps: ConstructorParameters<typeof SearchBox>[0];
 
   private wsDispose: (() => void) | null = null;
   private activeWs: WorkspaceId | null = null;
@@ -176,6 +182,19 @@ export class ObsidianApp {
       openPlaylistIntel: () => openPlaylistIntelligenceModal(this.platform, this.store, this.history),
       openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
     });
+
+    this.searchDeps = {
+      platform: this.platform, store: this.store,
+      actions: () => [
+        { label: t("page.liked"), icon: "favorite", run: () => this.platform.navigate("/collection/tracks") },
+        { label: t("sb.insights"), icon: "insights", run: () => this.openWorkspace("insights") },
+        { label: t("nav_history"), icon: "history", run: () => this.openWorkspace("history") },
+        { label: t("nav_settings"), icon: "settings", run: () => this.openWorkspace("settings") },
+        { label: t("nav_cinematic"), icon: "cinematic", run: () => this.cinematic.open() },
+        { label: t("nav_palette"), icon: "palette", run: () => this.palette.open() },
+      ],
+    };
+    this.pages = new PageHost({ platform: this.platform, store: this.store, history: this.history, openSettings: (cat) => this.openWorkspace("settings", cat) });
 
     this.home = new ObsidianHome({
       platform: this.platform,
@@ -300,11 +319,14 @@ export class ObsidianApp {
     const slices: Array<() => void> = [
       () => {
         this.bootModule("history", () => this.history.init());
+        this.bootModule("pages", () => this.pages.init());
         this.bootModule("titlebar", () => this.titlebar.init());
         this.bootModule("toasts", () => this.toasts.init());
       },
       () => {
         this.bootModule("sidebar", () => this.sidebar.init());
+        this.bootModule("searchbox", () => { this.searchBox = new SearchBox(this.searchDeps); this.searchBox.init(); });
+        this.bootModule("library", () => { this.library = new LibraryPanel({ platform: this.platform, store: this.store }); this.library.init(); });
         this.bootModule("libtabs", () => this.libTabs.init());
       },
       () => {
@@ -349,15 +371,21 @@ export class ObsidianApp {
       if (keys.includes("language")) this.applyLocale(next.language);
       if (keys.includes("profiling")) this.profiler.setEnabled(next.profiling);
       if (keys.some((k) => !NOT_VISUAL.has(k))) this.profiler.measure("theme.apply", () => this.theme.apply(next));
-      if (keys.some((k) => ["preset", "dynamicAccent", "ambientArtwork", "cinematicBg", "performanceMode"].includes(k))) syncColor(this.platform.snapshot().track?.image);
+      if (keys.some((k) => ["preset", "dynamicAccent", "ambientArtwork", "cine", "performanceMode"].includes(k))) syncColor(this.platform.snapshot().track?.image);
     }));
 
     this.watchSpotifyLocale();
+
+    // A picture that cannot be loaded leaves its plain surface, not the browser's broken icon, and is asked for again when the network is back.
+    const picture = (e: Event) => { const i = e.target as HTMLImageElement; if (i?.tagName === "IMG" && i.closest("[class^='ob-'], [class^='oh-']")) i.classList.toggle("ob-broken", e.type === "error"); };
+    this.scope.on(document, "error", picture, true);
+    this.scope.on(document, "load", picture, true);
 
     let offline = false;
     this.scope.add(this.platform.events.on("online", (up) => {
       if (up === !offline) return;
       offline = !up;
+      if (up) for (const i of document.querySelectorAll<HTMLImageElement>("img.ob-broken")) i.src = i.src;
       this.platform.notify(t(up ? "sync_online" : "sync_offline"), !up);
     }));
     const syncColor = (img?: string) => {
@@ -433,7 +461,7 @@ export class ObsidianApp {
     let ws: { el: HTMLElement; dispose(): void } | null = null;
     this.profiler.measure(`open.${id}`, () => {
       if (id === "settings") {
-        this.wsEl = mountSettingsWorkspace(host, {
+        ws = mountSettingsWorkspace(host, {
           store: this.store,
           platform: this.platform,
           history: this.history,
@@ -446,20 +474,14 @@ export class ObsidianApp {
           openHistory: () => this.openWorkspace("history"),
           openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
         });
-      } else if (id === "insights") {
+      } else {
         ws = mountInsightsWorkspace(host, {
           history: this.history,
           platform: this.platform,
           store: this.store,
           onClose: () => this.closeWorkspace(),
           openSettings: (cat) => this.openWorkspace("settings", cat),
-        });
-      } else {
-        ws = mountHistoryWorkspace(host, {
-          history: this.history,
-          store: this.store,
-          platform: this.platform,
-          onClose: () => this.closeWorkspace(),
+          initialTab: id === "history" ? "history" : undefined,
         });
       }
       if (ws) { this.wsEl = ws.el; this.wsDispose = ws.dispose; }
@@ -534,10 +556,10 @@ export class ObsidianApp {
     const parts: [string, () => void][] = [
       ["workspace", () => this.closeWorkspace()],
       ...([
-        ["home", this.home], ["palette", this.palette], ["cinematic", this.cinematic], ["center", this.center], ["mini", this.mini], ["dock", this.dock],
+        ["pages", this.pages], ["library", this.library], ["searchbox", this.searchBox], ["home", this.home], ["palette", this.palette], ["cinematic", this.cinematic], ["center", this.center], ["mini", this.mini], ["dock", this.dock],
         ["libtabs", this.libTabs], ["titlebar", this.titlebar], ["toasts", this.toasts], ["sidebar", this.sidebar], ["chrome", this.chrome], ["layout", this.layout],
         ["focus", this.focus], ["timer", this.timer], ["history", this.history],
-      ] as [string, { dispose(): void }][]).map(([n, m]) => [n, () => m.dispose()] as [string, () => void]),
+      ] as [string, { dispose(): void }][]).filter(([, m]) => m).map(([n, m]) => [n, () => m.dispose()] as [string, () => void]),
       ["platform", () => this.platform.disconnect()],
       ["theme", () => this.theme.dispose()],
       ["profiler", () => this.profiler.dispose()],

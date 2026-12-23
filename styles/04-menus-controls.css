@@ -433,8 +433,8 @@
 .ob-ws-container > *, .ob-center-body > * { animation: ob-fade-up var(--ob-dur-slow) var(--ob-ease) both; }
 .ob-menu{ animation: ob-pop var(--ob-dur-norm) var(--ob-ease) both; transform-origin: top center; }
 .ob-palette-backdrop { animation: ob-fade-in var(--ob-dur-norm) var(--ob-ease) both; }
-.ob-queue-row, .ob-np-link, .ob-np-chip, .ob-ws-nav-btn, .ob-lib-tab, .ob-chrome-btn, .ob-icon-btn { transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease), transform var(--ob-dur-fast) var(--ob-ease), opacity var(--ob-dur-fast) var(--ob-ease); }
-.ob-icon-btn:active, .ob-chrome-btn:active, .ob-dock-play:active, .ob-np-chip:active { transform: scale(.94); }
+.ob-queue-row, .ob-np-link, .ob-ws-nav-btn, .ob-lib-tab, .ob-chrome-btn, .ob-icon-btn { transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease), transform var(--ob-dur-fast) var(--ob-ease), opacity var(--ob-dur-fast) var(--ob-ease); }
+.ob-icon-btn:active, .ob-chrome-btn:active, .ob-dock-play:active { transform: scale(.94); }
 .ob-switch, .ob-switch-thumb { transition: background-color var(--ob-dur-norm) var(--ob-ease), transform var(--ob-dur-norm) var(--ob-ease); }
 .ob-lib-tab::after { transition: opacity var(--ob-dur-norm) var(--ob-ease), transform var(--ob-dur-norm) var(--ob-ease); }
 .ob-lib-tab:not(.is-active)::after { opacity: 0; transform: scaleX(.4); }
@@ -559,3 +559,10 @@ html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-
   color: var(--ob-text) !important;
   border-color: var(--ob-border-strong) !important;
 }
+
+/* Anchored panel (devices, view options) */
+.ob-panel { position: fixed; z-index: var(--ob-z-menu); display: flex; flex-direction: column; box-sizing: border-box; padding: var(--ob-s2); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--ob-border-strong); border-radius: var(--ob-r-float); background: var(--ob-surface-2); color: var(--ob-text); box-shadow: var(--ob-shadow-lg); font-family: var(--ob-font); outline: none; }
+.ob-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ob-s3); padding: var(--ob-s1) var(--ob-s1) var(--ob-s2) var(--ob-s2); }
+.ob-panel-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.ob-panel-head [aria-busy="true"] svg { animation: ob-spin 1s linear infinite; }
+.ob-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

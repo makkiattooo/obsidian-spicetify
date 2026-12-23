@@ -1,35 +1,22 @@
-/** Module library: searchable, filterable catalogue with live-looking previews, installed indicators and recommendations. */
+/** Module catalogue: categories, search and filters on the left, one module with a live preview and its options on the right. */
 import { h, replace } from "../core/dom.ts";
+import type { Disposer } from "../core/lifecycle.ts";
 import { icon } from "../icons/index.ts";
 import { t } from "../i18n/index.ts";
+import { fold } from "../pages/model.ts";
 import { openHomeDialog } from "./dialog.ts";
+import { configForm, livePreview, type Draft, type Size } from "./form.ts";
 import { moduleName } from "./modules/shared.ts";
 import type { ModuleRegistry } from "./registry.ts";
-import type { ModuleCategory, ModuleDefinition } from "./types.ts";
+import type { DashboardRuntimeDeps, DataDependency, ModuleCategory, ModuleDefinition } from "./types.ts";
 
-const CATEGORIES: (ModuleCategory | "all")[] = ["all", "playback", "library", "discovery", "analytics", "utility"];
+type Cat = ModuleCategory | "all" | "installed";
+const CATEGORIES: Cat[] = ["all", "playback", "library", "discovery", "analytics", "utility", "installed"];
 const RECOMMENDED = ["now-playing", "quick-access", "listening-overview", "listening-activity", "top-artists", "new-releases", "recently-played", "lyrics"];
+const SOURCES: Record<DataDependency, "spotify" | "history" | "player" | "local"> = { playback: "player", queue: "player", connect: "player", lyrics: "spotify", library: "spotify", discovery: "spotify", history: "history", clock: "local" };
 
-const bars = (n: number, cls = "") => Array.from({ length: n }, (_, i) => h("i", { className: cls, style: `height:${28 + ((i * 37) % 60)}%` }));
-const lines = (n: number) => Array.from({ length: n }, (_, i) => h("i", { style: `width:${90 - ((i * 23) % 50)}%` }));
-
-/** Small illustration that mirrors the module's real presentation pattern. */
-export function modulePreview(pattern: string): HTMLElement {
-  const wrap = (cls: string, ...kids: (HTMLElement | null)[]) => h("div", { className: `oh-pv oh-pv-${cls}`, "aria-hidden": "true" }, ...kids);
-  switch (pattern) {
-    case "picks": return wrap("tracks", ...[0, 1, 2].map(() => h("span", {}, h("b", {}), h("em", {}, h("i", {}), h("i", {})))));
-    case "media": return wrap("media", ...[0, 1, 2, 3].map(() => h("span", {}, h("b", {}), h("i", {}))));
-    case "discovery": return wrap("media", ...[0, 1, 2].map(() => h("span", {}, h("b", {}), h("i", {}))));
-    case "tracks": return wrap("tracks", ...[0, 1, 2].map(() => h("span", {}, h("b", {}), h("em", {}, h("i", {}), h("i", {})))));
-    case "artists": return wrap("artists", ...[0, 1, 2].map((i) => h("span", {}, h("b", { className: "is-round" }), h("em", {}, h("i", {}), h("i", { className: "bar", style: `width:${80 - i * 22}%` })))));
-    case "playback": return wrap("playback", h("b", {}), h("em", {}, h("i", {}), h("i", {}), h("u", {}, h("s", {})), h("span", {}, h("a", {}), h("a", { className: "p" }), h("a", {}))));
-    case "stats": return wrap("stats", ...[0, 1, 2].map((i) => h("span", {}, h("strong", {}, ["12h", "148", "37"][i]), h("i", {}))));
-    case "chart": return wrap("chart", ...bars(14));
-    case "timer": return wrap("timer", h("strong", {}, "12:30"), h("i", {}));
-    case "lyrics": return wrap("lyrics", ...lines(5));
-    default: return wrap("utility", ...lines(3));
-  }
-}
+/** Where a module's numbers and covers come from, in the user's words. */
+export const sourcesOf = (d: ModuleDefinition): string[] => [...new Set(d.dataDependencies.map((x) => SOURCES[x]))].map((s) => t(`home.source.${s}`));
 
 /** Individual, localized description of one module (never a generic category/pattern text). */
 export function descOf(d: ModuleDefinition): string {
@@ -38,59 +25,66 @@ export function descOf(d: ModuleDefinition): string {
   return v === key ? d.description || d.name : v;
 }
 
-const needsHistory = (d: ModuleDefinition): boolean => d.dataDependencies.includes("history") && !historyOn();
-let historyOn = (): boolean => true;
-export function setHistoryProbe(fn: () => boolean): void { historyOn = fn; }
-
-export function openModuleLibrary(registry: ModuleRegistry, installed: () => Map<string, number>, onAdd: (type: string) => void): void {
-  let cat: ModuleCategory | "all" = "all";
-  let query = "";
+export function openModuleLibrary(o: { registry: ModuleRegistry; deps: DashboardRuntimeDeps; installed: () => Map<string, number>; onAdd: (type: string, config?: Draft, size?: Size) => void }): void {
+  const { registry, deps, installed } = o;
+  let cat: Cat = "all", query = "", picked = "", stop: Disposer | null = null;
   openHomeDialog({
     title: t("home.library.title"), subtitle: t("home.library.subtitle"), wide: true, className: "oh-library",
-    build(body, close) {
-      const grid = h("div", { className: "oh-lib-grid", role: "list" });
-      const count = h("p", { className: "oh-lib-count", "aria-live": "polite" });
-      const chips = h("div", { className: "oh-lib-cats", role: "tablist", "aria-label": t("home.library.categories") });
-      const catLabel = (c: ModuleCategory | "all") => t(`home.cat.${c}`);
-      const search = h("input", { className: "oh-input", type: "search", placeholder: t("home.searchModules"), "aria-label": t("home.searchModules"), "data-autofocus": "true", onInput: (e: Event) => { query = (e.target as HTMLInputElement).value; draw(); } });
+    onClose: () => stop?.(),
+    build(body) {
+      const list = h("div", { className: "oh-lib-list", role: "listbox", "aria-label": t("home.library.title") }), side = h("div", { className: "oh-lib-side", "aria-live": "polite" });
+      const nav = h("nav", { className: "oh-lib-cats", "aria-label": t("home.library.categories") });
+      const search = h("input", { className: "oh-input", type: "search", placeholder: t("home.searchModules"), "aria-label": t("home.searchModules"), "data-autofocus": "true", onInput: () => { query = search.value; draw(); }, onKeyDown: (e: KeyboardEvent) => { if (e.key === "ArrowDown") { e.preventDefault(); list.querySelector<HTMLElement>("[role=option]")?.focus(); } } });
+      const text = new Map(registry.all().map((d) => [d.type, fold(`${moduleName(d)} ${d.name} ${descOf(d)} ${sourcesOf(d).join(" ")} ${t(`home.cat.${d.category}`)}`)]));
+      const inCat = (d: ModuleDefinition, c: Cat, have: Map<string, number>) => c === "all" || (c === "installed" ? have.has(d.type) : d.category === c);
+      const add = (d: ModuleDefinition, config?: Draft, size?: Size) => { o.onAdd(d.type, config, size); draw(); };
 
-      const card = (d: ModuleDefinition, rec: boolean): HTMLElement => {
-        const n = installed().get(d.type) ?? 0;
-        const add = h("button", { className: "oh-btn oh-btn-primary", type: "button", "aria-label": `${t("home.library.add")}: ${moduleName(d)}`, onClick: () => { onAdd(d.type); draw(); } }, icon("add", { size: 16 }), h("span", {}, t("home.library.add")));
-        return h("article", { className: "oh-lib-card", role: "listitem" },
-          modulePreview(d.pattern ?? "utility"),
-          h("div", { className: "oh-lib-meta" },
-            h("div", { className: "oh-lib-name" }, icon(d.icon, { size: 16 }), h("strong", {}, moduleName(d)),
-              rec ? h("span", { className: "oh-badge is-accent" }, t("home.library.recommended")) : null),
-            h("p", {}, descOf(d)),
-            h("p", { className: "oh-lib-size" }, t("home.library.size", { w: d.defaultSize.w, h: d.defaultSize.h, minw: d.minSize.w, minh: d.minSize.h }), d.configSchema.length ? ` · ${t("home.library.configurable", { n: d.configSchema.length })}` : ""),
-            needsHistory(d) ? h("p", { className: "oh-lib-warn" }, icon("warning", { size: 16 }), t("home.library.needsHistory")) : null,
-            h("div", { className: "oh-lib-foot" },
-              n > 0 ? h("span", { className: "oh-badge" }, icon("check", { size: 16 }), t("home.library.installed", { n })) : h("span", { className: "oh-lib-size" }, `${d.defaultSize.w}×${d.defaultSize.h}`),
-              add)));
+      const open = (d: ModuleDefinition) => {
+        picked = d.type;
+        stop?.(); stop = null;
+        for (const el of list.querySelectorAll("[role=option]")) el.setAttribute("aria-selected", String((el as HTMLElement).dataset.type === d.type));
+        const draft: Draft = structuredClone(d.defaultConfig), size: Size = { ...d.defaultSize };
+        const view = livePreview(d, draft, size, deps);
+        stop = view.dispose;
+        const off = d.dataDependencies.includes("history") && !deps.store.get().historyEnabled;
+        replace(side,
+          h("header", {}, icon(d.icon, { size: 24 }), h("div", {}, h("h3", {}, moduleName(d)), h("p", {}, descOf(d)))),
+          h("p", { className: "oh-lib-facts" }, ...[...sourcesOf(d), t("home.library.sizes", { min: `${d.minSize.w}×${d.minSize.h}`, max: `${d.maxSize.w}×${d.maxSize.h}` })].map((x) => h("span", {}, x))),
+          off ? h("p", { className: "oh-lib-warn" }, icon("warning", { size: 16 }), t("home.library.needsHistory")) : null,
+          view.el,
+          configForm(d, draft, size, deps, view.refresh),
+          h("footer", {}, h("button", { className: "oh-btn oh-btn-primary", type: "button", onClick: () => add(d, draft, size) }, icon("add", { size: 16 }), h("span", {}, t("home.library.add")))));
+        side.scrollTop = 0;
       };
+
+      const item = (d: ModuleDefinition, n: number, rec: boolean) => h("div", { className: "oh-lib-item", role: "option", tabIndex: 0, "data-type": d.type, "aria-selected": String(picked === d.type), onClick: () => open(d),
+        onKeyDown: (e: KeyboardEvent) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(d); return; }
+          const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+          if (!step) return;
+          e.preventDefault();
+          const all = [...list.querySelectorAll<HTMLElement>("[role=option]")], at = all.indexOf(e.currentTarget as HTMLElement) + step;
+          if (at < 0) search.focus(); else all[at]?.focus();
+        } },
+        h("span", { className: "oh-lib-icon" }, icon(d.icon, { size: 20 })),
+        h("span", { className: "oh-lib-text" }, h("strong", {}, moduleName(d), rec ? h("em", {}, t("home.library.recommended")) : null), h("small", {}, descOf(d))),
+        n ? h("span", { className: "oh-lib-n", title: t("home.library.installed", { n }) }, icon("check", { size: 16 }), n > 1 ? String(n) : null) : null,
+        h("button", { className: "oh-icon-btn is-small", type: "button", title: t("home.library.quickAdd"), "aria-label": `${t("home.library.quickAdd")}: ${moduleName(d)}`, onClick: (e: Event) => { e.stopPropagation(); add(d); } }, icon("add", { size: 20 })));
 
       const draw = () => {
-        const q = query.trim().toLowerCase();
-        const all = registry.all().filter((d) => (cat === "all" || d.category === cat) && (!q || moduleName(d).toLowerCase().includes(q) || d.name.toLowerCase().includes(q) || d.type.includes(q)));
-        const have = installed();
-        const rec = cat === "all" && !q ? all.filter((d) => RECOMMENDED.includes(d.type) && !have.has(d.type)).slice(0, 4) : [];
-        const recSet = new Set(rec.map((d) => d.type));
-        count.textContent = t("home.library.count", { n: all.length });
-        if (!all.length) { replace(grid, h("div", { className: "oh-empty" }, icon("search", { size: 28 }), h("p", {}, t("home.library.noResults")))); return; }
-        const kids: HTMLElement[] = [];
-        if (rec.length) { kids.push(h("h3", { className: "oh-lib-sec" }, t("home.library.recommended"))); kids.push(...rec.map((d) => card(d, true))); kids.push(h("h3", { className: "oh-lib-sec" }, t("home.library.all"))); }
-        kids.push(...all.filter((d) => !recSet.has(d.type)).map((d) => card(d, false)));
-        replace(grid, ...kids);
-        chips.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", b.dataset.cat === cat ? "true" : "false"));
-        chips.querySelectorAll("button").forEach((b) => b.classList.toggle("is-active", b.dataset.cat === cat));
+        const words = fold(query).split(/\s+/).filter(Boolean), have = installed(), top = list.scrollTop;
+        const hit = registry.all().filter((d) => words.every((w) => text.get(d.type)!.includes(w)));
+        const shown = hit.filter((d) => inCat(d, cat, have));
+        const rec = (d: ModuleDefinition) => cat === "all" && !words.length && !have.has(d.type) && RECOMMENDED.includes(d.type);
+        shown.sort((a, b) => Number(rec(b)) - Number(rec(a)));
+        replace(nav, ...CATEGORIES.map((c) => h("button", { type: "button", className: cat === c ? "is-active" : "", "aria-current": cat === c ? "true" : undefined, onClick: () => { cat = c; draw(); list.scrollTop = 0; } }, h("span", {}, t(`home.cat.${c}`)), h("small", {}, String(hit.filter((d) => inCat(d, c, have)).length)))));
+        replace(list, ...(shown.length ? shown.map((d) => item(d, have.get(d.type) ?? 0, rec(d))) : [h("div", { className: "oh-empty" }, icon("search", { size: 28 }), h("p", {}, t("home.library.noResults")))]));
+        list.scrollTop = top;
+        if (!picked && shown.length) open(shown[0]);
       };
-
-      replace(chips, ...CATEGORIES.map((c) => h("button", { className: "oh-chip", type: "button", role: "tab", "data-cat": c, onClick: () => { cat = c; draw(); } }, catLabel(c))));
-      replace(body, h("div", { className: "oh-lib-bar" }, h("div", { className: "oh-search" }, icon("search", { size: 16 }), search), count), chips, grid);
-      void close;
+      replace(body, h("div", { className: "oh-lib-left" }, h("div", { className: "oh-search" }, icon("search", { size: 16 }), search), nav), list, side);
       draw();
     },
-    footer: (close) => [h("button", { className: "oh-btn oh-btn-secondary", type: "button", onClick: close }, t("close"))],
   });
 }

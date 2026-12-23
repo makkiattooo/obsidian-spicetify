@@ -6,10 +6,10 @@ import type { TimeRangePreset } from "../history/analytics.ts";
 
 export const VERSION = "6.1.0-beta.5";
 export const RELEASE_NAME = "Performance & Lifecycle Update";
-export const SCHEMA_VERSION = 7;
-export const STORAGE_KEY = "obsidian:config:v7";
+export const SCHEMA_VERSION = 8;
+export const STORAGE_KEY = "obsidian:config:v8";
 export const BACKUP_KEY = "obsidian:config:backup";
-export const LEGACY_KEYS = ["obsidian:config:v6", "obsidian:config:v5", "obsidian:config:v4", "obsidian:config:v3"] as const;
+export const LEGACY_KEYS = ["obsidian:config:v7", "obsidian:config:v6", "obsidian:config:v5", "obsidian:config:v4", "obsidian:config:v3"] as const;
 
 export interface Preset {
   bg: string;
@@ -43,20 +43,22 @@ export const ENUMS = {
   focusHide: ["dim", "sidebars", "all"],
   focusTimer: ["free", "pomodoro", "custom"],
   density: ["compact", "comfortable", "spacious"],
+  librarySort: ["recent", "added", "name", "creator"],
   libraryMode: ["expanded", "compact", "artwork"],
   headerStyle: ["cinematic", "compact", "dynamic", "monochrome", "amoled"],
-  playlistLayout: ["compact", "standard", "expanded", "grid"],
-  dockLayout: ["standard", "compact"],
-  progressStyle: ["line", "thick", "pill"],
+  listLayout: ["classic", "compact", "detailed", "gallery", "analytics"],
+  listDensity: ["dense", "normal", "roomy"],
+  searchLayout: ["cards", "list"],
+  dockLayout: ["stacked", "inline", "left"],
+  dockMode: ["floating", "integrated"],
+  dockBackground: ["solid", "glass", "artwork", "clear"],
+  dockVolume: ["right", "transport", "hidden"],
+  progressStyle: ["line", "thick", "pill", "edge"],
+  radiusPreset: ["sharp", "subtle", "balanced", "soft", "round", "custom"],
   timeDisplay: ["total", "remaining"],
   artworkClickAction: ["navigate", "cinematic", "center"],
   centerTab: ["now", "lyrics", "queue"],
-  cinematicMode: ["tv", "lyrics", "artwork", "clock", "nowplaying", "ambient"],
-  cinematicBg: ["amoled", "static", "gradient", "ambient", "blurred", "mono"],
-  cinematicAlign: ["left", "center"],
   sidebarFullHeight: ["none", "left", "right", "both"],
-  cinematicIslandStyle: ["transparent", "glass", "solid"],
-  cinematicClockFormat: ["24h", "12h"],
   shuffleMode: ["native", "random", "balanced", "discovery", "favorites", "rediscover", "flow", "diversity", "album", "antirepeat", "custom"],
   performanceMode: ["balanced", "maximum", "reduced", "full"],
   textContrast: ["standard", "high", "soft"],
@@ -67,6 +69,20 @@ export const ENUMS = {
   dashboardFont: ["sans", "theme", "mono"],
   insightsDefaultPeriod: ["today", "yesterday", "7d", "30d", "90d", "thisMonth", "thisYear", "prevYear", "all"],
 } as const;
+
+export type ListLayout = (typeof ENUMS)["listLayout"][number];
+/** Pages Obsidian draws itself. A page that is switched off is Spotify's own. */
+export const PAGE_VIEWS = ["playlist", "liked", "album", "artist", "search", "browse"] as const;
+export type PageView = (typeof PAGE_VIEWS)[number];
+/** Groups under "All" on the search page, in the default order. */
+export const SEARCH_SECTIONS = ["tracks", "artists", "albums", "playlists", "shows", "episodes", "audiobooks", "users", "genres"] as const;
+export type SearchSection = (typeof SEARCH_SECTIONS)[number];
+export const LIST_KINDS = ["playlist", "liked", "album"] as const;
+export type ListKind = (typeof LIST_KINDS)[number];
+export const TRACK_COLUMNS = ["index", "cover", "artist", "album", "added", "addedBy", "year", "playcount", "plays", "lastPlayed", "like", "duration"] as const;
+export type TrackColumn = (typeof TRACK_COLUMNS)[number];
+const flags = <K extends string>(keys: readonly K[], raw: unknown, d: Record<K, boolean>): Record<K, boolean> =>
+  Object.fromEntries(keys.map((k) => [k, typeof (raw as any)?.[k] === "boolean" ? (raw as any)[k] : d[k]])) as Record<K, boolean>;
 
 type E<K extends keyof typeof ENUMS> = (typeof ENUMS)[K][number];
 
@@ -97,22 +113,134 @@ export interface AudioProfile {
   volume: number;
 }
 
-export type NpSectionId = "track" | "artist" | "artistTracks" | "session" | "activity";
-export interface NpSection { id: NpSectionId; enabled: boolean; collapsed: boolean }
-export const NP_SECTION_IDS: readonly NpSectionId[] = ["track", "artist", "artistTracks", "session", "activity"];
-export const DEFAULT_NP_SECTIONS: NpSection[] = [
-  { id: "track", enabled: true, collapsed: false },
-  { id: "artist", enabled: true, collapsed: false },
-  { id: "artistTracks", enabled: true, collapsed: true },
-  { id: "session", enabled: false, collapsed: false },
-  { id: "activity", enabled: false, collapsed: false },
-];
+/** Parts of the "Now playing" panel, in the user's order. */
+export const PANEL_SECTIONS = ["artwork", "title", "artist", "album", "next", "bio"] as const;
+export type PanelSectionId = (typeof PANEL_SECTIONS)[number];
+export interface PanelSection { id: PanelSectionId; on: boolean }
+export const DEFAULT_PANEL_SECTIONS: PanelSection[] = PANEL_SECTIONS.map((id) => ({ id, on: true }));
 export interface SidebarSection {
   enabled: boolean; collapsed: boolean;
   home: boolean; insights: boolean; history: boolean; shuffle: boolean; settings: boolean; customize: boolean;
   stats: boolean; statsCollapsed: boolean; streak: boolean;
 }
 export const DEFAULT_SIDEBAR_SECTION: SidebarSection = { enabled: true, collapsed: false, home: true, insights: true, history: true, shuffle: true, settings: true, customize: true, stats: true, statsCollapsed: false, streak: true };
+
+/** Corner radius per group of surfaces, in px. */
+export interface Radii { panel: number; card: number; button: number; artwork: number; floating: number }
+export const RADIUS_KEYS: readonly (keyof Radii)[] = ["panel", "card", "button", "artwork", "floating"];
+export const RADIUS_PRESETS: Record<Exclude<E<"radiusPreset">, "custom">, Radii> = {
+  sharp: { panel: 0, card: 0, button: 0, artwork: 0, floating: 0 },
+  subtle: { panel: 6, card: 6, button: 4, artwork: 3, floating: 8 },
+  balanced: { panel: 10, card: 10, button: 6, artwork: 6, floating: 14 },
+  soft: { panel: 16, card: 14, button: 10, artwork: 8, floating: 18 },
+  round: { panel: 24, card: 20, button: 18, artwork: 14, floating: 24 },
+};
+/** What one former "corner radius" value meant for each group: keeps upgraded profiles looking the same. */
+export function radiiFromRadius(v: number): Radii {
+  const sm = Math.max(4, Math.round(v * 0.6));
+  return { panel: v, card: v, button: sm, artwork: sm, floating: Math.min(20, Math.round(v * 1.4)) };
+}
+
+/** Player controls that can be switched off. Previous, play and next always stay. */
+export const DOCK_ITEMS = ["like", "shuffle", "repeat", "time", "lyrics", "queue", "cinematic", "mini", "connect", "more"] as const;
+export type DockItem = (typeof DOCK_ITEMS)[number];
+export type DockItems = Record<DockItem, boolean>;
+const dockItems = (off: DockItem[] = []): DockItems => Object.fromEntries(DOCK_ITEMS.map((k) => [k, !off.includes(k)])) as DockItems;
+/** Everything a player preset decides. */
+export const DOCK_LOOK_KEYS = ["dockLayout", "dockMode", "dockHeight", "dockArtwork", "dockBackground", "dockOpacity", "dockRadius", "dockVolume", "dockItems", "progressStyle"] as const;
+export type DockLook = Pick<Config, (typeof DOCK_LOOK_KEYS)[number]>;
+export const DOCK_PRESETS: Record<string, DockLook> = {
+  signature: { dockLayout: "stacked", dockMode: "floating", dockHeight: 76, dockArtwork: 48, dockBackground: "solid", dockOpacity: 1, dockRadius: -1, dockVolume: "right", dockItems: dockItems(), progressStyle: "line" },
+  slim: { dockLayout: "inline", dockMode: "floating", dockHeight: 56, dockArtwork: 38, dockBackground: "solid", dockOpacity: 1, dockRadius: -1, dockVolume: "right", dockItems: dockItems(["cinematic", "mini", "lyrics"]), progressStyle: "line" },
+  studio: { dockLayout: "left", dockMode: "floating", dockHeight: 88, dockArtwork: 64, dockBackground: "solid", dockOpacity: 1, dockRadius: -1, dockVolume: "transport", dockItems: dockItems(), progressStyle: "thick" },
+  edge: { dockLayout: "stacked", dockMode: "integrated", dockHeight: 64, dockArtwork: 44, dockBackground: "solid", dockOpacity: 1, dockRadius: 0, dockVolume: "right", dockItems: dockItems(["time"]), progressStyle: "edge" },
+  cover: { dockLayout: "stacked", dockMode: "floating", dockHeight: 92, dockArtwork: 72, dockBackground: "artwork", dockOpacity: 0.7, dockRadius: -1, dockVolume: "right", dockItems: dockItems(["mini"]), progressStyle: "pill" },
+  minimal: { dockLayout: "stacked", dockMode: "floating", dockHeight: 64, dockArtwork: 44, dockBackground: "clear", dockOpacity: 1, dockRadius: -1, dockVolume: "hidden", dockItems: dockItems(["shuffle", "repeat", "lyrics", "cinematic", "mini"]), progressStyle: "line" },
+};
+export function validateDockLook(raw: unknown, fb: DockLook = DOCK_PRESETS.signature): DockLook {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const it = (o.dockItems && typeof o.dockItems === "object" ? o.dockItems : {}) as Record<string, unknown>;
+  return {
+    dockLayout: pick(o.dockLayout, ENUMS.dockLayout, fb.dockLayout),
+    dockMode: pick(o.dockMode, ENUMS.dockMode, fb.dockMode),
+    dockHeight: Math.round(clamp(o.dockHeight, 52, 104, fb.dockHeight)),
+    dockArtwork: Math.round(clamp(o.dockArtwork, 32, 88, fb.dockArtwork)),
+    dockBackground: pick(o.dockBackground, ENUMS.dockBackground, fb.dockBackground),
+    dockOpacity: clamp(o.dockOpacity, 0.2, 1, fb.dockOpacity),
+    dockRadius: Math.round(clamp(o.dockRadius, -1, 48, fb.dockRadius)),
+    dockVolume: pick(o.dockVolume, ENUMS.dockVolume, fb.dockVolume),
+    dockItems: Object.fromEntries(DOCK_ITEMS.map((k) => [k, bool(it[k], fb.dockItems[k])])) as DockItems,
+    progressStyle: pick(o.progressStyle, ENUMS.progressStyle, fb.progressStyle),
+  };
+}
+/** Name of the player preset the configuration matches, or "" for an own arrangement. */
+export function matchingDockPreset(c: DockLook, custom: Record<string, DockLook> = {}): string {
+  const key = (l: DockLook) => JSON.stringify(DOCK_LOOK_KEYS.map((k) => (k === "dockItems" ? DOCK_ITEMS.map((i) => l.dockItems[i]) : l[k])));
+  const want = key(c);
+  return Object.entries({ ...DOCK_PRESETS, ...custom }).find(([, l]) => key(l) === want)?.[0] ?? "";
+}
+
+/** Everything a cinematic composition decides. */
+export const CINE_ENUMS = {
+  art: ["left", "center", "right", "corner", "hidden"],
+  lyrics: ["side", "center", "line", "hidden"],
+  meta: ["art", "corner", "top", "hidden"],
+  align: ["left", "center"],
+  controls: ["island", "bar", "minimal", "hidden"],
+  surface: ["transparent", "glass", "solid"],
+  progress: ["controls", "edge", "hidden"],
+  bg: ["amoled", "static", "gradient", "ambient", "blurred", "cover"],
+  motion: ["none", "drift"],
+  aspect: ["fill", "21:9", "16:9", "4:3"],
+} as const;
+type CE<K extends keyof typeof CINE_ENUMS> = (typeof CINE_ENUMS)[K][number];
+export interface CineLook {
+  art: CE<"art">; artSize: number; lyrics: CE<"lyrics">; meta: CE<"meta">; artist: boolean; album: boolean; next: boolean; align: CE<"align">;
+  font: number; weight: number; lineHeight: number; inactive: number;
+  controls: CE<"controls">; surface: CE<"surface">; surfaceOpacity: number; progress: CE<"progress">;
+  bg: CE<"bg">; color: string; brightness: number; blur: number; contrast: number; motion: CE<"motion">;
+  clock: boolean; clock12: boolean; clockSeconds: boolean; clockDate: boolean; clockSize: number;
+  idleSec: number; hideCursor: boolean; aspect: CE<"aspect">;
+}
+const CINE_BASE: CineLook = {
+  art: "left", artSize: 420, lyrics: "side", meta: "art", artist: true, album: false, next: false, align: "left", font: 52, weight: 700, lineHeight: 1.35, inactive: 0.32,
+  controls: "island", surface: "glass", surfaceOpacity: 0.35, progress: "controls", bg: "amoled", color: "#09090b", brightness: 0.5, blur: 48, contrast: 0.3, motion: "none",
+  clock: false, clock12: false, clockSeconds: false, clockDate: true, clockSize: 132, idleSec: 3, hideCursor: true, aspect: "fill",
+};
+export const CINE_PRESETS: Record<string, CineLook> = {
+  album: { ...CINE_BASE, art: "center", artSize: 480, lyrics: "line", album: true, align: "center", font: 34, weight: 600, bg: "gradient" },
+  lyrics: { ...CINE_BASE, art: "corner", artSize: 160, lyrics: "center", meta: "corner", font: 64, bg: "ambient" },
+  minimal: { ...CINE_BASE, art: "hidden", lyrics: "line", align: "center", font: 44, weight: 600, controls: "minimal", surface: "transparent", progress: "edge" },
+  ambient: { ...CINE_BASE, art: "corner", artSize: 140, lyrics: "hidden", meta: "corner", controls: "hidden", progress: "hidden", bg: "blurred", blur: 72, motion: "drift", clock: true },
+  immersive: { ...CINE_BASE, art: "hidden", lyrics: "side", meta: "corner", album: true, next: true, controls: "bar", surface: "transparent", bg: "cover", blur: 0, brightness: 0.7, contrast: 0.6, motion: "drift" },
+  stage: { ...CINE_BASE },
+};
+export function validateCine(raw: unknown, fb: CineLook = CINE_PRESETS.album): CineLook {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const e = <K extends keyof typeof CINE_ENUMS>(k: K): CE<K> => pick(o[k], CINE_ENUMS[k] as readonly CE<K>[], (fb as unknown as Record<string, unknown>)[k] as CE<K>);
+  return {
+    art: e("art"), artSize: Math.round(clamp(o.artSize, 120, 720, fb.artSize)), lyrics: e("lyrics"), meta: e("meta"), artist: bool(o.artist, fb.artist), album: bool(o.album, fb.album), next: bool(o.next, fb.next), align: e("align"),
+    font: Math.round(clamp(o.font, 20, 110, fb.font)), weight: Math.round(clamp(o.weight, 300, 800, fb.weight) / 100) * 100, lineHeight: clamp(o.lineHeight, 1.1, 1.9, fb.lineHeight), inactive: clamp(o.inactive, 0.05, 0.8, fb.inactive),
+    controls: e("controls"), surface: e("surface"), surfaceOpacity: clamp(o.surfaceOpacity, 0.05, 0.95, fb.surfaceOpacity), progress: e("progress"),
+    bg: e("bg"), color: normalizeHex(o.color, fb.color), brightness: clamp(o.brightness, 0.15, 1, fb.brightness), blur: Math.round(clamp(o.blur, 0, 120, fb.blur)), contrast: clamp(o.contrast, 0, 0.9, fb.contrast), motion: e("motion"),
+    clock: bool(o.clock, fb.clock), clock12: bool(o.clock12, fb.clock12), clockSeconds: bool(o.clockSeconds, fb.clockSeconds), clockDate: bool(o.clockDate, fb.clockDate), clockSize: Math.round(clamp(o.clockSize, 40, 280, fb.clockSize)),
+    idleSec: Math.round(clamp(o.idleSec, 0, 30, fb.idleSec)), hideCursor: bool(o.hideCursor, fb.hideCursor), aspect: e("aspect"),
+  };
+}
+export const sameCine = (a: CineLook, b: CineLook): boolean => (Object.keys(CINE_BASE) as (keyof CineLook)[]).every((k) => a[k] === b[k]);
+/** Name of the composition the configuration matches, or "" for an own one. */
+export const matchingCinePreset = (c: CineLook, custom: Record<string, CineLook> = {}): string => Object.entries({ ...CINE_PRESETS, ...custom }).find(([, l]) => sameCine(l, c))?.[0] ?? "";
+/** Compositions as they were stored before version 8. */
+function cineFromFlat(o: Record<string, any>): CineLook | null {
+  if (!Object.keys(o).some((k) => /^cinematic(Mode|Bg|FontSize|ArtSize|Align|Blur|Brightness|IdleSec|IslandStyle)$/.test(k))) return null;
+  const base = { tv: CINE_PRESETS.stage, lyrics: CINE_PRESETS.lyrics, artwork: { ...CINE_PRESETS.album, lyrics: "hidden" }, nowplaying: { ...CINE_PRESETS.album, lyrics: "hidden" }, ambient: CINE_PRESETS.album, clock: { ...CINE_PRESETS.ambient, bg: "amoled" } }[String(o.cinematicMode ?? "tv")] ?? CINE_PRESETS.stage;
+  const defined = Object.fromEntries(Object.entries({
+    bg: o.cinematicBg === "mono" ? "gradient" : o.cinematicBg, color: o.cinematicStaticColor, align: o.cinematicMode === "lyrics" || o.cinematicMode === "tv" || !o.cinematicMode ? o.cinematicAlign : undefined, font: o.cinematicFontSize, lineHeight: o.cinematicLineHeight,
+    inactive: o.cinematicInactiveOpacity, idleSec: o.cinematicIdleSec, brightness: o.cinematicBrightness, blur: o.cinematicBlur, artSize: o.cinematicMode === "clock" || o.cinematicMode === "lyrics" ? undefined : o.cinematicArtSize, artist: o.cinematicShowArtist,
+    surface: o.cinematicIslandStyle, surfaceOpacity: o.cinematicIslandOpacity, clock12: o.cinematicClockFormat === undefined ? undefined : o.cinematicClockFormat === "12h", clockSeconds: o.cinematicClockSeconds, clockDate: o.cinematicClockDate, clockSize: o.cinematicClockSize,
+  }).filter(([, v]) => v !== undefined));
+  return validateCine({ ...base, ...defined }, CINE_PRESETS.stage);
+}
 
 export interface Pin { uri: string; name: string; subtitle: string; image: string }
 
@@ -129,7 +257,10 @@ export interface Config {
   nightStartHour: number;
   accentOverride: string;
   dynamicAccent: boolean;
-  radius: number;
+  radiusPreset: E<"radiusPreset">;
+  radii: Radii;
+  /** Space between the main surfaces and to the window edge, px. */
+  panelGap: number;
   borders: boolean;
   ambientArtwork: boolean;
   // typography
@@ -143,9 +274,8 @@ export interface Config {
   focusLength: number;
   focusBreak: number;
   focusDim: number;
-  centerShowArtist: boolean;
-  centerShowAlbum: boolean;
-  centerShowNext: boolean;
+  centerSections: PanelSection[];
+  centerNextCount: number;
   centerArtMax: number;
   fontScale: number;
   // responsive layout engine
@@ -158,17 +288,34 @@ export interface Config {
   density: E<"density">;
   gridGap: number;
   libraryMode: E<"libraryMode">;
+  /** Obsidian's library panel instead of Spotify's. */
+  libraryOwn: boolean;
+  libraryRail: boolean;
+  librarySort: E<"librarySort">;
   libraryArtwork: number;
   hidePodcasts: boolean;
   artistHeader: E<"headerStyle">;
   albumHeader: E<"headerStyle">;
   playlistHeader: E<"headerStyle">;
-  playlistLayout: E<"playlistLayout">;
-  showAlbumColumn: boolean;
-  showDateAddedColumn: boolean;
+  pageViews: Record<PageView, boolean>;
+  listLayouts: Record<ListKind, ListLayout>;
+  listColumns: Record<TrackColumn, boolean>;
+  listDensity: E<"listDensity">;
+  searchLayout: E<"searchLayout">;
+  searchSections: SearchSection[];
+  /** Obsidian's search field and drop-down instead of Spotify's. */
+  searchOwn: boolean;
   // single-row playback dock
   dockEnabled: boolean;
   dockLayout: E<"dockLayout">;
+  dockMode: E<"dockMode">;
+  dockBackground: E<"dockBackground">;
+  dockOpacity: number;
+  /** -1 follows the radius of floating surfaces. */
+  dockRadius: number;
+  dockVolume: E<"dockVolume">;
+  dockItems: DockItems;
+  dockCustomPresets: Record<string, DockLook>;
   dockHeight: number;
   dockArtwork: number;
   progressStyle: E<"progressStyle">;
@@ -179,27 +326,11 @@ export interface Config {
   centerDefaultTab: E<"centerTab">;
   centerLyricsSize: number;
   // cinematic
-  cinematicMode: E<"cinematicMode">;
-  cinematicBg: E<"cinematicBg">;
-  cinematicStaticColor: string;
-  cinematicAlign: E<"cinematicAlign">;
-  cinematicFontSize: number;
-  cinematicLineHeight: number;
-  cinematicInactiveOpacity: number;
+  cine: CineLook;
+  cineCustomPresets: Record<string, CineLook>;
   cinematicOffsetMs: number;
-  cinematicIdleSec: number;
-  cinematicBrightness: number;
-  cinematicBlur: number;
   cinematicFullscreen: boolean;
-  cinematicArtSize: number;
-  cinematicShowArtist: boolean;
   sidebarFullHeight: E<"sidebarFullHeight">;
-  cinematicIslandStyle: E<"cinematicIslandStyle">;
-  cinematicIslandOpacity: number;
-  cinematicClockFormat: E<"cinematicClockFormat">;
-  cinematicClockSeconds: boolean;
-  cinematicClockDate: boolean;
-  cinematicClockSize: number;
   // intelligence & history
   shuffleMode: E<"shuffleMode">;
   shuffleWeights: ShuffleWeights;
@@ -216,8 +347,6 @@ export interface Config {
   homePersonalization: PersonalizationPrefs;
   /** Obsidian section inside the Spotify library sidebar. */
   sidebarSection: SidebarSection;
-  /** Ordered, individually switchable Obsidian sections of the Now Playing panel. */
-  nowPlayingSections: NpSection[];
   activeLayoutId: string;
   dashboardLayouts: Record<string, DashboardLayout>;
   dashboardDensity: E<"density">;
@@ -284,7 +413,9 @@ export const DEFAULT_CONFIG: Config = {
   nightStartHour: 19,
   accentOverride: "",
   dynamicAccent: false,
-  radius: 10,
+  radiusPreset: "balanced",
+  radii: RADIUS_PRESETS.balanced,
+  panelGap: 8,
   borders: false,
   ambientArtwork: false,
   typography: "system",
@@ -297,9 +428,8 @@ export const DEFAULT_CONFIG: Config = {
   focusLength: 25,
   focusBreak: 5,
   focusDim: 0.14,
-  centerShowArtist: true,
-  centerShowAlbum: true,
-  centerShowNext: true,
+  centerSections: DEFAULT_PANEL_SECTIONS,
+  centerNextCount: 3,
   centerArtMax: 480,
   fontScale: 100,
   sidebarSwap: false,
@@ -310,45 +440,34 @@ export const DEFAULT_CONFIG: Config = {
   density: "comfortable",
   gridGap: 16,
   libraryMode: "expanded",
+  libraryOwn: true,
+  libraryRail: false,
+  librarySort: "recent",
   libraryArtwork: 48,
   hidePodcasts: false,
   artistHeader: "cinematic",
   albumHeader: "dynamic",
   playlistHeader: "dynamic",
-  playlistLayout: "standard",
-  showAlbumColumn: true,
-  showDateAddedColumn: true,
+  pageViews: { playlist: true, liked: true, album: true, artist: true, search: true, browse: true },
+  listLayouts: { playlist: "classic", liked: "classic", album: "classic" },
+  listColumns: { index: true, cover: true, artist: true, album: true, added: true, addedBy: false, year: false, playcount: true, plays: false, lastPlayed: false, like: true, duration: true },
+  listDensity: "normal",
+  searchLayout: "cards",
+  searchSections: [...SEARCH_SECTIONS],
+  searchOwn: true,
   dockEnabled: true,
-  dockLayout: "standard",
-  dockHeight: 76,
-  dockArtwork: 48,
-  progressStyle: "line",
+  ...DOCK_PRESETS.signature,
+  dockCustomPresets: {},
   timeDisplay: "total",
   artworkClickAction: "navigate",
   centerEnabled: true,
   centerDefaultTab: "now",
   centerLyricsSize: 19,
-  cinematicMode: "tv",
-  cinematicBg: "amoled",
-  cinematicStaticColor: "#09090b",
-  cinematicAlign: "left",
-  cinematicFontSize: 52,
-  cinematicLineHeight: 1.35,
-  cinematicInactiveOpacity: 0.32,
+  cine: CINE_PRESETS.album,
+  cineCustomPresets: {},
   cinematicOffsetMs: 0,
-  cinematicIdleSec: 3,
-  cinematicBrightness: 0.5,
-  cinematicBlur: 48,
   cinematicFullscreen: false,
-  cinematicArtSize: 400,
-  cinematicShowArtist: true,
   sidebarFullHeight: "none",
-  cinematicIslandStyle: "glass",
-  cinematicIslandOpacity: 0.35,
-  cinematicClockFormat: "24h",
-  cinematicClockSeconds: false,
-  cinematicClockDate: true,
-  cinematicClockSize: 132,
   shuffleMode: "native",
   shuffleWeights: DEFAULT_WEIGHTS,
   historyEnabled: true,
@@ -359,7 +478,6 @@ export const DEFAULT_CONFIG: Config = {
   typographyRev: 0,
   homePersonalization: DEFAULT_PERSONALIZATION,
   sidebarSection: DEFAULT_SIDEBAR_SECTION,
-  nowPlayingSections: DEFAULT_NP_SECTIONS,
   activeLayoutId: "preset-minimal",
   dashboardLayouts: {},
   dashboardDensity: "comfortable",
@@ -508,6 +626,30 @@ const MIGRATIONS: Record<number, (s: Record<string, unknown>) => Record<string, 
     o.schemaVersion = 7;
     return o;
   },
+  7: (s) => {
+    const o: Record<string, unknown> = { ...s };
+    if (typeof o.radius === "number" && !o.radii) {
+      o.radii = radiiFromRadius(clamp(o.radius, 0, 20, 10));
+      o.radiusPreset = "custom";
+    }
+    delete o.radius;
+    if (!o.centerSections) o.centerSections = PANEL_SECTIONS.map((id) => ({ id, on: !((id === "artist" || id === "bio") && o.centerShowArtist === false) && !(id === "album" && o.centerShowAlbum === false) && !(id === "next" && o.centerShowNext === false) }));
+    for (const k of ["centerShowArtist", "centerShowAlbum", "centerShowNext", "nowPlayingSections"]) delete o[k]; // the statistics blocks moved to Insights
+    if (!o.listLayouts) {
+      const l = ({ compact: "compact", expanded: "detailed", grid: "gallery" } as Record<string, string>)[String(o.playlistLayout)] ?? "classic";
+      o.listLayouts = { playlist: l, liked: l, album: "classic" };
+      o.listColumns = { album: o.showAlbumColumn !== false, added: o.showDateAddedColumn !== false };
+    }
+    for (const k of ["playlistLayout", "showAlbumColumn", "showDateAddedColumn"]) delete o[k];
+    // "compact" was the same arrangement with fixed smaller sizes
+    if (o.dockLayout === "compact") { o.dockHeight = 68; o.dockArtwork = 44; }
+    if (o.dockLayout === "compact" || o.dockLayout === "standard") o.dockLayout = "stacked";
+    const cine = o.cine ? null : cineFromFlat(o);
+    if (cine) o.cine = cine;
+    for (const k of Object.keys(o)) if (/^cinematic(Mode|Bg|StaticColor|Align|FontSize|LineHeight|InactiveOpacity|IdleSec|Brightness|Blur|ArtSize|ShowArtist|Island(Style|Opacity)|Clock\w+)$/.test(k)) delete o[k];
+    o.schemaVersion = 8;
+    return o;
+  },
 };
 
 export function migrate(raw: unknown): { data: Record<string, unknown>; from: number } {
@@ -584,7 +726,13 @@ export function validateConfig(raw: unknown): Config {
     nightStartHour: Math.round(clamp(s.nightStartHour, 0, 23, d.nightStartHour)),
     accentOverride: accent,
     dynamicAccent: bool(s.dynamicAccent, d.dynamicAccent),
-    radius: clamp(s.radius, 0, 20, d.radius),
+    ...(() => {
+      const preset = pick(s.radiusPreset, ENUMS.radiusPreset, d.radiusPreset);
+      if (preset !== "custom") return { radiusPreset: preset, radii: { ...RADIUS_PRESETS[preset] } };
+      const o = (s.radii && typeof s.radii === "object" ? s.radii : {}) as Record<string, unknown>;
+      return { radiusPreset: preset, radii: Object.fromEntries(RADIUS_KEYS.map((k) => [k, Math.round(clamp(o[k], 0, 32, d.radii[k]))])) as unknown as Radii };
+    })(),
+    panelGap: Math.round(clamp(s.panelGap, 0, 16, d.panelGap)),
     borders: bool(s.borders, d.borders),
     ambientArtwork: bool(s.ambientArtwork, d.ambientArtwork),
     typography: pick(s.typography, ENUMS.typography, d.typography),
@@ -598,9 +746,16 @@ export function validateConfig(raw: unknown): Config {
     focusLength: Math.round(clamp(s.focusLength, 5, 180, d.focusLength)),
     focusBreak: Math.round(clamp(s.focusBreak, 1, 30, d.focusBreak)),
     focusDim: clamp(s.focusDim, 0.02, 0.6, d.focusDim),
-    centerShowArtist: bool(s.centerShowArtist, d.centerShowArtist),
-    centerShowAlbum: bool(s.centerShowAlbum, d.centerShowAlbum),
-    centerShowNext: bool(s.centerShowNext, d.centerShowNext),
+    centerSections: (() => {
+      const seen = new Map<PanelSectionId, PanelSection>();
+      for (const r of Array.isArray(s.centerSections) ? (s.centerSections as unknown[]) : []) {
+        const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>, id = o.id as PanelSectionId;
+        if (PANEL_SECTIONS.includes(id) && !seen.has(id)) seen.set(id, { id, on: bool(o.on, true) });
+      }
+      for (const id of PANEL_SECTIONS) if (!seen.has(id)) seen.set(id, { id, on: true });
+      return [...seen.values()];
+    })(),
+    centerNextCount: Math.round(clamp(s.centerNextCount, 1, 10, d.centerNextCount)),
     centerArtMax: Math.round(clamp(s.centerArtMax, 200, 480, d.centerArtMax)),
     fontScale: clamp(s.fontScale, 85, 125, d.fontScale),
     sidebarSwap: bool(s.sidebarSwap, d.sidebarSwap),
@@ -611,45 +766,41 @@ export function validateConfig(raw: unknown): Config {
     density: pick(s.density, ENUMS.density, d.density),
     gridGap: clamp(s.gridGap, 12, 24, d.gridGap),
     libraryMode: pick(s.libraryMode, ENUMS.libraryMode, d.libraryMode),
+    libraryOwn: bool(s.libraryOwn, d.libraryOwn),
+    libraryRail: bool(s.libraryRail, d.libraryRail),
+    librarySort: pick(s.librarySort, ENUMS.librarySort, d.librarySort),
     libraryArtwork: clamp(s.libraryArtwork, 32, 64, d.libraryArtwork),
     hidePodcasts: bool(s.hidePodcasts, d.hidePodcasts),
     artistHeader: pick(s.artistHeader, ENUMS.headerStyle, d.artistHeader),
     albumHeader: pick(s.albumHeader, ENUMS.headerStyle, d.albumHeader),
     playlistHeader: pick(s.playlistHeader, ENUMS.headerStyle, d.playlistHeader),
-    playlistLayout: pick(s.playlistLayout, ENUMS.playlistLayout, d.playlistLayout),
-    showAlbumColumn: bool(s.showAlbumColumn, d.showAlbumColumn),
-    showDateAddedColumn: bool(s.showDateAddedColumn, d.showDateAddedColumn),
+    pageViews: flags(PAGE_VIEWS, s.pageViews, d.pageViews),
+    listLayouts: Object.fromEntries(LIST_KINDS.map((k) => [k, pick((s.listLayouts as any)?.[k], ENUMS.listLayout, d.listLayouts[k])])) as Config["listLayouts"],
+    listColumns: flags(TRACK_COLUMNS, s.listColumns, d.listColumns),
+    listDensity: pick(s.listDensity, ENUMS.listDensity, d.listDensity),
+    searchLayout: pick(s.searchLayout, ENUMS.searchLayout, d.searchLayout),
+    searchSections: Array.isArray(s.searchSections) ? [...new Set(s.searchSections as unknown[])].filter((k): k is SearchSection => SEARCH_SECTIONS.includes(k as SearchSection)) : [...d.searchSections],
+    searchOwn: bool(s.searchOwn, d.searchOwn),
     dockEnabled: bool(s.dockEnabled, d.dockEnabled),
-    dockLayout: pick(s.dockLayout, ENUMS.dockLayout, d.dockLayout),
-    dockHeight: Math.round(clamp(s.dockHeight, 64, 92, d.dockHeight)),
-    dockArtwork: Math.round(clamp(s.dockArtwork, 40, 64, d.dockArtwork)),
-    progressStyle: pick(s.progressStyle, ENUMS.progressStyle, d.progressStyle),
+    ...validateDockLook(s),
+    dockCustomPresets: (() => {
+      const out: Record<string, DockLook> = {};
+      if (s.dockCustomPresets && typeof s.dockCustomPresets === "object") for (const [k, v] of Object.entries(s.dockCustomPresets as object).slice(0, 30)) {
+        const name = sanitizePresetName(k);
+        if (name && !DOCK_PRESETS[name]) out[name] = validateDockLook(v);
+      }
+      return out;
+    })(),
     timeDisplay: pick(s.timeDisplay, ENUMS.timeDisplay, d.timeDisplay),
     artworkClickAction: pick(s.artworkClickAction === "fullscreen" ? "cinematic" : s.artworkClickAction, ENUMS.artworkClickAction, d.artworkClickAction),
     centerEnabled: bool(s.centerEnabled, d.centerEnabled),
     centerDefaultTab: pick(s.centerDefaultTab, ENUMS.centerTab, d.centerDefaultTab),
     centerLyricsSize: clamp(s.centerLyricsSize, 14, 30, d.centerLyricsSize),
-    cinematicMode: pick(s.cinematicMode, ENUMS.cinematicMode, d.cinematicMode),
-    cinematicBg: pick(s.cinematicBg, ENUMS.cinematicBg, d.cinematicBg),
-    cinematicStaticColor: normalizeHex(s.cinematicStaticColor, d.cinematicStaticColor),
-    cinematicAlign: pick(s.cinematicAlign, ENUMS.cinematicAlign, d.cinematicAlign),
-    cinematicFontSize: clamp(s.cinematicFontSize, 28, 96, d.cinematicFontSize),
-    cinematicLineHeight: clamp(s.cinematicLineHeight, 1.1, 1.9, d.cinematicLineHeight),
-    cinematicInactiveOpacity: clamp(s.cinematicInactiveOpacity, 0.1, 0.7, d.cinematicInactiveOpacity),
+    cine: validateCine(s.cine, d.cine),
+    cineCustomPresets: Object.fromEntries(Object.entries((s.cineCustomPresets && typeof s.cineCustomPresets === "object" ? s.cineCustomPresets : {}) as Record<string, unknown>).slice(0, 24).map(([n, v]) => [sanitizePresetName(n), validateCine(v)] as const).filter(([n]) => n && !CINE_PRESETS[n])),
     cinematicOffsetMs: Math.round(clamp(s.cinematicOffsetMs, -3000, 3000, d.cinematicOffsetMs)),
-    cinematicIdleSec: clamp(s.cinematicIdleSec, 0, 30, d.cinematicIdleSec),
-    cinematicBrightness: clamp(s.cinematicBrightness, 0.15, 1, d.cinematicBrightness),
-    cinematicBlur: clamp(s.cinematicBlur, 0, 120, d.cinematicBlur),
     cinematicFullscreen: bool(s.cinematicFullscreen, d.cinematicFullscreen),
-    cinematicArtSize: Math.round(clamp(s.cinematicArtSize, 160, 560, d.cinematicArtSize)),
-    cinematicShowArtist: bool(s.cinematicShowArtist, d.cinematicShowArtist),
     sidebarFullHeight: pick(s.sidebarFullHeight, ENUMS.sidebarFullHeight, d.sidebarFullHeight),
-    cinematicIslandStyle: pick(s.cinematicIslandStyle, ENUMS.cinematicIslandStyle, d.cinematicIslandStyle),
-    cinematicIslandOpacity: clamp(s.cinematicIslandOpacity, 0.05, 0.95, d.cinematicIslandOpacity),
-    cinematicClockFormat: pick(s.cinematicClockFormat, ENUMS.cinematicClockFormat, d.cinematicClockFormat),
-    cinematicClockSeconds: bool(s.cinematicClockSeconds, d.cinematicClockSeconds),
-    cinematicClockDate: bool(s.cinematicClockDate, d.cinematicClockDate),
-    cinematicClockSize: Math.round(clamp(s.cinematicClockSize, 56, 280, d.cinematicClockSize)),
     shuffleMode: pick(s.shuffleMode, ENUMS.shuffleMode, d.shuffleMode),
     shuffleWeights: {
       randomness: clamp(w.randomness, 0, 1, DEFAULT_WEIGHTS.randomness),
@@ -670,21 +821,6 @@ export function validateConfig(raw: unknown): Config {
       const o = (s.sidebarSection && typeof s.sidebarSection === "object" ? s.sidebarSection : {}) as Record<string, unknown>;
       const D = DEFAULT_SIDEBAR_SECTION;
       return Object.fromEntries((Object.keys(D) as (keyof SidebarSection)[]).map((k) => [k, bool(o[k], D[k])])) as unknown as SidebarSection;
-    })(),
-    nowPlayingSections: (() => {
-      const raw = Array.isArray(s.nowPlayingSections) ? (s.nowPlayingSections as unknown[]) : [];
-      const seen = new Set<NpSectionId>();
-      const out: NpSection[] = [];
-      for (const r of raw) {
-        const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
-        const id = o.id as NpSectionId;
-        if (!NP_SECTION_IDS.includes(id) || seen.has(id)) continue;
-        seen.add(id);
-        const d = DEFAULT_NP_SECTIONS.find((x) => x.id === id)!;
-        out.push({ id, enabled: bool(o.enabled, d.enabled), collapsed: bool(o.collapsed, d.collapsed) });
-      }
-      for (const d of DEFAULT_NP_SECTIONS) if (!seen.has(d.id)) out.push({ ...d });
-      return out;
     })(),
     homePersonalization: (() => {
       const hp = (s.homePersonalization && typeof s.homePersonalization === "object" ? s.homePersonalization : {}) as Record<string, unknown>;
@@ -739,26 +875,30 @@ export function validateConfig(raw: unknown): Config {
 }
 
 export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
-  general: ["artworkClickAction"],
-  layout: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth", "sidebarFullHeight"],
-  appearance: ["preset", "appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour", "radius", "borders", "ambientArtwork"],
-  colors: ["accentOverride", "dynamicAccent"],
+  presets: ["preset"],
+  colors: ["accentOverride", "dynamicAccent", "ambientArtwork"],
+  shape: ["radiusPreset", "radii", "panelGap", "borders"],
   typography: ["typography", "fontScale", "customFont", "fontEverywhere", "fontFamily", "fontCssUrl"],
-  library: ["libraryMode", "libraryArtwork", "hidePodcasts", "density"],
-  home: ["gridGap", "homeMode", "activeLayoutId", "dashboardDensity", "dashboardBorders", "dashboardFont", "dashboardHeader", "homePersonalization", "sidebarSection"],
-  insights: ["insightsDefaultPeriod"],
-  artists: ["artistHeader"],
-  albums: ["albumHeader"],
-  playlists: ["playlistHeader", "playlistLayout", "showAlbumColumn", "showDateAddedColumn"],
-  dock: ["dockEnabled", "dockLayout", "dockHeight", "dockArtwork", "progressStyle", "timeDisplay"],
-  center: ["centerEnabled", "centerDefaultTab", "centerLyricsSize", "nowPlayingSections"],
-  cinematic: ["cinematicMode", "cinematicBg", "cinematicStaticColor", "cinematicAlign", "cinematicFontSize", "cinematicLineHeight", "cinematicInactiveOpacity", "cinematicOffsetMs", "cinematicIdleSec", "cinematicBrightness", "cinematicBlur", "cinematicFullscreen", "cinematicIslandStyle", "cinematicIslandOpacity", "cinematicClockFormat", "cinematicClockSeconds", "cinematicClockDate", "cinematicClockSize", "cinematicArtSize", "cinematicShowArtist"],
+  daynight: ["appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour"],
+  panels: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth", "sidebarFullHeight"],
+  sidebar: ["sidebarSection"],
+  library: ["libraryOwn", "libraryRail", "librarySort", "libraryMode", "libraryArtwork", "hidePodcasts", "density"],
+  pages: ["pageViews"],
+  lists: ["listLayouts", "listColumns", "listDensity"],
+  headers: ["artistHeader", "albumHeader", "playlistHeader"],
+  search: ["searchOwn", "searchLayout", "searchSections"],
+  dock: ["dockEnabled", ...DOCK_LOOK_KEYS, "timeDisplay", "artworkClickAction"],
   shuffle: ["shuffleMode", "shuffleWeights"],
-  history: ["historyEnabled", "historyRetentionDays"],
-  accessibility: ["textContrast", "focusRing", "scrollbarStyle"],
-  shortcuts: ["shortcuts"],
+  center: ["centerEnabled", "centerDefaultTab", "centerLyricsSize", "centerSections", "centerNextCount", "centerArtMax"],
+  cinematic: ["cine", "cinematicOffsetMs", "cinematicFullscreen"],
+  home: ["gridGap", "homeMode", "activeLayoutId", "dashboardDensity", "dashboardBorders", "dashboardFont"],
+  greeting: ["dashboardHeader", "homePersonalization"],
+  history: ["historyEnabled", "historyRetentionDays", "insightsDefaultPeriod"],
   performance: ["performanceMode", "profiling"],
+  accessibility: ["textContrast", "focusRing", "scrollbarStyle"],
   language: ["language"],
+  shortcuts: ["shortcuts"],
+  focus: ["focusHide", "focusTimer", "focusLength", "focusBreak", "focusDim"],
 };
 
 export function resetCategory(cfg: Config, cat: string): Config {

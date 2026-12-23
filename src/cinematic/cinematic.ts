@@ -1,10 +1,8 @@
 /**
- * Cinematic Experience 3.0 — TV-quality full-viewport playback & lyrics.
- * Supports 6 display modes, 6 background modes, synchronized lyrics with
- * real syllable highlighting when present, auto-hide controls, Escape &
- * fullscreen lifecycle, and safe clearance from Windows window controls.
+ * Cinematic: the current track over the whole window. The composition (`Config.cine`) decides where things stand; this file only
+ * fills them. The picture moves with transforms alone, and nothing is drawn or timed while the window cannot be seen.
  */
-import { clear, h, safeImageUrl, setAttr, setText } from "../core/dom.ts";
+import { h, replace, safeImageUrl, setAttr, setText } from "../core/dom.ts";
 import { formatClock } from "../core/format.ts";
 import { Scope } from "../core/lifecycle.ts";
 import { icon, setIcon } from "../icons/index.ts";
@@ -13,360 +11,238 @@ import type { LyricsResult, SpotifyPlatform, PlayerSnapshot } from "../platform/
 import { artistLine } from "../platform/track.ts";
 import { followProgress, type ProgressFollower } from "../playback/progress.ts";
 import { activeLineIndex, activeSyllable, markLines } from "../playback/lyricsSync.ts";
-import { ENUMS, type Config } from "../state/config.ts";
+import type { CineLook } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
-import { Button, IconButton, Select, trapTab } from "../components/ui.ts";
+import { Button, IconButton, trapTab } from "../components/ui.ts";
+import { cineAttrs, cineEditor } from "../settings/editors.ts";
+
+function build(p: SpotifyPlatform) {
+  const img = (cls: string) => h("img", { class: cls, alt: "", decoding: "async" });
+  const range = (label: string, max: number, cls = "") => h("input", { type: "range", class: `ob-seek ${cls}`.trim(), min: 0, max, value: 0, "aria-label": label });
+  const playIcon = icon("play", { size: 32, fill: true });
+  return {
+    bg: img("ob-cine-bg-img"), art: img(""), title: h("h1", { class: "ob-cine-title" }), artist: h("p", { class: "ob-cine-artist" }), album: h("p", { class: "ob-cine-album" }), next: h("p", { class: "ob-cine-next" }),
+    time: h("span", { class: "ob-cine-clock-time" }), date: h("span", { class: "ob-cine-clock-date" }), lyrics: h("div", { class: "ob-cine-lyrics", tabindex: "-1" }),
+    elapsed: h("span", { class: "ob-dock-time" }, "0:00"), total: h("span", { class: "ob-dock-time is-right" }, "0:00"), seek: range(t("dock_seek"), 1000), vol: range(t("dock_volume"), 100, "ob-dock-vol-slider"), edge: h("i", { class: "ob-cine-edge", "aria-hidden": "true" }),
+    playIcon, play: h("button", { type: "button", class: "ob-cine-play", onClick: () => p.togglePlay() }, playIcon),
+    shuffle: IconButton("shuffle", t("dock_shuffle"), () => p.toggleShuffle(), { size: 24 }), repeat: IconButton("repeat", t("dock_repeat_off"), () => p.cycleRepeat(), { size: 24 }),
+    like: IconButton("favorite", t("dock_favorite_add"), () => p.toggleHeart(), { size: 24 }),
+  };
+}
 
 export class CinematicView {
   private root: HTMLElement | null = null;
   private scope: Scope | null = null;
+  private ui!: ReturnType<typeof build>;
   private pos: ProgressFollower | null = null;
   private dragging = false;
   private seq = 0;
   private prevFocus: HTMLElement | null = null;
-  private idleTimer: ReturnType<typeof setTimeout> | null = null;
-  private lyricsData: LyricsResult | null = null;
-  private lineEls: HTMLButtonElement[] = [];
-  private lastLineIdx = -2;
-  private durationMs = 0;
-
-  // Cached refs
-  private bgImg!: HTMLImageElement;
-  private artImg!: HTMLImageElement;
-  private clockEl!: HTMLElement;
-  private titleEl!: HTMLElement;
-  private artistEl!: HTMLElement;
-  private lyricsEl!: HTMLElement;
-  private playIcon!: SVGSVGElement;
-  private elapsedEl!: HTMLElement;
-  private totalEl!: HTMLElement;
-  private seekInput!: HTMLInputElement;
-  private volInput!: HTMLInputElement;
-
+  private idle: ReturnType<typeof setTimeout> | undefined;
+  private lyrics: LyricsResult | null = null;
+  private lines: HTMLButtonElement[] = [];
+  private line = -2;
+  private duration = 0;
+  private panel: HTMLElement | null = null;
   private platform: SpotifyPlatform;
   private store: ConfigStore;
-  constructor(platform: SpotifyPlatform, store: ConfigStore) {
-    this.platform = platform;
-    this.store = store;
-  }
+  constructor(platform: SpotifyPlatform, store: ConfigStore) { this.platform = platform; this.store = store; }
 
-  get isOpen(): boolean {
-    return !!this.root;
-  }
-
-  toggle(): void {
-    if (this.root) this.close();
-    else this.open();
-  }
+  get isOpen(): boolean { return !!this.root; }
+  private get look(): CineLook { return this.store.get().cine; }
+  toggle(): void { if (this.root) this.close(); else this.open(); }
 
   open(): void {
     if (this.root || typeof document === "undefined") return;
     this.prevFocus = document.activeElement as HTMLElement | null;
-    this.scope = new Scope("cinematic");
-    const cfg = this.store.get();
+    const s = this.scope = new Scope("cinematic"), ui = this.ui = build(this.platform);
+    const full = IconButton("fullscreen", t("dock_fullscreen"), () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else this.root?.requestFullscreen?.().catch(() => {}); }, { size: 24 });
+    const exit = IconButton("close", t("cine_exit"), () => this.close(), { size: 24 });
+    const tune = IconButton("tune", t("cine.editor"), () => this.togglePanel(tune), { size: 24 });
+    this.root = h("section", { class: "ob-cine", role: "dialog", "aria-modal": "true", "aria-label": t("nav_cinematic") },
+      h("div", { class: "ob-cine-bg", "aria-hidden": "true" }, ui.bg),
+      h("div", { class: "ob-cine-frame" },
+        h("div", { class: "ob-cine-clock" }, ui.time, ui.date),
+        h("div", { class: "ob-cine-stage" },
+          h("div", { class: "ob-cine-main" }, h("div", { class: "ob-cine-art" }, ui.art), h("div", { class: "ob-cine-meta" }, ui.title, ui.artist, ui.album, ui.next)),
+          ui.lyrics),
+        h("footer", { class: "ob-cine-foot" },
+          h("div", { class: "ob-cine-seek" }, ui.elapsed, ui.seek, ui.total),
+          h("div", { class: "ob-cine-row" }, h("div", { class: "ob-cine-side" }, ui.like),
+            h("div", { class: "ob-cine-controls" }, ui.shuffle, IconButton("prev", t("dock_prev"), () => this.platform.prev(), { size: 28, fill: true }), ui.play, IconButton("next", t("dock_next"), () => this.platform.next(), { size: 28, fill: true }), ui.repeat),
+            h("div", { class: "ob-cine-side is-end" }, IconButton("volume", t("dock_mute"), () => this.platform.toggleMute(), { size: 20 }), ui.vol))),
+        ui.edge),
+      h("header", { class: "ob-cine-top" }, tune, full, exit));
 
-    this.bgImg = h("img", { class: "ob-cine-bg-img", alt: "" });
-    this.artImg = h("img", { alt: "" });
-    this.clockEl = h("div", { class: "ob-cine-clock" }, h("span", { class: "ob-cine-clock-time" }, this.formatWallClock()), h("span", { class: "ob-cine-clock-date" }, this.formatWallDate()));
-    this.titleEl = h("h1", { class: "ob-cine-title" }, t("no_track_playing"));
-    this.artistEl = h("p", { class: "ob-cine-artist" }, "");
-    this.lyricsEl = h("div", { class: "ob-cine-lyrics" });
+    s.on(ui.seek, "change", () => { this.dragging = false; if (this.duration <= 0) return; const ms = (Number(ui.seek.value) / 1000) * this.duration; this.platform.seek(ms); this.pos?.jump(ms); });
+    s.on(ui.seek, "input", () => { this.dragging = true; ui.seek.style.setProperty("--ob-pct", `${Number(ui.seek.value) / 10}%`); setText(ui.elapsed, formatClock((Number(ui.seek.value) / 1000) * this.duration)); });
+    for (const ev of ["pointercancel", "blur"] as const) s.on(ui.seek, ev, () => { this.dragging = false; });
+    s.on(ui.vol, "input", () => { ui.vol.style.setProperty("--ob-pct", `${ui.vol.value}%`); this.platform.setVolume(Number(ui.vol.value) / 100); });
 
-    const modeSelect = Select(
-      cfg.cinematicMode,
-      ENUMS.cinematicMode.map((m) => [m, t(`cine_mode_${m}`)] as [Config["cinematicMode"], string]),
-      t("s_cineMode"),
-      (v) => {
-        this.store.update({ cinematicMode: v });
-        if (this.root) setAttr(this.root, "data-mode", v);
-      },
-    );
-    const bgSelect = Select(
-      cfg.cinematicBg,
-      ENUMS.cinematicBg.map((b) => [b, t(`cine_bg_${b}`)] as [Config["cinematicBg"], string]),
-      t("s_cineBg"),
-      (v) => {
-        this.store.update({ cinematicBg: v });
-        if (this.root) setAttr(this.root, "data-bg", v);
-      },
-    );
-
-    const fsBtn = IconButton("fullscreen", t("dock_fullscreen"), () => {
-      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-      else this.root?.requestFullscreen?.().catch(() => {});
-    }, { size: 24 });
-    const exitBtn = IconButton("close", t("cine_exit"), () => this.close(), { size: 24 });
-
-    const top = h("header", { class: "ob-cine-top" },
-      h("div", { class: "ob-cine-pills" }, modeSelect, bgSelect),
-      h("div", { class: "ob-cine-pills" }, fsBtn, exitBtn),
-    );
-
-    const left = h("div", { class: "ob-cine-left" },
-      this.clockEl,
-      h("div", { class: "ob-cine-art" }, this.artImg),
-      h("div", { class: "ob-cine-meta" }, this.titleEl, this.artistEl),
-    );
-
-    // Footer controls
-    this.playIcon = icon("play", { size: 32, fill: true });
-    const playBtn = h("button", { type: "button", class: "ob-cine-play", "aria-label": t("dock_play"), onClick: () => this.platform.togglePlay() }, this.playIcon);
-    const controls = h("div", { class: "ob-cine-controls" },
-      IconButton("shuffle", t("dock_shuffle"), () => this.platform.toggleShuffle(), { size: 24 }),
-      IconButton("prev", t("dock_prev"), () => this.platform.prev(), { size: 28, fill: true }),
-      playBtn,
-      IconButton("next", t("dock_next"), () => this.platform.next(), { size: 28, fill: true }),
-      IconButton("repeat", t("dock_repeat_off"), () => this.platform.cycleRepeat(), { size: 24 }),
-    );
-
-    this.elapsedEl = h("span", { class: "ob-dock-time" }, "0:00");
-    this.totalEl = h("span", { class: "ob-dock-time is-right" }, "0:00");
-    this.seekInput = h("input", { type: "range", class: "ob-seek", min: 0, max: 1000, value: 0, "aria-label": t("dock_seek") });
-    this.seekInput.addEventListener("change", () => {
-      const ms = (Number(this.seekInput.value) / 1000) * this.durationMs;
-      this.dragging = false;
-      if (this.durationMs <= 0) return;
-      this.platform.seek(ms);
-      this.pos?.jump(ms);
-    });
-    this.seekInput.addEventListener("input", () => {
-      this.dragging = true; // playback keeps running underneath: do not pull the handle away
-      this.seekInput.style.setProperty("--ob-pct", `${Number(this.seekInput.value) / 10}%`);
-      setText(this.elapsedEl, formatClock((Number(this.seekInput.value) / 1000) * this.durationMs));
-    });
-    for (const ev of ["pointercancel", "blur"]) this.seekInput.addEventListener(ev, () => { this.dragging = false; });
-
-    this.volInput = h("input", { type: "range", class: "ob-seek ob-dock-vol-slider", min: 0, max: 100, value: Math.round(this.platform.snapshot().volume * 100), "aria-label": t("dock_volume") });
-    this.volInput.addEventListener("input", () => { this.volInput.style.setProperty("--ob-pct", `${this.volInput.value}%`); this.platform.setVolume(Number(this.volInput.value) / 100); });
-
-    const foot = h("footer", { class: "ob-cine-foot" },
-      h("div", { class: "ob-dock-seek-row" }, this.elapsedEl, this.seekInput, this.totalEl),
-      h("div", { class: "ob-cine-foot-row" },
-        h("div", null),
-        controls,
-        h("div", { style: "display:flex;justify-content:flex-end;align-items:center;gap:8px" },
-          IconButton("volume", t("dock_mute"), () => this.platform.toggleMute(), { size: 20 }),
-          this.volInput,
-        ),
-      ),
-    );
-
-    this.root = h("section", {
-      class: "ob-cine",
-      role: "dialog",
-      "aria-modal": "true",
-      "aria-label": t("nav_cinematic"),
-      "data-mode": cfg.cinematicMode,
-      "data-bg": cfg.cinematicBg,
-      "data-align": cfg.cinematicAlign,
-    }, h("div", { class: "ob-cine-bg" }, this.bgImg), top, h("div", { class: "ob-cine-stage" }, left, this.lyricsEl), foot);
-
-    const wake = () => this.resetIdle();
-    this.scope.on(this.root, "mousemove", wake);
-    this.scope.on(document, "keydown", (e) => {
-      wake();
-      if (e.defaultPrevented) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopImmediatePropagation(); // the app-wide Escape handler must not close something else too
-        this.close();
-      } else if (e.key === "Tab" && this.root) trapTab(e, this.root);
-      else if (e.key === " " && !["SELECT", "BUTTON", "INPUT"].includes((e.target as HTMLElement)?.tagName)) {
-        e.preventDefault();
-        this.platform.togglePlay();
-      }
-    });
-
-    this.scope.add(this.platform.events.on("song", (s) => void this.syncTrack(s)));
-    for (const ev of ["playpause", "state"] as const) this.scope.add(this.platform.events.on(ev, (s) => this.syncControls(s)));
-    this.scope.add(this.store.events.on("change", ({ next, keys }) => {
-      if (!this.root) return;
-      setAttr(this.root, "data-mode", next.cinematicMode);
-      setAttr(this.root, "data-bg", next.cinematicBg);
-      setAttr(this.root, "data-align", next.cinematicAlign);
-      if (keys.includes("language")) { this.close(); this.open(); }
+    let mx = -1, my = -1;
+    s.on(this.root, "pointermove", (e) => { if (e.clientX === mx && e.clientY === my) return; mx = e.clientX; my = e.clientY; this.wake(); }); // a moving page also reports pointer moves
+    s.on(this.root, "pointerdown", () => this.wake());
+    s.on(document, "keydown", (e) => this.key(e, tune));
+    s.on(document, "visibilitychange", () => this.root?.classList.toggle("is-hidden", document.hidden));
+    s.add(this.platform.events.on("song", (x) => void this.track(x)));
+    s.add(this.platform.events.on("queue", () => this.upNext()));
+    for (const ev of ["playpause", "state"] as const) s.add(this.platform.events.on(ev, (x) => this.controls(x)));
+    s.add(this.store.events.on("change", ({ keys }) => {
+      if (keys.includes("language")) { this.close(); this.open(); return; }
+      if (keys.includes("cine")) { this.style(); this.wake(); }
     }));
-    this.pos = followProgress(this.platform, this.scope, (ms, dur) => this.paint(ms, dur), { everyMs: 200 });
-    this.scope.interval(() => this.paintClock(), 1000);
-    this.paintClock();
-
+    this.pos = followProgress(this.platform, s, (ms, dur) => this.paint(ms, dur), { everyMs: 200 });
+    s.interval(() => this.clock(), 1000);
+    this.style();
     document.body.append(this.root);
     document.documentElement.classList.add("ob-cine-open");
-    void this.syncTrack(this.platform.snapshot());
-    this.resetIdle();
-    exitBtn.focus();
-
-    if (cfg.cinematicFullscreen && !document.fullscreenElement) {
-      this.root.requestFullscreen?.().catch(() => {});
-    }
+    void this.track(this.platform.snapshot());
+    this.wake();
+    exit.focus();
+    if (this.store.get().cinematicFullscreen && !document.fullscreenElement) this.root.requestFullscreen?.().catch(() => {});
   }
 
-  private async syncTrack(snap: PlayerSnapshot): Promise<void> {
-    if (!this.root) return;
-    this.syncControls(snap);
-    const tr = snap.track;
-    const my = ++this.seq;
-    this.lyricsData = null; // never highlight the previous track's lines
-    this.lineEls = [];
-    const img = safeImageUrl(tr?.image);
-    for (const el of [this.artImg, this.bgImg]) {
-      el.style.visibility = img ? "" : "hidden";
-      if (img) el.src = img; else el.removeAttribute("src");
-    }
-    if (!tr) {
-      setText(this.titleEl, t("no_track_playing"));
-      setText(this.artistEl, "");
-      clear(this.lyricsEl);
-      return;
-    }
-    setText(this.titleEl, tr.title || t("unknown_track"));
-    setText(this.artistEl, artistLine(tr) || t("unknown_artist"));
-
-    // Fetch real lyrics with race protection
-    const uri = tr.uri;
-    clear(this.lyricsEl);
-    this.lineEls = [];
-    this.lastLineIdx = -2;
-    this.lyricsEl.append(h("div", { class: "ob-cine-line is-active" }, t("center_lyrics_loading")));
-
-    const res = await this.platform.lyrics(uri, tr);
-    if (!this.root || my !== this.seq) return;
-    this.lyricsData = res;
-    clear(this.lyricsEl);
-
-    if (res.status !== "synced" && res.status !== "unsynced") {
-      const msg = res.status === "none" ? t("center_lyrics_none") : res.status === "error" ? t("center_lyrics_error") : t("center_lyrics_unavailable");
-      this.lyricsEl.append(h("div", { class: "ob-cine-line is-active" }, msg));
-      if (res.status === "error") this.lyricsEl.append(Button(t("home.mod.lyricsRetry"), () => void this.syncTrack(this.platform.snapshot()), { iconName: "refresh" }));
-      return;
-    }
-
-    for (const line of res.lines) {
-      const btn = h("button", { type: "button", class: "ob-cine-line", onClick: () => {
-        if (res.status === "synced") this.platform.seek(line.startMs);
-      } });
-      if (line.syllables?.length) {
-        for (const s of line.syllables) btn.append(h("span", { class: "ob-cine-syl" }, s.text));
-      } else {
-        btn.textContent = line.text.trim() || "♪";
-      }
-      this.lineEls.push(btn);
-      this.lyricsEl.append(btn);
-    }
+  /** Applies the composition to what is already there; nothing is rebuilt, so the lyrics keep their place. */
+  private style(): void {
+    const r = this.root, l = this.look;
+    if (!r) return;
+    for (const [k, v] of Object.entries(cineAttrs(l))) setAttr(r, k, v);
+    for (const [k, v] of Object.entries({ "--font": `${l.font}px`, "--weight": l.weight, "--lh": l.lineHeight, "--inactive": l.inactive, "--art": `${l.artSize}px`, "--alpha": l.surfaceOpacity, "--clock": `${l.clockSize}px`, "--color": l.color, "--bright": l.brightness, "--blur": `${l.blur}px`, "--scrim": l.contrast, "--ratio": l.aspect === "fill" ? "auto" : l.aspect.replace(":", " / ") })) r.style.setProperty(k, String(v));
+    r.classList.toggle("keep-cursor", !l.hideCursor);
+    this.ui.artist.hidden = !l.artist; this.ui.album.hidden = !l.album; this.ui.next.hidden = !l.next;
+    this.clock();
+    this.upNext();
+    this.line = -2; // the place of the active line depends on the font
     this.pos?.sync();
   }
 
-  private syncControls(s: PlayerSnapshot): void {
-    if (!this.root) return;
-    if (document.activeElement !== this.volInput) {
-      const vol = s.muted ? 0 : Math.round(s.volume * 100);
-      this.volInput.value = String(vol);
-      this.volInput.style.setProperty("--ob-pct", `${vol}%`);
-    }
-    const btns = this.root.querySelectorAll<HTMLButtonElement>(".ob-cine-controls > button");
-    const [shuf, , play, , rep] = [btns[0], btns[1], btns[2], btns[3], btns[4]];
-    setIcon(this.playIcon, s.isPaused ? "play" : "pause", true);
-    if (play) play.setAttribute("aria-label", s.isPaused ? t("dock_play") : t("dock_pause"));
-    if (shuf) {
-      shuf.classList.toggle("is-active", s.shuffle);
-      shuf.setAttribute("aria-pressed", String(s.shuffle));
-    }
-    if (rep) {
-      const svg = rep.querySelector("svg") as SVGSVGElement | null;
-      if (svg) setIcon(svg, s.repeat === 2 ? "repeatOne" : "repeat", s.repeat > 0);
-      rep.classList.toggle("is-active", s.repeat > 0);
-      rep.setAttribute("aria-pressed", String(s.repeat > 0));
-      rep.setAttribute("aria-label", s.repeat === 2 ? t("dock_repeat_track") : s.repeat === 1 ? t("dock_repeat_context") : t("dock_repeat_off"));
-    }
+  private togglePanel(btn: HTMLElement): void {
+    const on = !this.panel;
+    setAttr(btn, "aria-expanded", String(on));
+    this.root?.classList.toggle("has-panel", on);
+    if (!on) { this.panel?.remove(); this.panel = null; btn.focus(); this.wake(); return; }
+    this.panel = h("aside", { class: "ob-cine-panel", "aria-label": t("cine.editor") }, h("h2", null, t("cine.editor")), cineEditor({ get: () => this.store.get(), save: (p) => { this.store.update(p); } }));
+    this.root?.append(this.panel);
+    this.panel.querySelector<HTMLElement>("button")?.focus();
   }
 
-  private paintClock(): void {
-    const timeEl = this.clockEl.querySelector<HTMLElement>(".ob-cine-clock-time");
-    const dateEl = this.clockEl.querySelector<HTMLElement>(".ob-cine-clock-date");
-    if (timeEl) setText(timeEl, this.formatWallClock());
-    if (dateEl) {
-      dateEl.hidden = !this.store.get().cinematicClockDate;
-      setText(dateEl, this.formatWallDate());
+  private key(e: KeyboardEvent, tune: HTMLElement): void {
+    this.wake();
+    if (e.defaultPrevented || !this.root) return;
+    const tag = (e.target as HTMLElement)?.tagName ?? "", typing = tag === "INPUT" || tag === "SELECT";
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopImmediatePropagation(); // the app-wide Escape handler must not close something else too
+      if (this.panel) this.togglePanel(tune); else this.close();
+    } else if (e.key === "Tab") trapTab(e, this.root);
+    else if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
+    else if (e.key === " " && tag !== "BUTTON") { e.preventDefault(); this.platform.togglePlay(); }
+    else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !this.panel) { e.preventDefault(); if (e.shiftKey) { if (e.key === "ArrowRight") this.platform.next(); else this.platform.prev(); } else { const ms = Math.max(0, Math.min(this.duration, this.platform.progress() + (e.key === "ArrowRight" ? 5000 : -5000))); this.platform.seek(ms); this.pos?.jump(ms); } }
+  }
+
+  private async track(snap: PlayerSnapshot): Promise<void> {
+    if (!this.root) return;
+    this.controls(snap);
+    const { ui } = this, tr = snap.track, n = ++this.seq;
+    this.lyrics = null; // never highlight the previous track's lines
+    this.lines = [];
+    this.line = -2;
+    const img = safeImageUrl(tr?.image);
+    for (const el of [ui.art, ui.bg]) { el.style.visibility = img ? "" : "hidden"; if (img) { if (el.src !== img) el.src = img; } else el.removeAttribute("src"); }
+    setText(ui.title, tr ? tr.title || t("unknown_track") : t("no_track_playing"));
+    ui.title.classList.toggle("is-long", (tr?.title.length ?? 0) > 32);
+    setText(ui.artist, tr ? artistLine(tr) || t("unknown_artist") : "");
+    setText(ui.album, tr?.album ?? "");
+    this.upNext();
+    this.root.classList.remove("no-lyrics");
+    replace(ui.lyrics);
+    if (!tr) { this.root.classList.add("no-lyrics"); return; }
+    const res = await this.platform.lyrics(tr.uri, tr);
+    if (!this.root || n !== this.seq) return;
+    this.lyrics = res;
+    if (res.status !== "synced" && res.status !== "unsynced") {
+      // without lyrics the composition closes the gap instead of showing an empty half
+      this.root.classList.add("no-lyrics");
+      replace(ui.lyrics, h("p", { class: "ob-cine-note" }, t(res.status === "none" ? "center_lyrics_none" : res.status === "error" ? "center_lyrics_error" : "center_lyrics_unavailable")), res.status === "error" ? Button(t("home.mod.lyricsRetry"), () => void this.track(this.platform.snapshot()), { iconName: "refresh" }) : null);
+      return;
     }
+    this.root.classList.toggle("is-unsynced", res.status === "unsynced");
+    this.lines = res.lines.map((l) => h("button", { type: "button", class: "ob-cine-line", tabindex: res.status === "synced" ? undefined : "-1", onClick: () => { if (res.status === "synced") { this.platform.seek(l.startMs); this.pos?.jump(l.startMs); } } }, ...(l.syllables?.length ? l.syllables.map((x) => h("span", { class: "ob-cine-syl" }, x.text)) : [l.text.trim() || "♪"])));
+    replace(ui.lyrics, ...this.lines);
+    ui.lyrics.scrollTop = 0;
+    this.pos?.sync();
+  }
+
+  private upNext(): void {
+    if (!this.look.next || !this.root) return;
+    const next = this.platform.queue().next[0];
+    setText(this.ui.next, next ? t("cine.nextUp", { name: `${next.title} — ${artistLine(next)}` }) : "");
+  }
+
+  private controls(s: PlayerSnapshot): void {
+    const { ui } = this;
+    if (!this.root) return;
+    if (document.activeElement !== ui.vol) { const v = s.muted ? 0 : Math.round(s.volume * 100); ui.vol.value = String(v); ui.vol.style.setProperty("--ob-pct", `${v}%`); }
+    setIcon(ui.playIcon, s.isPaused ? "play" : "pause", true);
+    setAttr(ui.play, "aria-label", t(s.isPaused ? "dock_play" : "dock_pause"));
+    this.root.classList.toggle("is-paused", s.isPaused);
+    const mark = (b: HTMLElement, on: boolean) => { b.classList.toggle("is-active", on); setAttr(b, "aria-pressed", String(on)); };
+    mark(ui.shuffle, s.shuffle); mark(ui.repeat, s.repeat > 0); mark(ui.like, s.heart === true);
+    ui.like.hidden = s.heart === null;
+    setAttr(ui.like, "aria-label", t(s.heart ? "dock_favorite_remove" : "dock_favorite_add"));
+    setIcon(ui.like.querySelector("svg")!, "favorite", s.heart === true);
+    setIcon(ui.repeat.querySelector("svg")!, s.repeat === 2 ? "repeatOne" : "repeat", s.repeat > 0);
+    setAttr(ui.repeat, "aria-label", t(s.repeat === 2 ? "dock_repeat_track" : s.repeat === 1 ? "dock_repeat_context" : "dock_repeat_off"));
   }
 
   private paint(ms: number, dur: number): void {
+    const { ui } = this;
     if (!this.root) return;
-    this.durationMs = dur;
-    setText(this.totalEl, formatClock(dur));
-    if (!this.dragging) {
-      const pct = dur > 0 ? Math.min(100, (ms / dur) * 100) : 0;
-      this.seekInput.value = String(Math.round(pct * 10));
-      this.seekInput.style.setProperty("--ob-pct", `${pct.toFixed(1)}%`);
-      setText(this.elapsedEl, formatClock(ms));
+    this.duration = dur;
+    const pct = dur > 0 ? Math.min(100, (ms / dur) * 100) : 0;
+    if (this.look.progress === "edge") ui.edge.style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
+    setText(ui.total, formatClock(dur));
+    if (!this.dragging) { ui.seek.value = String(Math.round(pct * 10)); ui.seek.style.setProperty("--ob-pct", `${pct.toFixed(1)}%`); setText(ui.elapsed, formatClock(ms)); }
+    const ly = this.lyrics;
+    if (ly?.status !== "synced" || !this.lines.length || this.look.lyrics === "hidden") return;
+    const off = this.store.get().cinematicOffsetMs, i = activeLineIndex(ly.lines, ms, off);
+    if (i !== this.line) {
+      const first = this.line === -2;
+      markLines(this.lines, this.line, i, "is-active", "");
+      this.line = i;
+      const el = this.lines[Math.max(0, i)];
+      if (el && this.look.lyrics !== "line") ui.lyrics.scrollTo({ top: el.offsetTop - ui.lyrics.clientHeight * 0.42 + el.clientHeight / 2, behavior: first ? "auto" : "smooth" });
     }
-
-    if (this.lyricsData?.status === "synced" && this.lineEls.length) {
-      const off = this.store.get().cinematicOffsetMs;
-      const idx = activeLineIndex(this.lyricsData.lines, ms, off);
-      if (idx !== this.lastLineIdx) {
-        markLines(this.lineEls, this.lastLineIdx, idx, "is-active", "");
-        this.lastLineIdx = idx;
-        if (idx >= 0) {
-          const el = this.lineEls[idx];
-          const box = this.lyricsEl;
-          if (el && box) box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2, behavior: "smooth" });
-        }
-      }
-      if (idx >= 0 && this.lyricsData.lines[idx].syllables) {
-        const sIdx = activeSyllable(this.lyricsData.lines[idx], ms + off);
-        const spans = this.lineEls[idx].children;
-        for (let i = 0; i < spans.length; i++) spans[i].classList.toggle("is-lit", i <= sIdx);
-      }
-    }
+    if (i >= 0 && ly.lines[i].syllables) { const at = activeSyllable(ly.lines[i], ms + off); [...this.lines[i].children].forEach((x, k) => x.classList.toggle("is-lit", k <= at)); }
   }
 
-  private formatWallClock(): string {
-    const c = this.store.get();
-    const d = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    let hh = d.getHours();
-    let suffix = "";
-    if (c.cinematicClockFormat === "12h") {
-      suffix = hh >= 12 ? " PM" : " AM";
-      hh = hh % 12 || 12;
-    }
-    return `${c.cinematicClockFormat === "12h" ? hh : pad(hh)}:${pad(d.getMinutes())}${c.cinematicClockSeconds ? `:${pad(d.getSeconds())}` : ""}${suffix}`;
+  private clock(): void {
+    const l = this.look;
+    if (!l.clock || !this.root) return;
+    const now = new Date();
+    setText(this.ui.time, now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: l.clockSeconds ? "2-digit" : undefined, hour12: l.clock12 }));
+    this.ui.date.hidden = !l.clockDate;
+    setText(this.ui.date, now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }));
   }
 
-  private formatWallDate(): string {
-    return new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
-  }
-
-  private resetIdle(): void {
+  private wake(): void {
     if (!this.root) return;
     this.root.classList.remove("is-idle");
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    const sec = this.store.get().cinematicIdleSec;
-    if (sec > 0) {
-      this.idleTimer = setTimeout(() => this.root?.classList.add("is-idle"), sec * 1000);
-    }
+    clearTimeout(this.idle);
+    if (this.look.idleSec > 0 && !this.panel) this.idle = setTimeout(() => this.root?.classList.add("is-idle"), this.look.idleSec * 1000);
   }
 
   close(): void {
     document.documentElement.classList.remove("ob-cine-open");
-    if (this.idleTimer) {
-      clearTimeout(this.idleTimer);
-      this.idleTimer = null;
-    }
-    if (document.fullscreenElement === this.root) document.exitFullscreen?.().catch(() => {});
+    clearTimeout(this.idle);
+    if (document.fullscreenElement === this.root && this.root) document.exitFullscreen?.().catch(() => {});
     this.scope?.dispose();
-    this.scope = null;
-    this.pos = null;
-    this.dragging = false;
+    this.scope = null; this.pos = null; this.panel = null; this.dragging = false;
     this.seq++;
     this.root?.remove();
     this.root = null;
     this.prevFocus?.focus?.();
     this.prevFocus = null;
   }
-
-  dispose(): void {
-    this.close();
-  }
+  dispose(): void { this.close(); }
 }

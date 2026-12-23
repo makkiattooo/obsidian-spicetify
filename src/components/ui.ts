@@ -173,6 +173,57 @@ export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "
   return close;
 }
 
+/** Anchored panel for richer content than a menu (devices, view options). Same dismissal rules as a menu; stays inside the window. */
+export function openPanel(anchor: HTMLElement, body: HTMLElement, opts: { label: string; width?: number; onClose?: () => void }): () => void {
+  if (anchor.getAttribute("aria-expanded") === "true" && activeMenuClose) { activeMenuClose(); return () => {}; }
+  activeMenuClose?.();
+  const panel = h("div", { class: "ob-panel", role: "dialog", "aria-label": opts.label, tabindex: "-1", style: `width:min(${opts.width ?? 340}px, calc(100vw - 16px))` }, body);
+  document.body.append(panel);
+  const place = () => {
+    const r = anchor.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, w = panel.offsetWidth;
+    const up = r.top > vh - r.bottom;
+    panel.style.maxHeight = `${Math.max(160, Math.round((up ? r.top : vh - r.bottom) - 16))}px`;
+    panel.style.left = `${Math.round(Math.max(8, Math.min(vw - w - 8, r.right - w)))}px`;
+    // anchored by the near edge, so a list that grows does not move the anchor side
+    panel.style.top = up ? "auto" : `${Math.round(r.bottom + 8)}px`;
+    panel.style.bottom = up ? `${Math.round(vh - r.top + 8)}px` : "auto";
+  };
+  const close = () => {
+    document.removeEventListener("pointerdown", onOutside, true);
+    document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("resize", place);
+    const inside = panel.contains(document.activeElement);
+    panel.remove();
+    anchor.setAttribute("aria-expanded", "false");
+    if (activeMenuClose === close) activeMenuClose = null;
+    if (inside) anchor.focus?.();
+    opts.onClose?.();
+  };
+  const onOutside = (e: Event) => {
+    const n = e.target as Element | null;
+    if (n && !panel.contains(n) && !anchor.contains(n) && !n.closest?.(".ob-menu")) close();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (!panel.contains(document.activeElement)) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      const items = [...panel.querySelectorAll<HTMLElement>("[data-nav]:not([disabled])")];
+      if (!items.length || (document.activeElement as HTMLElement).tagName === "INPUT") return;
+      e.preventDefault();
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+    } else trapTab(e, panel);
+  };
+  document.addEventListener("pointerdown", onOutside, true);
+  document.addEventListener("keydown", onKey, true);
+  window.addEventListener("resize", place);
+  activeMenuClose = close;
+  anchor.setAttribute("aria-expanded", "true");
+  place();
+  (panel.querySelector<HTMLElement>("[data-nav]:not([disabled])") ?? panel).focus?.();
+  return close;
+}
+
 /** Custom accessible Obsidian Dropdown (replaces native browser <select>). */
 export function Select<T extends string>(value: T, options: readonly [T, string][], label: string, onChange: (v: T) => void): HTMLElement {
   let current = value;

@@ -18,6 +18,9 @@ import {
   computeAnalytics,
   previousWindow,
   resolveTimeRange,
+  filterKey,
+  matchesFilter,
+  type AnalyticsFilter,
   type FullAnalytics,
   type TimeRangePreset,
 } from "./analytics.ts";
@@ -41,7 +44,7 @@ export class HistoryService {
   readonly tracker: ListenTracker;
   readonly events = new Emitter<{ recorded: ListenEvent; changed: void; live: void }>();
   /** Persisted events per resolved window (survives live ticks; dropped when the DB changes or the day rolls over). */
-  private baseCache = new Map<string, Promise<{ events: ListenEvent[]; prev?: ListenEvent[] }>>();
+  private baseCache = new Map<string, Promise<{ events: ListenEvent[]; prev?: ListenEvent[]; tracks?: Set<string>; artists?: Set<string> }>>();
   /** Finished events whose IndexedDB write has not completed yet: bridges the gap so listening time never dips. */
   private inflight = new Map<string, ListenEvent>();
   private earliestTs: number | null | undefined;
@@ -259,7 +262,7 @@ export class HistoryService {
   /** Analytics of a period. The streak always covers the whole history, whatever the period, so every view shows the same number. */
   async getAnalytics(
     preset: TimeRangePreset = "30d",
-    opts: { custom?: { from: number; to: number }; sortBy?: "listenedMs" | "qualifiedPlays"; includeComparison?: boolean } = {},
+    opts: { custom?: { from: number; to: number }; sortBy?: "listenedMs" | "qualifiedPlays"; includeComparison?: boolean; filter?: AnalyticsFilter } = {},
   ): Promise<FullAnalytics> {
     const [data, hs] = await Promise.all([this.computeAnalytics(preset, opts), this.getHeaderStats().catch(() => null)]);
     if (hs) {
@@ -271,17 +274,17 @@ export class HistoryService {
 
   private async computeAnalytics(
     preset: TimeRangePreset = "30d",
-    opts: { custom?: { from: number; to: number }; sortBy?: "listenedMs" | "qualifiedPlays"; includeComparison?: boolean } = {},
+    opts: { custom?: { from: number; to: number }; sortBy?: "listenedMs" | "qualifiedPlays"; includeComparison?: boolean; filter?: AnalyticsFilter } = {},
   ): Promise<FullAnalytics> {
     const nowMs = Date.now();
     if (this.earliestTs === undefined && this.db.supported) this.earliestTs = await this.db.earliest();
     const win = resolveTimeRange(preset, nowMs, opts.custom, this.earliestTs ?? null);
     const withPrev = opts.includeComparison !== false;
-    const baseKey = `${preset}:${win.from}:${win.to}:${withPrev}`;
+    const baseKey = `${preset}:${win.from}:${win.to}:${withPrev}`, fk = filterKey(opts.filter);
     const live = this.store.get().historyEnabled ? this.tracker.preview(nowMs) : null;
     const liveSig = live ? `${live.id}:${Math.floor(live.listenedMs / 1000)}` : "-";
     const inflightSig = [...this.inflight.keys()].join(",");
-    const cacheKey = `${baseKey}:${opts.sortBy ?? "listenedMs"}:${liveSig}:${inflightSig}`;
+    const cacheKey = `${baseKey}:${fk}:${opts.sortBy ?? "listenedMs"}:${liveSig}:${inflightSig}`;
     const hit = this.analyticsCache.get(cacheKey);
     if (hit) {
       this.stats.cacheHits++;
@@ -289,7 +292,7 @@ export class HistoryService {
     }
     // Adaptive throttle: when a recomputation is expensive (huge histories), a live-only change reuses the last result
     // for ~20x its own compute time (max 30 s) instead of re-running a multi-hundred-millisecond pass every second.
-    const memo = this.lastByBase.get(`${baseKey}:${opts.sortBy ?? "listenedMs"}`);
+    const memo = this.lastByBase.get(`${baseKey}:${fk}:${opts.sortBy ?? "listenedMs"}`);
     if (memo && memo.inflightSig === inflightSig && memo.ms > 40 && nowMs - memo.at < Math.min(30_000, memo.ms * 20)) {
       this.stats.cacheHits++;
       return memo.data;
@@ -299,10 +302,10 @@ export class HistoryService {
     // Large windows are computed in the Web Worker (it reads IndexedDB itself and caches the window): the main thread
     // only posts a small request and receives the finished result. A newer request cancels the older one.
     if (this.worker.available() && this.db.supported && (await this.estimateEvents(toDayKey(win.from), toDayKey(win.to))) > HistoryService.FAST_PATH_EVENTS) {
-      const wKey = `${baseKey}:${opts.sortBy ?? "listenedMs"}`;
+      const wKey = `${baseKey}:${fk}:${opts.sortBy ?? "listenedMs"}`;
       this.inFlightWorker.get(wKey)?.();
       const extra = [...this.inflight.values(), ...(live ? [live] : [])].filter((e) => (e.accountHash ?? this.accountHash) === this.accountHash);
-      const job = this.worker.run({ dbName: this.db.name, account: this.accountHash, preset, custom: opts.custom, sortBy: opts.sortBy, withPrev, extra, nowMs, earliest: this.earliestTs ?? null });
+      const job = this.worker.run({ dbName: this.db.name, account: this.accountHash, preset, custom: opts.custom, sortBy: opts.sortBy, withPrev, extra, nowMs, filter: opts.filter, earliest: this.earliestTs ?? null });
       this.inFlightWorker.set(wKey, job.cancel);
       try {
         const data = await job.promise;
@@ -326,13 +329,15 @@ export class HistoryService {
         const events = this.db.supported ? await this.db.query({ from: win.from, to: win.to, accountHash: this.accountHash }) : [];
         let previousEvents: ListenEvent[] | undefined;
         if (withPrev) {
-          const prev = previousWindow(win);
+          const prev = previousWindow(win, nowMs);
           if (prev && this.db.supported) {
             this.stats.dbQueries++;
             previousEvents = await this.db.query({ from: prev.from, to: prev.to, accountHash: this.accountHash });
           }
         }
-        return { events, prev: previousEvents };
+        const day = toDayKey(win.from), known = this.db.supported && this.earliestTs && this.earliestTs < win.from;
+        const [tracks, artists] = known ? await Promise.all([this.db.entityIdsBefore(this.accountHash, "track", day), this.db.entityIdsBefore(this.accountHash, "artist", day)]) : [new Set<string>(), new Set<string>()];
+        return { events, prev: previousEvents, tracks, artists };
       })();
       this.baseCache.set(baseKey, basePromise);
       basePromise.catch(() => this.baseCache.delete(baseKey));
@@ -346,13 +351,13 @@ export class HistoryService {
     for (const e of extra) if (e.endTs >= win.from && e.startTs <= win.to && (e.accountHash ?? this.accountHash) === this.accountHash) merged.set(e.id, e);
 
     const t0 = mono();
-    const data = computeAnalytics([...merged.values()], win, { previousEvents: base.prev, sortBy: opts.sortBy });
+    const data = computeAnalytics([...merged.values()], win, { previousEvents: base.prev, sortBy: opts.sortBy, filter: opts.filter, nowMs, earliest: this.earliestTs, priorTrackUris: base.tracks, priorArtistNames: base.artists });
     this.stats.computeMs = Math.round((mono() - t0) * 10) / 10;
     this.stats.computes++;
-    this.lastByBase.set(`${baseKey}:${opts.sortBy ?? "listenedMs"}`, { at: nowMs, ms: mono() - t0, data, inflightSig });
+    this.lastByBase.set(`${baseKey}:${fk}:${opts.sortBy ?? "listenedMs"}`, { at: nowMs, ms: mono() - t0, data, inflightSig });
     if (this.lastByBase.size > 32) this.lastByBase.delete(this.lastByBase.keys().next().value as string);
     // only the newest live signature per base is useful: drop older ones to keep the cache bounded
-    for (const k of this.analyticsCache.keys()) if (k.startsWith(`${baseKey}:${opts.sortBy ?? "listenedMs"}:`) ) this.analyticsCache.delete(k);
+    for (const k of this.analyticsCache.keys()) if (k.startsWith(`${baseKey}:${fk}:${opts.sortBy ?? "listenedMs"}:`) ) this.analyticsCache.delete(k);
     this.analyticsCache.set(cacheKey, { ts: nowMs, data });
     if (this.analyticsCache.size > 64) this.analyticsCache.delete(this.analyticsCache.keys().next().value as string);
     return data;
@@ -477,6 +482,16 @@ export class HistoryService {
     const last = uniq.length ? uniq[uniq.length - 1] : null;
     const lastActiveTs = live ? nowMs : last ? new Date(`${last}T23:59:59`).getTime() : null;
     return { currentStreak: st.current, longestStreak: st.longest?.days ?? 0, lastActiveTs, hasHistory: uniq.length > 0 };
+  }
+
+  /** The listens of a period, newest first, with the same rules as the analytics (live and unwritten ones included). */
+  async getEvents(preset: TimeRangePreset, opts: { custom?: { from: number; to: number }; filter?: AnalyticsFilter } = {}): Promise<ListenEvent[]> {
+    if (this.earliestTs === undefined && this.db.supported) this.earliestTs = await this.db.earliest();
+    const win = resolveTimeRange(preset, Date.now(), opts.custom, this.earliestTs ?? null);
+    const byId = new Map<string, ListenEvent>();
+    if (this.db.supported) for (const e of await this.db.query({ from: win.from, to: win.to, accountHash: this.accountHash })) byId.set(e.id, e);
+    for (const e of this.liveFor()) if (e.endTs >= win.from && e.startTs <= win.to) byId.set(e.id, e);
+    return [...byId.values()].filter((e) => matchesFilter(e, opts.filter)).sort((a, b) => b.endTs - a.endTs);
   }
 
   /** Estimated event count of a window from daily aggregates (cheap): picks the exact or the aggregate path. */

@@ -120,6 +120,7 @@ export interface FullAnalytics {
   weeklySeries: TimeSeriesPoint[];
   monthlySeries: TimeSeriesPoint[];
   hourlyDistribution: number[]; // 24 buckets (ms)
+  hourlyPlays: number[]; // counted plays by the hour they ended in
   weekdayDistribution: number[]; // 7 buckets (0=Sun..6=Sat, ms)
   calendarHeatmap: { dayKey: string; listenedMs: number; level: 0 | 1 | 2 | 3 | 4 }[];
   hourByDayHeatmap: number[][]; // 7 x 24 (ms)
@@ -133,6 +134,48 @@ export interface FullAnalytics {
   mostSkippedTracks: RankedItem[];
   records: RecordsMetrics;
   trends: TrendsMetrics;
+  /** Playlists (and Liked Songs) the listens were started from. Names are not recorded: the view looks them up. */
+  topPlaylists: RankedItem[];
+  /** Days of the compared period, oldest first; empty when there is nothing honest to compare with. */
+  previousDaily: TimeSeriesPoint[];
+  previous: DateWindow | null;
+}
+
+/** Narrows every number to one thing: the detail views and the source filter are the same analytics over fewer listens. */
+export interface AnalyticsFilter {
+  source?: "observed" | "imported";
+  /** Track URI, lower-case artist name, album URI or playlist URI (the ids used by the rankings). */
+  kind?: "track" | "artist" | "album" | "playlist";
+  id?: string;
+  text?: string;
+}
+export const filterKey = (f?: AnalyticsFilter): string => (f ? [f.source, f.kind, f.id, f.text].map((x) => x ?? "").join("\u0001") : "");
+
+export function matchesFilter(e: ListenEvent, f?: AnalyticsFilter): boolean {
+  if (!f) return true;
+  if (f.source && e.source !== f.source) return false;
+  if (f.text && !`${e.title} ${e.artists.map((a) => a.name).join(" ")} ${e.album}`.toLowerCase().includes(f.text)) return false;
+  if (!f.kind) return true;
+  const primary = e.artists[0]?.name || "Unknown";
+  if (f.kind === "track") return (e.uri || `${e.title}::${primary}`) === f.id;
+  if (f.kind === "artist") return e.artists.some((a) => a.name.toLowerCase() === f.id);
+  if (f.kind === "album") return !!e.album && (e.albumUri || `${e.album}::${primary}`) === f.id;
+  return e.contextUri === f.id;
+}
+
+const isPlaylist = (uri: string): boolean => /^spotify:playlist:|:collection$/.test(uri);
+
+/** Listening time per local hour. A long listen is spread over the hours it really covered, ending at `endTs`. */
+function spreadHours(e: ListenEvent, add: (d: Date, ms: number) => void): void {
+  let left = Math.min(e.listenedMs, 86_400_000), end = e.endTs;
+  while (left > 0) {
+    const d = new Date(end - 1);
+    const hourStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()).getTime();
+    const part = Math.min(left, Math.max(1, end - hourStart));
+    add(d, part);
+    left -= part;
+    end -= part;
+  }
 }
 
 const MIN_SKIP_RANK_SAMPLE = 3;
@@ -221,12 +264,19 @@ export function resolveTimeRange(
 }
 
 /** Previous equivalent period for comparison (null for "all"). */
-export function previousWindow(win: DateWindow): DateWindow | null {
+export function previousWindow(win: DateWindow, nowMs: number = Date.now()): DateWindow | null {
   if (win.label === "all") return null;
-  const span = win.to - win.from + 1;
-  const prevTo = win.from - 1;
-  const prevFrom = prevTo - span + 1;
-  return { from: prevFrom, to: prevTo, label: `prev:${win.label}`, days: win.days };
+  const f = new Date(win.from);
+  // Calendar steps, not milliseconds: a day is not always 24 hours long, nor a month 30 days.
+  const from = win.label === "thisMonth" ? new Date(f.getFullYear(), f.getMonth() - 1, 1)
+    : win.label === "thisYear" || win.label === "prevYear" ? new Date(f.getFullYear() - 1, 0, 1)
+    : addDays(f, -win.days);
+  // A period that is still running is compared with the same stretch of the previous one, never with all of it.
+  const cut = nowMs < win.to ? new Date(nowMs) : null;
+  const elapsed = cut ? Math.round((startOfDay(cut) - win.from) / 86_400_000) : 0;
+  const same = cut ? addDays(from, elapsed) : null;
+  const to = Math.min(win.from - 1, same && cut ? new Date(same.getFullYear(), same.getMonth(), same.getDate(), cut.getHours(), cut.getMinutes(), cut.getSeconds()).getTime() : win.from - 1);
+  return { from: from.getTime(), to, label: `prev:${win.label}`, days: win.days };
 }
 
 export function computeDelta(current: number, previous: number, minPrev = 1): PeriodDelta {
@@ -293,8 +343,15 @@ export function computeAnalytics(
     priorArtistNames?: ReadonlySet<string>;
     nowMs?: number;
     sortBy?: "listenedMs" | "qualifiedPlays";
+    filter?: AnalyticsFilter;
+    /** First recorded listen: days before it are not "days without music", and a period before it cannot be compared with. */
+    earliest?: number | null;
   } = {},
 ): FullAnalytics {
+  if (filterKey(opts.filter)) events = events.filter((e) => matchesFilter(e, opts.filter));
+  const comparable = previousWindow(window, opts.nowMs);
+  const previousEvents = opts.previousEvents && comparable && (opts.earliest == null || opts.earliest <= comparable.from + 86_400_000)
+    ? opts.previousEvents.filter((e) => e.endTs <= comparable.to && matchesFilter(e, opts.filter)) : undefined;
   const nowMs = opts.nowMs ?? Date.now();
   const sortBy = opts.sortBy ?? "listenedMs";
 
@@ -309,6 +366,9 @@ export function computeAnalytics(
   const trackMap = new Map<string, RankedItem>();
   const artistMap = new Map<string, RankedItem>();
   const albumMap = new Map<string, RankedItem>();
+  const playlistMap = new Map<string, RankedItem>();
+  const prevDays = new Map<string, { listenedMs: number; qualifiedPlays: number; events: number }>();
+  const prevArtistNames = new Map<string, { name: string; uri: string }>();
   const dayMap = new Map<string, { listenedMs: number; qualifiedPlays: number; events: number }>();
   const weekMap = new Map<string, { listenedMs: number; qualifiedPlays: number; events: number }>();
   const monthMap = new Map<string, { listenedMs: number; qualifiedPlays: number; events: number }>();
@@ -316,6 +376,7 @@ export function computeAnalytics(
 
   const hourlyDistribution = new Array(24).fill(0);
   const weekdayDistribution = new Array(7).fill(0);
+  const hourlyPlays = new Array(24).fill(0);
   const hourByDayHeatmap: number[][] = Array.from({ length: 7 }, () => new Array(24).fill(0));
 
   for (const e of events) {
@@ -329,11 +390,20 @@ export function computeAnalytics(
     if (e.replay) replayPlays++;
 
     const d = new Date(e.endTs);
-    const h = d.getHours();
-    const wd = d.getDay();
-    hourlyDistribution[h] += e.listenedMs;
-    weekdayDistribution[wd] += e.listenedMs;
-    hourByDayHeatmap[wd][h] += e.listenedMs;
+    weekdayDistribution[d.getDay()] += e.listenedMs;
+    if (qual) hourlyPlays[d.getHours()]++;
+    spreadHours(e, (at, ms) => { hourlyDistribution[at.getHours()] += ms; hourByDayHeatmap[at.getDay()][at.getHours()] += ms; });
+    if (isPlaylist(e.contextUri)) {
+      let pl = playlistMap.get(e.contextUri);
+      if (!pl) playlistMap.set(e.contextUri, (pl = { id: e.contextUri, name: "", subtitle: "", uri: e.contextUri, listenedMs: 0, qualifiedPlays: 0, totalEvents: 0, skips: 0, completions: 0, firstPlayed: e.endTs, lastPlayed: e.endTs }));
+      pl.listenedMs += e.listenedMs;
+      if (qual) pl.qualifiedPlays++;
+      pl.totalEvents++;
+      if (e.skipped) pl.skips++;
+      if (e.completed) pl.completions++;
+      pl.firstPlayed = Math.min(pl.firstPlayed, e.endTs);
+      pl.lastPlayed = Math.max(pl.lastPlayed, e.endTs);
+    }
 
     const dk = e.dayKey || toDayKey(e.endTs);
     let day = dayMap.get(dk);
@@ -485,37 +555,46 @@ export function computeAnalytics(
   const completionRate = totalEvents ? completedPlays / totalEvents : 0;
   const repeatRate = totalEvents ? replayPlays / totalEvents : 0;
 
+  // A track passed over before it made a sound counts as a skip, but it was never heard: it is no listen, no discovery, no unique track.
+  const heard = (x: RankedItem) => x.listenedMs > 0;
+  const heardTracks = [...trackMap.values()].filter(heard), heardArtists = [...artistMap.values()].filter(heard), heardAlbums = [...albumMap.values()].filter(heard);
+
   // Previous period comparison
   let deltas: OverviewMetrics["deltas"] = null;
   let prevArtistMs = new Map<string, number>();
   let prevListenedMs = 0;
   let prevQualified = 0;
-  if (opts.previousEvents) {
+  if (previousEvents) {
     const prevTracks = new Set<string>();
     const prevArtists = new Set<string>();
-    for (const e of opts.previousEvents) {
+    for (const e of previousEvents) {
+      const qual = e.qualified ?? isQualifiedPlay(e.listenedMs, e.durationMs), dk = e.dayKey || toDayKey(e.endTs);
       prevListenedMs += e.listenedMs;
-      if (e.qualified ?? isQualifiedPlay(e.listenedMs, e.durationMs)) prevQualified++;
-      prevTracks.add(e.uri || e.title);
+      if (qual) prevQualified++;
+      const day = prevDays.get(dk) ?? { listenedMs: 0, qualifiedPlays: 0, events: 0 };
+      day.listenedMs += e.listenedMs; day.events++; if (qual) day.qualifiedPlays++;
+      prevDays.set(dk, day);
+      if (e.listenedMs > 0) prevTracks.add(e.uri || e.title);
       for (const a of e.artists) {
         const k = a.name.toLowerCase();
-        prevArtists.add(k);
+        if (e.listenedMs > 0) prevArtists.add(k);
+        if (!prevArtistNames.has(k)) prevArtistNames.set(k, a);
         prevArtistMs.set(k, (prevArtistMs.get(k) ?? 0) + e.listenedMs);
       }
     }
     deltas = {
       listenedMs: computeDelta(totalListenedMs, prevListenedMs, 60_000),
       qualifiedPlays: computeDelta(qualifiedPlays, prevQualified, 1),
-      uniqueTracks: computeDelta(trackMap.size, prevTracks.size, 1),
-      uniqueArtists: computeDelta(artistMap.size, prevArtists.size, 1),
+      uniqueTracks: computeDelta(heardTracks.length, prevTracks.size, 1),
+      uniqueArtists: computeDelta(heardArtists.length, prevArtists.size, 1),
     };
   }
 
   const sorter = (a: RankedItem, b: RankedItem) => (sortBy === "qualifiedPlays" ? b.qualifiedPlays - a.qualifiedPlays || b.listenedMs - a.listenedMs : b.listenedMs - a.listenedMs);
 
-  const topTracks = [...trackMap.values()].sort(sorter);
-  const topArtists = [...artistMap.values()].sort(sorter);
-  const topAlbums = [...albumMap.values()].sort(sorter);
+  const topTracks = [...heardTracks].sort(sorter);
+  const topArtists = [...heardArtists].sort(sorter);
+  const topAlbums = [...heardAlbums].sort(sorter);
 
   const recentlyDiscoveredTracks = opts.priorTrackUris
     ? topTracks.filter((t) => !opts.priorTrackUris!.has(t.uri)).sort((a, b) => b.firstPlayed - a.firstPlayed)
@@ -572,13 +651,14 @@ export function computeAnalytics(
     ? events.filter((e) => (e.qualified ?? isQualifiedPlay(e.listenedMs, e.durationMs)) && !opts.priorTrackUris!.has(e.uri)).length
     : 0;
   const discoveryRatio = qualifiedPlays > 0 ? discoveredPlays / qualifiedPlays : 0;
-  const artistShifts = topArtists
-    .slice(0, 10)
-    .map((a) => {
-      const prevMs = prevArtistMs.get(a.id) ?? 0;
-      return { name: a.name, uri: a.uri, currentMs: a.listenedMs, previousMs: prevMs, diffMs: a.listenedMs - prevMs };
+  // Both directions: an artist who disappeared this period is as much a change as one who is new in it.
+  const artistShifts = previousEvents ? [...new Set([...artistMap.keys(), ...prevArtistMs.keys()])]
+    .map((id) => {
+      const a = artistMap.get(id) ?? prevArtistNames.get(id)!, currentMs = artistMap.get(id)?.listenedMs ?? 0, previousMs = prevArtistMs.get(id) ?? 0;
+      return { name: a.name, uri: a.uri, currentMs, previousMs, diffMs: currentMs - previousMs };
     })
-    .sort((a, b) => Math.abs(b.diffMs) - Math.abs(a.diffMs));
+    .filter((s) => Math.abs(s.diffMs) >= 60_000)
+    .sort((a, b) => Math.abs(b.diffMs) - Math.abs(a.diffMs)).slice(0, 12) : [];
 
   const trends: TrendsMetrics = {
     discoveryRatio,
@@ -588,8 +668,12 @@ export function computeAnalytics(
     durationChange: deltas ? deltas.listenedMs : null,
   };
 
+  // The average counts days the history covers: from its first listen, up to today.
+  const covered = Math.max(window.from, opts.earliest ?? window.from), until = Math.min(window.to, nowMs);
+  const coveredDays = Math.max(1, Math.min(window.days, Math.round((startOfDay(new Date(until)) - startOfDay(new Date(covered))) / 86_400_000) + 1));
+
   return {
-    window,
+    window: { ...window, days: coveredDays },
     overview: {
       totalListenedMs,
       observedMs,
@@ -599,10 +683,10 @@ export function computeAnalytics(
       completedPlays,
       skippedPlays,
       replayPlays,
-      uniqueTracks: trackMap.size,
-      uniqueArtists: artistMap.size,
-      uniqueAlbums: albumMap.size,
-      avgDailyMs: Math.round(totalListenedMs / Math.max(1, window.days)),
+      uniqueTracks: heardTracks.length,
+      uniqueArtists: heardArtists.length,
+      uniqueAlbums: heardAlbums.length,
+      avgDailyMs: Math.round(totalListenedMs / coveredDays),
       avgSessionMs,
       sessionCount: sessions.length,
       skipRate,
@@ -614,6 +698,7 @@ export function computeAnalytics(
     weeklySeries,
     monthlySeries,
     hourlyDistribution,
+    hourlyPlays,
     weekdayDistribution,
     calendarHeatmap,
     hourByDayHeatmap,
@@ -627,5 +712,8 @@ export function computeAnalytics(
     mostSkippedTracks,
     records,
     trends,
+    topPlaylists: [...playlistMap.values()].sort(sorter),
+    previousDaily: [...prevDays].sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => ({ key, label: key.slice(5), ...v })),
+    previous: previousEvents ? comparable : null,
   };
 }

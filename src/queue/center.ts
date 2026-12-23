@@ -4,11 +4,11 @@
  * - Header controls: Swap side, Cinematic mode, Native Spotify panel fallback, Collapse.
  * - Never renders an empty void: explicit loading, empty, error, or native fallback.
  */
-import { NowPlayingInsights } from "./insights.ts";
+import { nowPlayingView } from "./nowPlaying.ts";
 import { clear, h } from "../core/dom.ts";
-import { formatClock, formatDate, formatDuration, formatPercent } from "../core/format.ts";
+import { formatClock, formatDuration } from "../core/format.ts";
 import { Scope } from "../core/lifecycle.ts";
-import { icon } from "../icons/index.ts";
+import { icon, setIcon } from "../icons/index.ts";
 import { locale, t, tp } from "../i18n/index.ts";
 import { q } from "../platform/selectors.ts";
 import type { LyricsResult, SpotifyPlatform, PlayerSnapshot } from "../platform/spotify.ts";
@@ -37,7 +37,6 @@ export class PlaybackCenter {
   private sidebarObserver: MutationObserver | null = null;
 
   private clock = new ProgressClock();
-  private npInsights: NowPlayingInsights | null = null;
   private lyricsTrackUri = "";
   private lyricsData: LyricsResult | null = null;
   private lyricEls: HTMLButtonElement[] = [];
@@ -77,7 +76,7 @@ export class PlaybackCenter {
     this.syncMount();
     this.scope.add(this.store.events.on("change", ({ keys }) => {
       if (keys.includes("centerEnabled")) this.syncMount();
-      if (this.activeTab === "now" && keys.some((k) => ["centerShowArtist", "centerShowAlbum", "centerShowNext"].includes(k))) this.renderActive();
+      if (this.activeTab === "now" && keys.some((k) => k === "centerSections" || k === "centerNextCount")) this.renderActive();
     }));
     this.scope.add(this.platform.events.on("song", (snap) => {
       this.lyricsTrackUri = "";
@@ -90,6 +89,7 @@ export class PlaybackCenter {
       this.clock.set(this.platform.progress(), !snap.isPaused);
       if (this.activeTab === "now" && !this.platform.snapshot().track) this.renderActive();
     }));
+    this.scope.add(this.platform.events.on("state", () => { if (this.activeTab === "now") this.paintHeart(); }));
     this.scope.add(this.platform.events.on("progress", (ms) => {
       this.clock.set(ms, !this.platform.snapshot().isPaused);
       if (this.activeTab === "lyrics") this.tickLyrics();
@@ -171,8 +171,6 @@ export class PlaybackCenter {
     this.mounting = true;
     try {
       this.root?.remove();
-      this.npInsights?.dispose();
-      this.npInsights = null;
       this.npKey = "";
       this.queueList = null;
       this.tabBtns.clear();
@@ -278,8 +276,6 @@ export class PlaybackCenter {
   }
 
   private unmount(): void {
-    this.npInsights?.dispose();
-    this.npInsights = null;
     this.npKey = "";
     this.queueList = null;
     this.seq++;
@@ -304,7 +300,7 @@ export class PlaybackCenter {
     this.seq++;
     this.stopLyricsSync();
     if (this.activeTab !== "queue") this.queueList = null;
-    if (this.activeTab !== "now") { this.npInsights?.dispose(); this.npInsights = null; this.npKey = ""; }
+    if (this.activeTab !== "now") this.npKey = "";
     try {
       if (this.activeTab === "now") this.renderNowPlaying(this.platform.snapshot());
       else if (this.activeTab === "lyrics") this.renderLyrics(this.platform.snapshot());
@@ -317,97 +313,40 @@ export class PlaybackCenter {
 
   private renderNowPlaying(snap: PlayerSnapshot): void {
     if (!this.bodyEl) return;
-    const tr = snap.track;
-    const c0 = this.store.get();
-    const key = `${tr?.uri ?? ""}|${tr?.title ?? ""}|${tr?.image ?? ""}|${c0.centerShowArtist}|${c0.centerShowAlbum}`;
-    if (key === this.npKey && this.bodyEl.firstChild) { this.paintUpNext(); return; } // same track: nothing to rebuild
+    const tr = snap.track, c = this.store.get();
+    const key = JSON.stringify([tr?.uri, tr?.title, tr?.image, c.centerSections]);
+    if (key === this.npKey && this.bodyEl.firstChild) { this.paintUpNext(); this.paintHeart(); return; } // same track: nothing to rebuild
     this.npKey = key;
-    this.npInsights?.dispose();
-    this.npInsights = null;
     clear(this.bodyEl);
     this.bodyEl.scrollTop = 0;
     if (!tr) {
       this.bodyEl.append(EmptyState("album", t("no_track_playing"), t("select_track_hint"), Button(t("center_native_fallback"), () => this.toggleNativeMode(true))));
       return;
     }
-
-    const art = h("div", { class: "ob-np-art" }, tr.image ? h("img", { src: tr.image, alt: tr.album || tr.title }) : null);
-    const title = h("h2", { class: "ob-np-title" }, tr.title || t("unknown_track"));
-    const sub = h("p", { class: "ob-np-sub" }, `${artistLine(tr) || t("unknown_artist")}${tr.album ? ` · ${tr.album}` : ""}`);
-
-    const go = (uri: string) => {
-      const p = this.platform.uriToPath(uri);
-      if (p) this.platform.navigate(p);
-    };
-    const artistAvatar = (uri: string) => {
-      const ph = h("span", { class: "ob-np-link-ic is-round" }, icon("artist", { size: 20 }));
-      this.platform.artistImage(uri).then((src) => {
-        if (src && ph.isConnected) ph.replaceWith(h("img", { class: "ob-np-link-art is-round", src, alt: "" }));
-      });
-      return ph;
-    };
-    const compact = new Intl.NumberFormat(locale(), { notation: "compact", maximumFractionDigits: 1 });
-    const bioBox = h("div", { class: "ob-np-bio", hidden: true });
-    const artistRows = tr.artists.filter((a) => a.uri).map((a) => {
-      const sub = h("span", { class: "ob-np-link-sub" });
-      const nameEl = h("span", { class: "ob-np-link-name" }, a.name);
-      if (tr.artists.length === 1) {
-        this.platform.artistInfo(a.uri).then((info) => {
-          if (!info || !nameEl.isConnected) return;
-          if (info.verified) nameEl.append(" ", icon("check", { size: 16 }));
-          if (info.monthlyListeners !== null) sub.textContent = t("center_monthly", { n: compact.format(info.monthlyListeners) });
-          if (info.bio) {
-            const txt = h("p", { class: "ob-np-bio-text" }, info.bio);
-            const more = h("button", { type: "button", class: "ob-np-bio-more" }, t("center_bio_more"));
-            more.addEventListener("click", () => { const open = txt.classList.toggle("is-open"); more.textContent = open ? t("center_bio_less") : t("center_bio_more"); });
-            bioBox.append(h("div", { class: "ob-np-link-kicker" }, t("center_bio")), txt, more);
-            bioBox.hidden = false;
-          }
-        });
-      }
-      return h("button", { type: "button", class: "ob-np-link", title: a.name, onClick: () => go(a.uri) },
-        artistAvatar(a.uri),
-        h("span", { class: "ob-np-link-text" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), nameEl, sub),
-        icon("chevronRight", { size: 20 }),
-      );
-    });
-    const albumSub = h("span", { class: "ob-np-link-sub" });
-    if (tr.albumUri) {
-      this.platform.albumInfo(tr.albumUri).then((info) => {
-        if (!info || !albumSub.isConnected) return;
-        const typeLbl = ({ ALBUM: t("album_type_album"), SINGLE: t("album_type_single"), EP: "EP", COMPILATION: t("album_type_compilation") } as Record<string, string>)[info.type] ?? "";
-        const parts = [info.year ? String(info.year) : "", typeLbl, info.tracks ? tp("tracks", info.tracks) : "", info.durationMs ? formatDuration(info.durationMs, locale()) : ""].filter(Boolean);
-        albumSub.textContent = parts.join(" · ");
-      });
-    }
-    const albumRow = tr.albumUri && tr.album
-      ? h("button", { type: "button", class: "ob-np-link", title: tr.album, onClick: () => go(tr.albumUri) },
-          tr.image ? h("img", { class: "ob-np-link-art", src: tr.image, alt: "" }) : h("span", { class: "ob-np-link-ic" }, icon("album", { size: 20 })),
-          h("span", { class: "ob-np-link-text" }, h("span", { class: "ob-np-link-kicker" }, t("center_album")), h("span", { class: "ob-np-link-name" }, tr.album), albumSub),
-          icon("chevronRight", { size: 20 }),
-        )
-      : null;
-    // Several artists: one compact wrapped group of avatar chips instead of a tall list of rows.
-    const artistChips = tr.artists.filter((a) => a.uri).map((a) =>
-      h("button", { type: "button", class: "ob-np-chip", title: a.name, onClick: () => go(a.uri) },
-        artistAvatar(a.uri), h("span", { class: "ob-np-chip-name" }, a.name)));
-    const artistBlock = artistRows.length > 1
-      ? h("div", { class: "ob-np-artists" }, h("span", { class: "ob-np-link-kicker" }, t("center_artist")), h("div", { class: "ob-np-chips" }, ...artistChips))
-      : artistRows[0] ?? null;
-    const cfgC = this.store.get();
-    const links = h("div", { class: "ob-np-links" }, cfgC.centerShowArtist ? artistBlock : null, cfgC.centerShowAlbum ? albumRow : null, cfgC.centerShowArtist ? bioBox : null);
-
-    this.npInsights = new NowPlayingInsights({ platform: this.platform, history: this.history, store: this.store }, tr);
-    this.bodyEl.append(art, h("div", null, title, sub), links, h("div", { class: "ob-np-next" }), this.npInsights.el);
-    this.npInsights.start();
+    this.bodyEl.append(...nowPlayingView({ platform: this.platform, sections: c.centerSections, openMenu: (e) => openEntityMenu({ platform: this.platform, store: this.store }, tr.uri, e, tr) }, tr));
     this.paintUpNext();
+    this.paintHeart();
+  }
+
+  private paintHeart(): void {
+    const b = this.bodyEl?.querySelector<HTMLButtonElement>(".ob-np-like"), heart = this.platform.snapshot().heart;
+    if (!b) return;
+    b.hidden = heart === null;
+    b.classList.toggle("is-active", !!heart);
+    b.setAttribute("aria-pressed", String(!!heart));
+    b.setAttribute("aria-label", heart ? t("dock_favorite_remove") : t("dock_favorite_add"));
+    setIcon(b.firstElementChild as SVGSVGElement, "favorite", !!heart);
   }
 
   private paintUpNext(): void {
     const slot = this.bodyEl?.querySelector(".ob-np-next");
     if (!slot) return;
-    const next = this.store.get().centerShowNext ? this.platform.queue().model.next : null;
-    morph(slot, next ? [h("div", { class: "ob-card-title" }, t("center_up_next")), this.renderQueueRow(next, false, -1, [], `next:${next.uid || next.uri}`)] : []);
+    const m = this.platform.queue().model;
+    const next = m.next ? [m.next, ...m.upcoming.filter((x) => (x.uid || x.uri) !== (m.next!.uid || m.next!.uri))].slice(0, this.store.get().centerNextCount) : [];
+    morph(slot, next.length ? [
+      h("header", { class: "ob-np-sec-head" }, h("h3", null, t("center_up_next")), h("button", { type: "button", class: "ob-np-more", onClick: () => this.openTab("queue") }, t("center_tab_queue"))),
+      ...next.map((x, i) => this.renderQueueRow(x, false, -1, [], `next:${i}:${x.uid || x.uri}`)),
+    ] : []);
   }
 
   private async renderLyrics(snap: PlayerSnapshot): Promise<void> {

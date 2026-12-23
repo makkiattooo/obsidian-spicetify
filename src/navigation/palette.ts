@@ -299,9 +299,9 @@ export class CommandPalette {
     }).catch(() => undefined);
     fill(this.localTracks(), (l) => { local = l; });
     fill(platform.libraryItems("all", 200).then((l) => l.map((e) => this.entity(e, t("palette_cat_library")))), (l) => { library = l; });
-    fill(platform.connectDevices().then((l) => l.filter((d) => !d.active && !d.disabled).map((d): PaletteCommand => ({
+    fill(Promise.resolve(platform.devices.get().devices.filter((d) => !d.active && !d.disabled).map((d): PaletteCommand => ({
       id: `device-${d.id}`, label: t("palette_play_on", { name: d.name }), category: t("palette_cat_devices"), icon: "connect",
-      run: () => void platform.connectTransfer(d).then((ok) => { if (!ok) platform.notify(t("dock_transfer_failed"), true); }),
+      run: () => void platform.devices.transfer(d.id).then((r) => { if (r === "failed" || r === "timeout") platform.notify(t("dock_transfer_failed"), true); }),
     }))), (l) => { devices = l; });
   }
 

@@ -5,10 +5,10 @@
  * history changed ("invalidate"), which makes warm queries compute-only.
  */
 import { HistoryDB } from "./db.ts";
-import { computeAnalytics, previousWindow, resolveTimeRange, type FullAnalytics, type TimeRangePreset } from "./analytics.ts";
+import { computeAnalytics, previousWindow, resolveTimeRange, type AnalyticsFilter, type FullAnalytics, type TimeRangePreset } from "./analytics.ts";
 import { rankEntities, type EntityAgg, type EntityKind } from "./aggregates.ts";
 import type { RankedItem } from "./analytics.ts";
-import type { ListenEvent } from "./tracker.ts";
+import { toDayKey, type ListenEvent } from "./tracker.ts";
 
 interface Req {
   id: number;
@@ -26,12 +26,13 @@ interface Req {
   withPrev?: boolean;
   extra?: ListenEvent[];
   nowMs?: number;
+  filter?: AnalyticsFilter;
   earliest?: number | null;
   target?: number;
 }
 
 const ctx = self as unknown as { postMessage: (m: unknown) => void; onmessage: ((e: MessageEvent<Req>) => void) | null };
-const cache = new Map<string, { events: ListenEvent[]; prev?: ListenEvent[] }>();
+const cache = new Map<string, { events: ListenEvent[]; prev?: ListenEvent[]; tracks: Set<string>; artists: Set<string> }>();
 const entityCache = new Map<string, EntityAgg[]>();
 const cancelled = new Set<number>();
 let db: HistoryDB | null = null;
@@ -58,8 +59,10 @@ async function analytics(r: Req): Promise<FullAnalytics> {
   if (!base) {
     const events = await db.query({ from: win.from, to: win.to, accountHash: r.account });
     let prev: ListenEvent[] | undefined;
-    if (r.withPrev) { const p = previousWindow(win); if (p) prev = await db.query({ from: p.from, to: p.to, accountHash: r.account }); }
-    base = { events, prev };
+    if (r.withPrev) { const p = previousWindow(win, r.nowMs); if (p) prev = await db.query({ from: p.from, to: p.to, accountHash: r.account }); }
+    const day = toDayKey(win.from), acct = r.account ?? "default";
+    const [tracks, artists] = await Promise.all([db.entityIdsBefore(acct, "track", day), db.entityIdsBefore(acct, "artist", day)]);
+    base = { events, prev, tracks, artists };
     cache.set(key, base);
     if (cache.size > 8) cache.delete(cache.keys().next().value as string);
   }
@@ -67,7 +70,7 @@ async function analytics(r: Req): Promise<FullAnalytics> {
   const merged = new Map<string, ListenEvent>();
   for (const e of base.events) merged.set(e.id, e);
   for (const e of r.extra ?? []) if (e.endTs >= win.from && e.startTs <= win.to) merged.set(e.id, e);
-  return computeAnalytics([...merged.values()], win, { previousEvents: base.prev, sortBy: r.sortBy });
+  return computeAnalytics([...merged.values()], win, { previousEvents: base.prev, sortBy: r.sortBy, filter: r.filter, nowMs: r.nowMs, earliest: r.earliest, priorTrackUris: base.tracks, priorArtistNames: base.artists });
 }
 
 ctx.onmessage = async (ev) => {

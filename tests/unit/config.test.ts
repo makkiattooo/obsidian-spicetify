@@ -12,7 +12,8 @@ describe("Config validation & migrations (v3/v4/v5/v6 -> v7)", () => {
   it("clamps invalid numbers and rejects invalid enums", () => {
     const cfg = validateConfig({
       schemaVersion: SCHEMA_VERSION,
-      radius: 999,
+      radiusPreset: "custom",
+      radii: { panel: 999, card: 8 },
       gridGap: -5,
       leftWidth: 50,
       rightWidth: 999,
@@ -21,7 +22,8 @@ describe("Config validation & migrations (v3/v4/v5/v6 -> v7)", () => {
       accentOverride: "not-a-hex",
       shuffleWeights: { randomness: 5, artistSeparation: -2, queueLength: 500 },
     });
-    assert.equal(cfg.radius, 20);
+    assert.equal(cfg.radii.panel, 32);
+    assert.equal(cfg.radii.card, 8);
     assert.equal(cfg.gridGap, 12);
     assert.equal(cfg.leftWidth, 220);
     assert.equal(cfg.rightWidth, 480);
@@ -50,12 +52,12 @@ describe("Config validation & migrations (v3/v4/v5/v6 -> v7)", () => {
     const { from } = migrate(v3);
     assert.equal(from, 3);
     const cfg = validateConfig(v3);
-    assert.equal(cfg.schemaVersion, 7);
+    assert.equal(cfg.schemaVersion, SCHEMA_VERSION);
     assert.equal(cfg.language, "pl-PL");
     assert.equal(cfg.preset, "TokyoNight");
-    assert.equal(cfg.dockLayout, "compact");
+    assert.equal(cfg.dockLayout, "stacked");
     assert.equal(cfg.shortcuts.cinematic, "Alt+C");
-    assert.equal(cfg.cinematicBg, "amoled");
+    assert.equal(cfg.cine.bg, "amoled");
     assert.equal(cfg.performanceMode, "maximum");
     assert.equal(cfg.fontScale, 114);
     assert.ok(cfg.customPresets.MyDark);
@@ -77,10 +79,10 @@ describe("Config validation & migrations (v3/v4/v5/v6 -> v7)", () => {
     const res = loadConfig(kv);
     assert.equal(res.source, "legacy");
     assert.equal(res.migratedFrom, 6);
-    assert.equal(res.config.schemaVersion, 7);
+    assert.equal(res.config.schemaVersion, SCHEMA_VERSION);
     assert.equal(res.config.leftWidth, 320);
     assert.equal(res.config.rightWidth, 400);
-    assert.equal(res.config.dockLayout, "standard");
+    assert.equal(res.config.dockLayout, "stacked");
     assert.equal((res.config.shortcuts as any).analytics, undefined);
     assert.equal(kv.get(BACKUP_KEY), v6);
     assert.ok(kv.get(STORAGE_KEY));
@@ -108,7 +110,7 @@ describe("Config validation & migrations (v3/v4/v5/v6 -> v7)", () => {
 
   it("resets layout category cleanly without disturbing appearance", () => {
     const cfg = validateConfig({ preset: "Aurora", sidebarSwap: true, leftWidth: 400, rightCollapsed: true });
-    const next = resetCategory(cfg, "layout");
+    const next = resetCategory(cfg, "panels");
     assert.equal(next.sidebarSwap, false);
     assert.equal(next.leftWidth, DEFAULT_CONFIG.leftWidth);
     assert.equal(next.rightCollapsed, false);

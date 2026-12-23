@@ -47,7 +47,7 @@ export class LayoutEngine {
     this.scope.add(this.store.events.on("change", ({ keys }) => {
       const discrete = keys.some((k) => k === "sidebarSwap" || k === "leftCollapsed" || k === "rightCollapsed" || k === "sidebarFullHeight");
       if (discrete) this.transition(() => { this.apply(); });
-      else if (keys.some((k) => k === "leftWidth" || k === "rightWidth")) this.apply();
+      else if (keys.some((k) => k === "leftWidth" || k === "rightWidth" || k === "libraryRail" || k === "libraryOwn")) this.apply();
     }));
 
     // Spotify's own collapse / expand buttons change the layout from React, in several steps, ~400ms after the click.
@@ -141,7 +141,6 @@ export class LayoutEngine {
         const collapsed = EXPANDED.test(label) ? false : RAIL.test(label) ? true : this.nativeIconOnly;
         if (collapsed !== this.nativeIconOnly) {
           this.nativeIconOnly = collapsed;
-          document.documentElement.toggleAttribute("data-ob-left-icons", collapsed);
           this.apply();
         }
       };
@@ -169,6 +168,9 @@ export class LayoutEngine {
     }, 400);
   }
 
+  /** The library shows as a narrow rail: Obsidian's own state, or Spotify's when its library is used. */
+  private get iconOnly(): boolean { const c = this.store.get(); return c.libraryOwn ? c.libraryRail : this.nativeIconOnly; }
+
   effective(): LayoutGeometry {
     const c = this.store.get();
     const leftState: PanelState = c.leftCollapsed ? "collapsed" : this.leftMax ? "maximized" : "expanded";
@@ -180,7 +182,7 @@ export class LayoutEngine {
       rightState,
       leftWidth: c.leftWidth,
       rightWidth: c.rightWidth,
-      leftIconOnly: this.nativeIconOnly,
+      leftIconOnly: this.iconOnly,
     });
   }
 
@@ -195,7 +197,7 @@ export class LayoutEngine {
       rightState,
       leftWidth: override?.leftWidth ?? c.leftWidth,
       rightWidth: override?.rightWidth ?? c.rightWidth,
-      leftIconOnly: this.nativeIconOnly,
+      leftIconOnly: this.iconOnly,
     });
     this.lastGeom = g;
 
@@ -224,6 +226,7 @@ export class LayoutEngine {
       setVar("--left-sidebar-width", `${g.leftWidth}px`);
       setVar("--right-sidebar-width", `${g.rightWidth}px`);
 
+      root.toggleAttribute?.("data-ob-left-icons", this.iconOnly);
       setAttr(root, "data-ob-swap", g.swap ? "true" : "false");
       setAttr(root, "data-ob-fullh", c.sidebarFullHeight);
       setAttr(root, "data-ob-left-collapsed", g.leftState === "collapsed" ? "true" : "false");
@@ -272,7 +275,9 @@ export class LayoutEngine {
   }
 
   /** Native "Collapse Your Library" toggle (rail <-> full). */
-  private clickNativeLibraryToggle(): void {
+  private toggleRail(): void {
+    const c = this.store.get();
+    if (c.libraryOwn) { this.store.update({ libraryRail: !c.libraryRail }); return; }
     document.querySelector<HTMLElement>(".main-yourLibraryX-collapseButton button")?.click();
   }
 
@@ -284,11 +289,11 @@ export class LayoutEngine {
     this.leftMax = false;
     if (this.store.get().leftCollapsed) {
       this.store.update({ leftCollapsed: false });
-      if (this.nativeIconOnly) this.clickNativeLibraryToggle();
-    } else if (this.nativeIconOnly) {
+      if (this.iconOnly) this.toggleRail();
+    } else if (this.iconOnly) {
       this.store.update({ leftCollapsed: true });
     } else {
-      this.clickNativeLibraryToggle();
+      this.toggleRail();
     }
   }
 

@@ -25,9 +25,9 @@ describe("5.3.0 configuration: new fields are backward compatible", () => {
     const cfg = validateConfig({ schemaVersion: 7, preset: "Graphite" });
     assert.equal(cfg.focusTimer, DEFAULT_CONFIG.focusTimer);
     assert.equal(cfg.sidebarFullHeight, "none");
-    assert.equal(cfg.cinematicIslandStyle, DEFAULT_CONFIG.cinematicIslandStyle);
+    assert.equal(cfg.cine.surface, DEFAULT_CONFIG.cine.surface);
     assert.equal(cfg.fontEverywhere, true);
-    assert.equal(cfg.centerShowNext, true);
+    assert.ok(cfg.centerSections.every((x) => x.on));
   });
   it("Cascadia Code is the default typeface everywhere; rev-1 cleared defaults restore cleanly while explicit choices are kept", () => {
     assert.equal(validateConfig({ schemaVersion: 7 }).fontFamily, "Cascadia Code");
@@ -45,15 +45,15 @@ describe("5.3.0 configuration: new fields are backward compatible", () => {
     const cfg = validateConfig({ schemaVersion: 7, focusLength: 9999, focusBreak: -3, cinematicClockSize: 1, cinematicArtSize: 99999, customFont: 'Bad";}<script>', focusTimer: "nope", sidebarFullHeight: "diagonal" });
     assert.equal(cfg.focusLength, 180);
     assert.equal(cfg.focusBreak, 1);
-    assert.equal(cfg.cinematicClockSize, 56);
-    assert.equal(cfg.cinematicArtSize, 560);
+    assert.equal(cfg.cine.clockSize, 40);
+    assert.equal(cfg.cine.artSize, 720);
     assert.ok(!/[";<>}]/.test(cfg.customFont), cfg.customFont);
     assert.equal(cfg.focusTimer, DEFAULT_CONFIG.focusTimer);
     assert.equal(cfg.sidebarFullHeight, "none");
   });
   it("resetting the layout category also resets full-height columns", () => {
     const changed = validateConfig({ schemaVersion: 7, sidebarFullHeight: "both", leftWidth: 400 });
-    const reset = resetCategory(changed, "layout");
+    const reset = resetCategory(changed, "panels");
     assert.equal(reset.sidebarFullHeight, "none");
     assert.equal(reset.leftWidth, DEFAULT_CONFIG.leftWidth);
   });

@@ -2,7 +2,7 @@
  * Main-thread side of the analytics worker. Optional: when workers or the build-time worker source are unavailable
  * (tests, locked-down runtimes) `available()` is false and callers use the bounded main-thread path.
  */
-import type { FullAnalytics, RankedItem, TimeRangePreset } from "./analytics.ts";
+import type { AnalyticsFilter, FullAnalytics, RankedItem, TimeRangePreset } from "./analytics.ts";
 import type { EntityAgg, EntityKind } from "./aggregates.ts";
 import type { ListenEvent } from "./tracker.ts";
 
@@ -17,6 +17,7 @@ export interface WorkerRequest {
   withPrev: boolean;
   extra: ListenEvent[];
   nowMs: number;
+  filter?: AnalyticsFilter;
   earliest: number | null;
 }
 
