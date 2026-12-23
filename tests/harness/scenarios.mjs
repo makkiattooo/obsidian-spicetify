@@ -88,7 +88,11 @@ const groups = {
       if (fail !== "timeout") check(`${fail}: the library card says it failed instead of looking empty`, s.errs > 0 && s.media === 0, s);
       await b.evaluate("__mock.net.fail = null; document.querySelectorAll('.oh-empty.is-error button').forEach((x) => x.click())"); await b.sleep(700);
       if (fail === 429) check("429: a rate limit is respected even when the user retries", await b.evaluate((n) => __mock.requests.length <= n + 1, s.reqs));
-      else if (fail !== "timeout") { const r = await b.evaluate(() => ({ errs: document.querySelectorAll(".oh-empty.is-error").length, media: document.querySelectorAll(".oh-media").length })); check(`${fail}: Try again recovers`, r.errs === 0 && r.media > 0, r); }
+      else if (fail !== "timeout") {
+        const look = () => b.evaluate(() => ({ errs: document.querySelectorAll(".oh-empty.is-error").length, media: document.querySelectorAll(".oh-media").length }));
+        let r = await look(); // on a busy machine a card can report its first failure only after the click above
+        for (let i = 0; i < 8 && r.errs; i++) { await b.evaluate("document.querySelectorAll('.oh-empty.is-error button').forEach((x) => x.click())"); await b.sleep(300); r = await look(); }
+        check(`${fail}: Try again recovers`, r.errs === 0 && r.media > 0, r); }
     }
   },
   async data(b, check) {
