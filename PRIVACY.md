@@ -18,13 +18,15 @@ No other hosts are contacted. `npm run verify` checks the production bundle agai
 
 | Data | Where | Control |
 |---|---|---|
-| Settings, custom presets | Spotify's `localStorage`: `obsidian:config:v7` (+ `obsidian:config:backup`, older `obsidian:config:v3..v6` kept for migration) | Settings → Import/Export, Reset |
+| Settings, custom presets | Spotify's `localStorage`: `obsidian:config:v9` (+ `obsidian:config:backup`, older `obsidian:config:v3..v8` kept for migration) | Settings → Import/Export, Reset |
 | Interface state | `localStorage`: `obsidian:settings-mode`, `obsidian:lib-tabs`, `obsidian:mini-size` | cleared with the other keys |
 | Artist image URLs (max 200) | `localStorage`: `obsidian:artist-img` | cleared with the other keys |
 | Listening history (tracks you played while Obsidian was running; optional) | IndexedDB database `obsidian-history` v2 (`events`, `daily_agg`, `meta`) with non-PII account hash separation, plus `obsidian:history:pending` for the current session | Settings → Listening History / Insights → Import & Export: pause collection, set retention, rebuild aggregates, export JSON/CSV, delete observed/imported/all records |
 | Lyrics and artwork color caches | Memory only (bounded) | Cleared on restart or "Clear caches" |
 
 Spotify's storage lives in your Spotify user-data folder (on Windows: `%APPDATA%\Spotify`). To remove everything Obsidian stored: delete your history in Settings, reset settings, then `uninstall.ps1`. Spotify's own "clear cache" or reinstall also removes it.
+
+Links to your Spotify account and help pages open in your browser, only when you click them.
 
 ## Imports
 

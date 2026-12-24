@@ -10,6 +10,7 @@ import { icon } from "../icons/index.ts";
 import type { IconName } from "../icons/map.ts";
 import { t } from "../i18n/index.ts";
 import type { Preset } from "../state/config.ts";
+import { Layer, topLayer, type LayerOptions } from "./layer.ts";
 
 export function Button(label: string, onClick: () => void, opts: { variant?: "default" | "primary" | "danger" | "ghost"; iconName?: IconName; disabled?: boolean; title?: string } = {}): HTMLButtonElement {
   const cls = ["ob-btn", opts.variant && opts.variant !== "default" ? `is-${opts.variant}` : ""].filter(Boolean).join(" ");
@@ -44,21 +45,32 @@ export function Slider(value: number, min: number, max: number, step: number, un
   return h("div", { class: "ob-slider-wrap" }, inp, valEl);
 }
 
-/** Accessible popover menu anchored to a trigger element with viewport clamping. */
+/** One entry of a menu, at any level. */
 export interface MenuItem {
   label: string;
   /** Non-interactive group title. */
   header?: boolean;
+  /** Line between groups. */
+  separator?: boolean;
   /** Render the label in this font (font pickers show each font as it looks). */
   fontFamily?: string;
   wide?: boolean;
   iconName?: IconName;
+  /** Second, quieter line. */
+  hint?: string;
+  shortcut?: string;
+  image?: string;
+  danger?: boolean;
   active?: boolean;
   disabled?: boolean;
-  onSelect: () => void;
+  /** Submenu; a function is asked when the submenu opens. */
+  children?: MenuItem[] | (() => MenuItem[] | Promise<MenuItem[]>);
+  /** Keeps the menu open (switches inside a menu). */
+  keepOpen?: boolean;
+  onSelect?: () => void;
 }
 
-let activeMenuClose: (() => void) | null = null;
+export const menuLine: MenuItem = { label: "", separator: true };
 
 /** Context menu at the pointer (or at the focused element when it was opened from the keyboard). */
 export function openContextMenu(ev: MouseEvent, items: MenuItem[]): () => void {
@@ -66,163 +78,106 @@ export function openContextMenu(ev: MouseEvent, items: MenuItem[]): () => void {
   const r = target.getBoundingClientRect?.();
   const byKeyboard = ev.clientX === 0 && ev.clientY === 0 && r;
   const point = byKeyboard ? { x: r.left + 12, y: r.bottom } : { x: ev.clientX, y: ev.clientY };
-  return openPopoverMenu(target, items, "left", false, point);
+  return openMenu(items, { anchor: target, point }).close;
 }
 
 export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "left" | "right" = "left", preferUp = false, point?: { x: number; y: number }): () => void {
-  activeMenuClose?.();
-  const menu = h("div", { class: "ob-menu", role: "menu" });
-  const btns: HTMLButtonElement[] = [];
-
-  const close = () => {
-    document.removeEventListener("pointerdown", onOutside, true);
-    document.removeEventListener("keydown", onKey, true);
-    menu.remove();
-    if (!point) anchor.setAttribute("aria-expanded", "false");
-    if (activeMenuClose === close) activeMenuClose = null;
-  };
-  activeMenuClose = close;
-
-  items.forEach((it) => {
-    if (it.header) {
-      menu.append(h("div", { class: "ob-menu-header", role: "presentation" }, it.label));
-      return;
-    }
-    const b = h("button", {
-      type: "button",
-      role: "menuitem",
-      class: `ob-menu-item${it.active ? " is-active" : ""}`,
-      disabled: it.disabled,
-      onClick: () => {
-        close();
-        it.onSelect();
-      },
-    },
-      it.iconName ? icon(it.iconName, { size: 16 }) : null,
-      ((): HTMLElement => {
-        const lbl = h("span", { class: "ob-menu-lbl" }, it.label);
-        // !important: with "font everywhere" a global !important rule would otherwise flatten every preview
-        if (it.fontFamily) lbl.style.setProperty("font-family", it.fontFamily, "important");
-        return lbl;
-      })(),
-      it.active ? icon("check", { size: 16 }) : null,
-    );
-    btns.push(b);
-    menu.append(b);
-  });
-
-  document.body.append(menu);
-  if (!point) anchor.setAttribute("aria-expanded", "true");
-
-  // Position safely inside viewport
-  const rect = point ? { left: point.x, right: point.x, top: point.y, bottom: point.y, width: 0, height: 0 } : anchor.getBoundingClientRect?.() ?? { left: 12, right: 200, top: 40, bottom: 76, width: 180, height: 36 };
-  const vw = typeof window !== "undefined" ? window.innerWidth || 1280 : 1280;
-  const vh = typeof window !== "undefined" ? window.innerHeight || 800 : 800;
-  const wide = items.some((i) => i.wide);
-  const mw = Math.min(wide ? 360 : 280, Math.max(rect.width, wide ? 300 : 190));
-  if (wide) { menu.style.maxHeight = "min(460px, calc(100vh - 24px))"; menu.style.maxWidth = "min(360px, calc(100vw - 16px))"; }
-  menu.style.minWidth = `${Math.round(mw)}px`;
-  const estH = menu.offsetHeight || Math.min(wide ? 460 : 320, items.length * 38 + 12); // real height once it is in the page
-  let left = align === "right" ? rect.right - mw : rect.left;
-  left = Math.max(8, Math.min(vw - mw - 8, left));
-  const openUp = preferUp || (rect.bottom + estH > vh - 12 && rect.top > estH);
-  const top = openUp ? Math.max(8, rect.top - estH - 6) : Math.min(vh - estH - 8, rect.bottom + 6);
-  menu.style.left = `${Math.round(left)}px`;
-  menu.style.top = `${Math.round(top)}px`;
-
-  let idx = Math.max(0, btns.findIndex((b) => b.classList.contains("is-active")));
-  btns[idx]?.focus?.();
-
-  const onOutside = (e: Event) => {
-    const target = e.target as Node | null;
-    if (target && !menu.contains(target) && (point || !anchor.contains(target))) close();
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-      anchor.focus?.();
-    } else if (e.key === "ArrowDown") {
-      e.preventDefault();
-      idx = (idx + 1) % btns.length;
-      btns[idx]?.focus?.();
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      idx = (idx - 1 + btns.length) % btns.length;
-      btns[idx]?.focus?.();
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      idx = 0;
-      btns[0]?.focus?.();
-    } else if (e.key === "End") {
-      e.preventDefault();
-      idx = btns.length - 1;
-      btns[idx]?.focus?.();
-    } else if (e.key === "Tab") {
-      close(); // a menu is one tab stop: Tab leaves it
-    } else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      const k = e.key.toLocaleLowerCase();
-      const from = btns.slice(idx + 1).concat(btns.slice(0, idx + 1));
-      const hit = from.find((b) => b.textContent?.trim().toLocaleLowerCase().startsWith(k));
-      if (hit) { e.preventDefault(); e.stopPropagation(); idx = btns.indexOf(hit); hit.focus?.(); }
-    }
-  };
-  document.addEventListener("pointerdown", onOutside, true);
-  document.addEventListener("keydown", onKey, true);
-  return close;
+  return openMenu(items, { anchor, point, align: align === "right" ? "end" : "start", side: preferUp ? "top" : "bottom" }).close;
 }
 
-/** Anchored panel for richer content than a menu (devices, view options). Same dismissal rules as a menu; stays inside the window. */
-export function openPanel(anchor: HTMLElement, body: HTMLElement, opts: { label: string; width?: number; onClose?: () => void }): () => void {
-  if (anchor.getAttribute("aria-expanded") === "true" && activeMenuClose) { activeMenuClose(); return () => {}; }
-  activeMenuClose?.();
+/** Menu with any number of levels. Arrow keys, Home/End, first letters, Right/Left for submenus; closing gives the focus back. */
+export function openMenu(items: MenuItem[], opts: LayerOptions & { label?: string }): Layer {
+  const menu = h("div", { class: `ob-menu${items.some((i) => i.wide) ? " is-wide" : ""}`, role: "menu", "aria-label": opts.label });
+  const rows: { el: HTMLButtonElement; it: MenuItem }[] = [];
+  let sub: Layer | null = null, wait: ReturnType<typeof setTimeout> | undefined;
+  const anchorWidth = opts.point ? 0 : opts.anchor?.getBoundingClientRect?.().width ?? 0;
+  if (!opts.parent && anchorWidth > 190) menu.style.minWidth = `${Math.round(Math.min(360, anchorWidth))}px`;
+
+  const root = (l: Layer): Layer => { let x = l; while (x.parent && x.parent.el.classList.contains("ob-menu")) x = x.parent; return x; };
+  const openSub = async (row: { el: HTMLButtonElement; it: MenuItem }, focus: boolean) => {
+    if (sub && !sub.closed && sub.opts.anchor === row.el) { if (focus) sub.el.querySelector<HTMLElement>("button:not(:disabled)")?.focus(); return; }
+    sub?.close();
+    const src = row.it.children!;
+    const got = typeof src === "function" ? src() : src;
+    const list = Array.isArray(got) ? got : await got.catch((): MenuItem[] => [{ label: t("menu.loadFailed"), disabled: true }]);
+    if (layer.closed || !row.el.isConnected) return;
+    sub = openMenu(list, { anchor: row.el, parent: layer, side: "right", align: "start", gap: 2, label: row.it.label });
+    if (!focus) row.el.focus({ preventScroll: true });
+  };
+
+  for (const it of items) {
+    if (it.separator) { menu.append(h("div", { class: "ob-menu-line", role: "separator" })); continue; }
+    if (it.header) { menu.append(h("div", { class: "ob-menu-header", role: "presentation" }, it.label)); continue; }
+    const lbl = h("span", { class: "ob-menu-lbl" }, it.label, it.hint ? h("small", null, it.hint) : null);
+    // !important: with "font everywhere" a global !important rule would otherwise flatten every preview
+    if (it.fontFamily) lbl.style.setProperty("font-family", it.fontFamily, "important");
+    const el = h("button", {
+      type: "button", role: "menuitem", class: `ob-menu-item${it.active ? " is-active" : ""}${it.danger ? " is-danger" : ""}`, disabled: it.disabled,
+      "aria-haspopup": it.children ? "menu" : undefined, "aria-expanded": it.children ? "false" : undefined,
+      onClick: () => {
+        if (it.children) { void openSub(row, true); return; }
+        if (!it.keepOpen) root(layer).close();
+        it.onSelect?.();
+      },
+    },
+      it.image ? h("img", { class: "ob-menu-img", src: it.image, alt: "", decoding: "async" }) : it.iconName ? icon(it.iconName, { size: 16 }) : null,
+      lbl,
+      it.shortcut ? h("span", { class: "ob-kbd" }, it.shortcut) : null,
+      it.children ? icon("chevronRight", { size: 16 }) : it.active ? icon("check", { size: 16 }) : null);
+    const row = { el, it };
+    // The pointer needs a moment to cross to an open submenu; only resting on another row changes it.
+    el.addEventListener("pointerenter", () => { clearTimeout(wait); wait = setTimeout(() => { if (it.children) void openSub(row, false); else sub?.close(); }, 140); });
+    rows.push(row);
+    menu.append(el);
+  }
+  if (!rows.length) menu.append(h("div", { class: "ob-menu-header" }, t("menu.empty")));
+
+  const focusRow = (i: number) => { const on = rows.filter((r) => !r.it.disabled); if (on.length) on[(i + on.length) % on.length].el.focus?.(); };
+  const at = () => rows.filter((r) => !r.it.disabled).findIndex((r) => r.el === document.activeElement);
+  const onKey = (e: KeyboardEvent): boolean | void => {
+    const done = () => { e.preventDefault(); e.stopPropagation(); return true; };
+    const cur = rows.find((r) => r.el === document.activeElement);
+    if (e.key === "ArrowDown") { focusRow(at() + 1); return done(); }
+    if (e.key === "ArrowUp") { focusRow(at() < 0 ? -1 : at() - 1); return done(); }
+    if (e.key === "Home") { focusRow(0); return done(); }
+    if (e.key === "End") { focusRow(-1); return done(); }
+    if (e.key === "ArrowRight" && cur?.it.children) { void openSub(cur, true); return done(); }
+    if (e.key === "ArrowLeft" && opts.parent) { layer.close(); return done(); }
+    if (e.key === "Tab") { root(layer).close(); return true; }
+    if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const k = e.key.toLocaleLowerCase(), on = rows.filter((r) => !r.it.disabled), i = at();
+      const hit = on.slice(i + 1).concat(on.slice(0, i + 1)).find((r) => r.it.label.trim().toLocaleLowerCase().startsWith(k));
+      if (hit) { hit.el.focus?.(); return done(); }
+    }
+  };
+  const layer = new Layer(menu, { ...opts, onKey, onClose: () => { clearTimeout(wait); opts.onClose?.(); } });
+  const first = rows.find((r) => r.it.active && !r.it.disabled) ?? rows.find((r) => !r.it.disabled);
+  first?.el.focus?.();
+  return layer;
+}
+
+/** Anchored panel for richer content than a menu (devices, playlists, notifications). Same dismissal rules as a menu. */
+export function openPanel(anchor: HTMLElement, body: HTMLElement, opts: { label: string; width?: number; maxHeight?: number; point?: { x: number; y: number }; onClose?: () => void }): () => void {
+  if (anchor.getAttribute("aria-expanded") === "true") { stackFor(anchor)?.close(); return () => {}; }
   const panel = h("div", { class: "ob-panel", role: "dialog", "aria-label": opts.label, tabindex: "-1", style: `width:min(${opts.width ?? 340}px, calc(100vw - 16px))` }, body);
-  document.body.append(panel);
-  const place = () => {
-    const r = anchor.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, w = panel.offsetWidth;
-    const up = r.top > vh - r.bottom;
-    panel.style.maxHeight = `${Math.max(160, Math.round((up ? r.top : vh - r.bottom) - 16))}px`;
-    panel.style.left = `${Math.round(Math.max(8, Math.min(vw - w - 8, r.right - w)))}px`;
-    // anchored by the near edge, so a list that grows does not move the anchor side
-    panel.style.top = up ? "auto" : `${Math.round(r.bottom + 8)}px`;
-    panel.style.bottom = up ? `${Math.round(vh - r.top + 8)}px` : "auto";
-  };
-  const close = () => {
-    document.removeEventListener("pointerdown", onOutside, true);
-    document.removeEventListener("keydown", onKey, true);
-    window.removeEventListener("resize", place);
-    const inside = panel.contains(document.activeElement);
-    panel.remove();
-    anchor.setAttribute("aria-expanded", "false");
-    if (activeMenuClose === close) activeMenuClose = null;
-    if (inside) anchor.focus?.();
-    opts.onClose?.();
-  };
-  const onOutside = (e: Event) => {
-    const n = e.target as Element | null;
-    if (n && !panel.contains(n) && !anchor.contains(n) && !n.closest?.(".ob-menu")) close();
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+  const r = anchor.getBoundingClientRect(), vh = window.innerHeight || 800;
+  const onKey = (e: KeyboardEvent): boolean | void => {
     if (!panel.contains(document.activeElement)) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       const items = [...panel.querySelectorAll<HTMLElement>("[data-nav]:not([disabled])")];
-      if (!items.length || (document.activeElement as HTMLElement).tagName === "INPUT") return;
+      if (!items.length || (document.activeElement as HTMLElement).tagName === "INPUT" && e.key === "ArrowUp") return;
       e.preventDefault();
       const at = items.indexOf(document.activeElement as HTMLElement);
       items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
-    } else trapTab(e, panel);
+      return true;
+    }
+    trapTab(e, panel);
   };
-  document.addEventListener("pointerdown", onOutside, true);
-  document.addEventListener("keydown", onKey, true);
-  window.addEventListener("resize", place);
-  activeMenuClose = close;
-  anchor.setAttribute("aria-expanded", "true");
-  place();
-  (panel.querySelector<HTMLElement>("[data-nav]:not([disabled])") ?? panel).focus?.();
-  return close;
+  const layer = new Layer(panel, { anchor, point: opts.point, align: "end", gap: 8, side: r.top > vh - r.bottom ? "top" : "bottom", maxHeight: opts.maxHeight, onKey, onClose: opts.onClose });
+  (panel.querySelector<HTMLElement>("[data-autofocus], [data-nav]:not([disabled])") ?? panel).focus?.();
+  return layer.close;
 }
+const stackFor = (anchor: HTMLElement): Layer | undefined => { const l = topLayer(); for (let x = l; x; x = x.parent) if (x.opts.anchor === anchor) return x; return undefined; };
 
 /** Custom accessible Obsidian Dropdown (replaces native browser <select>). */
 export function Select<T extends string>(value: T, options: readonly [T, string][], label: string, onChange: (v: T) => void): HTMLElement {
@@ -237,10 +192,7 @@ export function Select<T extends string>(value: T, options: readonly [T, string]
   }, lblEl, icon("expand", { size: 16 }));
 
   btn.addEventListener("click", () => {
-    if (btn.getAttribute("aria-expanded") === "true") {
-      activeMenuClose?.();
-      return;
-    }
+    if (btn.getAttribute("aria-expanded") === "true") { stackFor(btn)?.close(); return; }
     openPopoverMenu(
       btn,
       options.map(([v, text]) => ({
@@ -321,41 +273,17 @@ export function trapTab(e: KeyboardEvent, root: HTMLElement): void {
 }
 
 /** Accessible modal dialog with Escape, outside click, and focus restoration. */
-export function openModal(opts: {
-  title: string;
-  body: Node | string;
-  actions?: HTMLElement[];
-  onClose?: () => void;
-}): () => void {
-  const prevFocus = document.activeElement as HTMLElement | null;
-  const close = () => {
-    document.removeEventListener("keydown", onKey, true);
-    backdrop.remove();
-    prevFocus?.focus?.();
-    opts.onClose?.();
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-    } else trapTab(e, backdrop);
-  };
+export function openModal(opts: { title: string; body: Node | string; actions?: HTMLElement[]; wide?: boolean; onClose?: () => void }): () => void {
+  const close = () => layer.close();
   const closeBtn = IconButton("close", t("close"), close, { size: 20 });
-  const dialog = h(
-    "div",
-    { class: "ob-dialog", role: "dialog", "aria-modal": "true", "aria-label": opts.title },
+  const dialog = h("div", { class: `ob-dialog${opts.wide ? " is-wide" : ""}`, role: "dialog", "aria-modal": "true", "aria-label": opts.title },
     h("div", { class: "ob-dialog-head" }, h("h2", null, opts.title), closeBtn),
     h("div", { class: "ob-dialog-body" }, opts.body),
-    opts.actions?.length ? h("div", { class: "ob-dialog-foot" }, ...opts.actions) : null,
-  );
+    opts.actions?.length ? h("div", { class: "ob-dialog-foot" }, ...opts.actions) : null);
   const backdrop = h("div", { class: "ob-backdrop" }, dialog);
-  backdrop.addEventListener("click", (e) => {
-    if (e.target === backdrop) close();
-  });
-  document.addEventListener("keydown", onKey, true);
-  document.body.append(backdrop);
-  closeBtn.focus();
+  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
+  const layer: Layer = new Layer(backdrop, { modal: true, onKey: (e) => { trapTab(e, backdrop); }, onClose: opts.onClose });
+  (dialog.querySelector<HTMLElement>("[data-autofocus]") ?? closeBtn).focus();
   return close;
 }
 
@@ -425,14 +353,11 @@ export function FontSelect(currentLabel: string, currentFamily: string, groups: 
   if (currentFamily) lblEl.style.setProperty("font-family", currentFamily, "important");
   const btn = h("button", { type: "button", class: "ob-dropdown-trigger", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": label }, lblEl, icon("expand", { size: 16 }));
   btn.addEventListener("click", () => {
-    if (btn.getAttribute("aria-expanded") === "true") {
-      activeMenuClose?.();
-      return;
-    }
+    if (btn.getAttribute("aria-expanded") === "true") { stackFor(btn)?.close(); return; }
     onOpen?.();
     const items: MenuItem[] = [];
     for (const g of groups) {
-      items.push({ label: g.title, header: true, onSelect: () => {} });
+      items.push({ label: g.title, header: true });
       for (const it of g.items) items.push({ label: it.label, fontFamily: it.family, active: it.active, wide: true, onSelect: () => {
         if (it.keepOpen) {
           it.onSelect();
@@ -447,4 +372,14 @@ export function FontSelect(currentLabel: string, currentFamily: string, groups: 
     openPopoverMenu(btn, items);
   });
   return btn;
+}
+
+/** Asks for one short name. */
+export function askText(title: string, value: string, done: (v: string) => void, max = 40): void {
+  const input = h("input", { type: "text", class: "ob-input", maxlength: String(max), value, "aria-label": title });
+  let close = () => {};
+  const ok = () => { const v = input.value.trim(); if (!v) { input.focus(); return; } close(); done(v); };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ok(); } });
+  close = openModal({ title, body: h("div", { class: "ob-form" }, input), actions: [Button(t("cancel"), () => close()), Button(t("save"), ok, { variant: "primary" })] });
+  input.focus();
 }

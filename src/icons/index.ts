@@ -1,5 +1,6 @@
 import { ICON_PATHS } from "./generated.ts";
 import type { IconName } from "./map.ts";
+export type { IconName };
 
 const NS = "http://www.w3.org/2000/svg";
 

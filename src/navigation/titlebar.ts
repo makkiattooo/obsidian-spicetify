@@ -95,6 +95,8 @@ export class TitlebarGuard {
   private repaired = 0;
   private raf = 0;
   private captionWidth = 138;
+  /** Known width of Spotify's window buttons in CSS pixels, when there is one. */
+  caption: () => number | null = () => null;
 
   init(): void {
     if (typeof document === "undefined") return;
@@ -138,8 +140,8 @@ export class TitlebarGuard {
   }
 
   /** Real caption-button width: Window Controls Overlay geometry where exposed, else the Windows default. */
-  private measureCaption(): void {
-    let w = 138;
+  measureCaption(): void {
+    let w = Math.ceil(this.caption() ?? 138);
     try {
       const wco = (navigator as any).windowControlsOverlay;
       if (wco?.visible) {

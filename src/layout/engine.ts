@@ -15,6 +15,7 @@ import { t } from "../i18n/index.ts";
 import { q } from "../platform/selectors.ts";
 import { DEFAULT_CONFIG, clamp } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
+import { islandGaps, islandVars } from "./islands.ts";
 import { computeLayoutGeometry, LAYOUT_BOUNDS, type LayoutGeometry, type PanelState } from "./geometry.ts";
 
 export class LayoutEngine {
@@ -26,6 +27,7 @@ export class LayoutEngine {
   private viewportWidth = 1280;
   private leftMax = false;
   private rightMax = false;
+  private wide = false;
   private lastGeom: LayoutGeometry | null = null;
   private nativeIconOnly = false;
   private prevRootVars = new Map<string, string>();
@@ -47,7 +49,7 @@ export class LayoutEngine {
     this.scope.add(this.store.events.on("change", ({ keys }) => {
       const discrete = keys.some((k) => k === "sidebarSwap" || k === "leftCollapsed" || k === "rightCollapsed" || k === "sidebarFullHeight");
       if (discrete) this.transition(() => { this.apply(); });
-      else if (keys.some((k) => k === "leftWidth" || k === "rightWidth" || k === "libraryRail" || k === "libraryOwn")) this.apply();
+      else if (keys.some((k) => k === "leftWidth" || k === "rightWidth" || ["libraryRail", "libraryOwn", "lib", "islands", "panelGap", "radii", "dockExtra", "dockMode", "dockEnabled", "dockRadius"].includes(k))) this.apply();
     }));
 
     // Spotify's own collapse / expand buttons change the layout from React, in several steps, ~400ms after the click.
@@ -169,12 +171,19 @@ export class LayoutEngine {
   }
 
   /** The library shows as a narrow rail: Obsidian's own state, or Spotify's when its library is used. */
-  private get iconOnly(): boolean { const c = this.store.get(); return c.libraryOwn ? c.libraryRail : this.nativeIconOnly; }
+  private get iconOnly(): boolean { const c = this.store.get(); return c.libraryOwn ? this.railNow() : this.nativeIconOnly; }
+  /** The own library is narrow: chosen by the user, or because the window is narrower than they allow. */
+  railNow(): boolean { const c = this.store.get(); return c.libraryRail || (c.lib.autoRail > 0 && window.innerWidth < c.lib.autoRail); }
+
+  private limits() {
+    const c = this.store.get(), g = islandGaps(c.islands, c.panelGap);
+    return { leftMin: c.lib.min, leftMax: c.lib.max, gapLeft: g.left, gapRight: g.right, outer: g.outer };
+  }
 
   effective(): LayoutGeometry {
     const c = this.store.get();
     const leftState: PanelState = c.leftCollapsed ? "collapsed" : this.leftMax ? "maximized" : "expanded";
-    const rightState: PanelState = c.rightCollapsed ? "collapsed" : this.rightMax ? "maximized" : "expanded";
+    const rightState: PanelState = c.rightCollapsed || this.wide ? "collapsed" : this.rightMax ? "maximized" : "expanded";
     return computeLayoutGeometry({
       viewportWidth: this.viewportWidth,
       swap: c.sidebarSwap,
@@ -183,13 +192,14 @@ export class LayoutEngine {
       leftWidth: c.leftWidth,
       rightWidth: c.rightWidth,
       leftIconOnly: this.iconOnly,
+      ...this.limits(),
     });
   }
 
   apply(override?: Partial<{ leftWidth: number; rightWidth: number }>): LayoutGeometry {
     const c = this.store.get();
     const leftState: PanelState = c.leftCollapsed ? "collapsed" : this.leftMax ? "maximized" : "expanded";
-    const rightState: PanelState = c.rightCollapsed ? "collapsed" : this.rightMax ? "maximized" : "expanded";
+    const rightState: PanelState = c.rightCollapsed || this.wide ? "collapsed" : this.rightMax ? "maximized" : "expanded";
     const g = computeLayoutGeometry({
       viewportWidth: this.viewportWidth,
       swap: c.sidebarSwap,
@@ -198,6 +208,7 @@ export class LayoutEngine {
       leftWidth: override?.leftWidth ?? c.leftWidth,
       rightWidth: override?.rightWidth ?? c.rightWidth,
       leftIconOnly: this.iconOnly,
+      ...this.limits(),
     });
     this.lastGeom = g;
 
@@ -224,7 +235,12 @@ export class LayoutEngine {
       setVar("--ob-right-gap", `${g.rightGap}px`);
       // Keep Spotify's own native layout variables in exact lockstep so native children NEVER overflow their grid tracks
       setVar("--left-sidebar-width", `${g.leftWidth}px`);
+      setVar("--ob-lib-open", `${c.leftWidth}px`);
       setVar("--right-sidebar-width", `${g.rightWidth}px`);
+      const isl = islandVars({ islands: c.islands, radius: c.radii.panel, gap: c.panelGap, swap: g.swap, left: g.leftState !== "collapsed", right: g.rightState !== "collapsed", full: c.sidebarFullHeight, dockAt: c.dockEnabled ? c.dockExtra.position : "bottom", dockFlat: !c.dockEnabled || c.dockMode === "integrated", dockRadius: c.dockRadius < 0 ? c.radii.panel : c.dockRadius });
+      for (const [k, v] of Object.entries(isl)) setVar(k, v);
+      for (const k of ["--isl-d-r", "--isl-d-w", "--isl-d-c"]) if (!isl[k] && this.prevRootVars.has(k)) { root.style.removeProperty(k); top?.style.removeProperty(k); }
+      setAttr(root, "data-ob-isl-top", String(c.islands.top));
 
       root.toggleAttribute?.("data-ob-left-icons", this.iconOnly);
       setAttr(root, "data-ob-swap", g.swap ? "true" : "false");
@@ -302,8 +318,19 @@ export class LayoutEngine {
     this.store.update({ leftCollapsed: !this.store.get().leftCollapsed });
   }
 
+  /** Lends the room of the right panel to a page that needs it (Theme Studio). The user's own setting is not touched. */
+  setWide(on: boolean): void {
+    if (on === this.wide) return;
+    this.wide = on;
+    this.apply();
+  }
+
   toggleRight(): void {
     this.rightMax = false;
+    if (this.wide) {
+      this.setWide(false);
+      if (!this.store.get().rightCollapsed) return;
+    }
     this.store.update({ rightCollapsed: !this.store.get().rightCollapsed });
   }
 
@@ -391,28 +418,12 @@ export class LayoutEngine {
 
   private mountHandles(): void {
     if (typeof document === "undefined") return;
-    const leftHost = q("leftSidebar");
-    if (leftHost && (!this.leftHandle || !this.leftHandle.isConnected)) {
-      this.leftHandle?.remove();
-      this.leftHandle = this.makeHandle("left");
-      leftHost.append(this.leftHandle);
-    }
-    if (leftHost && (!this.vLeft || !this.vLeft.isConnected)) {
-      this.vLeft?.remove();
-      this.vLeft = this.makeVHandle("left");
-      leftHost.append(this.vLeft);
-    }
-    const rightHost = q("rightSidebar");
-    if (rightHost && (!this.vRight || !this.vRight.isConnected)) {
-      this.vRight?.remove();
-      this.vRight = this.makeVHandle("right");
-      rightHost.append(this.vRight);
-    }
-    if (rightHost && (!this.rightHandle || !this.rightHandle.isConnected)) {
-      this.rightHandle?.remove();
-      this.rightHandle = this.makeHandle("right");
-      rightHost.append(this.rightHandle);
-    }
+    // side handles are grid items of the window itself: inside a panel its rounded, clipped edge would cut them
+    const grid = document.querySelector<HTMLElement>(".Root__top-container"), leftHost = q("leftSidebar"), rightHost = q("rightSidebar");
+    if (leftHost && !this.leftHandle?.isConnected) { this.leftHandle?.remove(); this.leftHandle = this.makeHandle("left"); (grid ?? leftHost).append(this.leftHandle); }
+    if (rightHost && !this.rightHandle?.isConnected) { this.rightHandle?.remove(); this.rightHandle = this.makeHandle("right"); (grid ?? rightHost).append(this.rightHandle); }
+    if (leftHost && !this.vLeft?.isConnected) { this.vLeft?.remove(); this.vLeft = this.makeVHandle("left"); leftHost.append(this.vLeft); }
+    if (rightHost && !this.vRight?.isConnected) { this.vRight?.remove(); this.vRight = this.makeVHandle("right"); rightHost.append(this.vRight); }
   }
 
   /** Is this panel currently running down to the window edge (data-ob-fullh)? */
@@ -518,7 +529,7 @@ export class LayoutEngine {
         const delta = (e.key === "ArrowRight" ? 1 : -1) * (isOnLeft ? step : -step);
         if (side === "left") {
           this.leftMax = false;
-          this.store.update({ leftWidth: clamp(this.store.get().leftWidth + delta, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX, LAYOUT_BOUNDS.LEFT_DEFAULT), leftCollapsed: false });
+          this.store.update({ leftWidth: clamp(this.store.get().leftWidth + delta, this.store.get().lib.min, this.store.get().lib.max, LAYOUT_BOUNDS.LEFT_DEFAULT), leftCollapsed: false });
         } else {
           this.rightMax = false;
           this.store.update({ rightWidth: clamp(this.store.get().rightWidth + delta, LAYOUT_BOUNDS.RIGHT_MIN, LAYOUT_BOUNDS.RIGHT_MAX, LAYOUT_BOUNDS.RIGHT_DEFAULT), rightCollapsed: false });
@@ -542,8 +553,8 @@ export class LayoutEngine {
       let latestW = startW;
       let raf = 0;
 
-      const min = side === "left" ? LAYOUT_BOUNDS.LEFT_MIN : LAYOUT_BOUNDS.RIGHT_MIN;
-      const max = side === "left" ? LAYOUT_BOUNDS.LEFT_MAX : LAYOUT_BOUNDS.RIGHT_MAX;
+      const min = side === "left" ? this.store.get().lib.min : LAYOUT_BOUNDS.RIGHT_MIN;
+      const max = side === "left" ? this.store.get().lib.max : LAYOUT_BOUNDS.RIGHT_MAX;
       const def = side === "left" ? LAYOUT_BOUNDS.LEFT_DEFAULT : LAYOUT_BOUNDS.RIGHT_DEFAULT;
       let rawW = startW;
       const tip = h("div", { class: "ob-resize-tip", "aria-hidden": "true" });
@@ -567,6 +578,8 @@ export class LayoutEngine {
         }
       };
 
+      let cancelled = false;
+      const onKey = (ev: KeyboardEvent) => { if (ev.key !== "Escape") return; ev.preventDefault(); ev.stopPropagation(); cancelled = true; finish(); };
       const finish = () => {
         if (raf) cancelAnimationFrame(raf);
         tip.remove();
@@ -575,6 +588,8 @@ export class LayoutEngine {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", finish);
         window.removeEventListener("pointercancel", finish);
+        window.removeEventListener("keydown", onKey, true);
+        if (cancelled) { this.apply(); return; }
         if (rawW < min - 60) {
           if (side === "left") this.store.update({ leftCollapsed: true });
           else this.store.update({ rightCollapsed: true });
@@ -592,6 +607,7 @@ export class LayoutEngine {
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", finish);
       window.addEventListener("pointercancel", finish);
+      window.addEventListener("keydown", onKey, true);
     });
 
     return el;
@@ -623,7 +639,7 @@ export class LayoutEngine {
       this.prevTopVars.clear();
       const attrs = [
         "data-ob-swap", "data-ob-fullh", "data-ob-left-collapsed", "data-ob-right-collapsed",
-        "data-ob-left-max", "data-ob-right-max",
+        "data-ob-left-max", "data-ob-right-max", "data-ob-isl-top",
       ];
       for (const a of attrs) root.removeAttribute(a);
     }

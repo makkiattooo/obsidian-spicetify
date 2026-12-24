@@ -43,20 +43,6 @@ export function matches(e: Pick<KeyboardEvent, "ctrlKey" | "altKey" | "shiftKey"
 /** Known Spotify Desktop shortcuts we must not override. */
 export const RESERVED = ["Ctrl+L", "Ctrl+N", "Ctrl+Shift+N", "Ctrl+F", "Ctrl+S", "Ctrl+R", "Ctrl+Q", "Ctrl+P", "Ctrl+Shift+Left", "Ctrl+Shift+Right", "Alt+Left", "Alt+Right", "Ctrl+Up", "Ctrl+Down", "Ctrl+Shift+Down", "Space", "Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Z"];
 
-export function findConflicts(map: Record<string, string>): { action: string; with: string }[] {
-  const out: { action: string; with: string }[] = [];
-  const seen = new Map<string, string>();
-  for (const [action, chord] of Object.entries(map)) {
-    const n = normalizeChord(chord);
-    if (!n) continue;
-    if (RESERVED.includes(n)) out.push({ action, with: "spotify" });
-    const prev = seen.get(n);
-    if (prev) out.push({ action, with: prev });
-    else seen.set(n, action);
-  }
-  return out;
-}
-
 /** Subsequence fuzzy score; higher is better, -1 = no match. */
 export function fuzzyScore(query: string, text: string): number {
   const q = query.toLowerCase().trim();

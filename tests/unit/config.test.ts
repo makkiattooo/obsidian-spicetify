@@ -26,7 +26,7 @@ describe("Config validation & migrations (v3/v4/v5/v6 -> v7)", () => {
     assert.equal(cfg.radii.card, 8);
     assert.equal(cfg.gridGap, 12);
     assert.equal(cfg.leftWidth, 220);
-    assert.equal(cfg.rightWidth, 480);
+    assert.equal(cfg.rightWidth, 640);
     assert.equal(cfg.dockLayout, DEFAULT_CONFIG.dockLayout);
     assert.equal(cfg.preset, "Obsidian");
     assert.equal(cfg.accentOverride, "");
@@ -56,7 +56,7 @@ describe("Config validation & migrations (v3/v4/v5/v6 -> v7)", () => {
     assert.equal(cfg.language, "pl-PL");
     assert.equal(cfg.preset, "TokyoNight");
     assert.equal(cfg.dockLayout, "stacked");
-    assert.equal(cfg.shortcuts.cinematic, "Alt+C");
+    assert.equal(cfg.keys["cinematic.toggle"]?.[0].toLowerCase(), "alt+c");
     assert.equal(cfg.cine.bg, "amoled");
     assert.equal(cfg.performanceMode, "maximum");
     assert.equal(cfg.fontScale, 114);
@@ -83,7 +83,7 @@ describe("Config validation & migrations (v3/v4/v5/v6 -> v7)", () => {
     assert.equal(res.config.leftWidth, 320);
     assert.equal(res.config.rightWidth, 400);
     assert.equal(res.config.dockLayout, "stacked");
-    assert.equal((res.config.shortcuts as any).analytics, undefined);
+    assert.equal((res.config as any).shortcuts, undefined);
     assert.equal(kv.get(BACKUP_KEY), v6);
     assert.ok(kv.get(STORAGE_KEY));
   });

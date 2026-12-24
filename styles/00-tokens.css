@@ -23,6 +23,33 @@
   --ob-danger: #ef4444;
   --ob-warning: #f59e0b;
   --ob-success: #22c55e;
+  /* by meaning (src/design-system/tokens.ts); the engine sets them all, these are the first paint */
+  --ob-topbar: var(--ob-bg);
+  --ob-sidebar: var(--ob-surface-1);
+  --ob-main: var(--ob-surface-1);
+  --ob-panel: var(--ob-surface-1);
+  --ob-dock: var(--ob-surface-1);
+  --ob-menu: var(--ob-surface-2);
+  --ob-dialog: var(--ob-surface-1);
+  --ob-input: var(--ob-surface-2);
+  --ob-tooltip: var(--ob-surface-3);
+  --ob-hover: var(--ob-surface-3);
+  --ob-selected: var(--ob-accent-soft);
+  --ob-selected-text: var(--ob-accent);
+  --ob-focus: var(--ob-accent);
+  --ob-icon: var(--ob-subtext);
+  --ob-icon-active: var(--ob-accent);
+  --ob-progress: var(--ob-accent);
+  --ob-progress-track: var(--ob-surface-3);
+  --ob-play: var(--ob-accent);
+  --ob-play-icon: var(--ob-accent-fg);
+  --ob-like: var(--ob-accent);
+  --ob-badge: var(--ob-accent);
+  --ob-downloaded: var(--ob-accent);
+  --ob-scrollbar: var(--ob-surface-3);
+  --ob-chart-1: var(--ob-accent);
+  --ob-glass: 100%;
+  --ob-glass-blur: none;
 
   /* 4px spacing scale */
   --ob-s1: 4px;
@@ -67,10 +94,12 @@
   --ob-z-dock: 70;
   --ob-z-chrome: 80;
   --ob-z-popover: 120;
-  --ob-z-menu: 960;
   --ob-z-palette: 900;
   --ob-z-cinematic: 940;
   --ob-z-dialog: 1000;
+  /* menus and panels open from any of the above, so they come after all of them */
+  --ob-z-menu: 1100;
+  --ob-z-tip: 1200;
 
   /* Authoritative Responsive Layout variables */
   --ob-left-w: 280px;
@@ -82,12 +111,6 @@
   --ob-dock-height: 76px;
   --ob-dock-art: 48px;
   --ob-center-lyrics-size: 19px;
-  --ob-cine-font: 52px;
-  --ob-cine-lh: 1.35;
-  --ob-cine-inactive: 0.32;
-  --ob-cine-static: #09090b;
-  --ob-cine-brightness: 0.5;
-  --ob-cine-blur: 48px;
 }
 
 html, body {
@@ -99,7 +122,8 @@ html, body {
 
 /* Single authoritative application grid layout — zero overlap, zero unexplained gaps */
 .Root__top-container {
-  background-color: var(--ob-bg);
+  background-color: var(--isl-back, var(--ob-bg));
+  background-image: var(--ob-bg-img, none);
   column-gap: 0 !important;
   box-sizing: border-box;
   grid-template-columns: calc(var(--ob-left-w) + var(--ob-left-gap)) minmax(0, 1fr) calc(var(--ob-right-w) + var(--ob-right-gap)) !important;
@@ -115,8 +139,8 @@ html, body {
 }
 
 /* two classes: Spotify's own rule for the same element comes later in the page */
-.Root__top-container.Root__top-container { row-gap: 8px; padding: 8px var(--ob-gap) var(--ob-gap); }
-.Root__top-container > .Root__now-playing-bar { margin-top: calc(var(--ob-gap) - 8px) !important; }
+.Root__top-container.Root__top-container { row-gap: 8px; padding: 8px var(--isl-outer, var(--ob-gap)) var(--isl-outer, var(--ob-gap)); }
+.Root__top-container > .Root__now-playing-bar { margin-top: calc(var(--isl-dock, var(--ob-gap)) - 8px) !important; }
 
 /* Swapped sidebars: Playback Center on left, Library on right */
 html[data-ob-swap="true"] .Root__top-container {
@@ -186,53 +210,39 @@ html[data-ob-right-collapsed="true"] .Root__right-sidebar {
   width: auto !important;
   max-width: none !important;
   min-width: 0 !important;
-  background-color: var(--ob-surface-1);
+  background-color: var(--ob-main);
+  background-image: var(--ob-main-img, none);
   border: 1px solid var(--ob-border);
-  border-radius: var(--ob-r-panel);
+  border-width: var(--isl-m-w, 1px);
+  border-color: var(--isl-m-c, var(--ob-border));
+  border-radius: var(--isl-m-r, var(--ob-r-panel));
+  box-shadow: var(--isl-shadow, none);
   overflow: hidden;
   box-sizing: border-box;
 }
 
-/* VS Code-style full-height resize separators: 10px invisible hit target, 2px centered hover/drag indicator */
+/* Resize separators: items of the window grid, centred on the gap between two panels. Wide to grab, visible only when used. */
 .ob-resize-handle {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 10px;
+  --hit: 14px;
+  grid-area: left-sidebar;
+  position: relative;
+  align-self: stretch;
+  width: var(--hit);
   z-index: 40;
   cursor: col-resize;
-  background: transparent;
+  background: none;
+  outline: none;
+  touch-action: none;
   -webkit-app-region: no-drag;
 }
-.ob-resize-handle::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 4px;
-  width: 2px;
-  background: transparent;
-  transition: background-color var(--ob-dur-fast) var(--ob-ease);
-}
-.ob-resize-handle.is-left {
-  right: -5px;
-}
-.ob-resize-handle.is-right {
-  left: -5px;
-}
-html[data-ob-swap="true"] .ob-resize-handle.is-left {
-  right: auto;
-  left: -5px;
-}
-html[data-ob-swap="true"] .ob-resize-handle.is-right {
-  left: auto;
-  right: -5px;
-}
-.ob-resize-handle:hover::after,
-.ob-resize-handle:focus-visible::after,
-.ob-resize-handle.is-dragging::after {
-  background-color: var(--ob-accent);
-}
+.ob-resize-handle.is-left { justify-self: end; margin-inline-end: calc(var(--ob-left-gap) / 2 - var(--hit) / 2); }
+.ob-resize-handle.is-right { grid-area: right-sidebar; justify-self: start; margin-inline-start: calc(var(--ob-right-gap) / 2 - var(--hit) / 2); }
+html[data-ob-swap="true"] .ob-resize-handle.is-left { justify-self: start; margin-inline: calc(var(--ob-left-gap) / 2 - var(--hit) / 2) 0; }
+html[data-ob-swap="true"] .ob-resize-handle.is-right { justify-self: end; margin-inline: 0 calc(var(--ob-right-gap) / 2 - var(--hit) / 2); }
+.ob-resize-handle::after { content: ""; position: absolute; inset: 14px calc(50% - 1.5px); border-radius: 3px; background-color: var(--ob-accent); opacity: 0; pointer-events: none; transition: opacity var(--ob-dur-fast) var(--ob-ease); }
+.ob-resize-handle:hover::after { opacity: .7; transition-delay: 80ms; }
+.ob-resize-handle:is(:focus-visible, .is-dragging)::after { opacity: 1; }
+html[data-ob-left-collapsed="true"] .ob-resize-handle.is-left, html[data-ob-right-collapsed="true"] .ob-resize-handle.is-right, html.ob-cine-open .ob-resize-handle { display: none; }
 html.ob-is-resizing,
 html.ob-is-resizing * {
   cursor: col-resize !important;
@@ -282,32 +292,34 @@ html[data-ob-amoled="true"] .main-home-homeHeader {
 
 /* Focus indicators */
 :focus-visible {
-  outline: 2px solid var(--ob-accent);
+  outline: 2px solid var(--ob-focus);
   outline-offset: 2px;
 }
 html[data-ob-focus-ring="high"] :focus-visible {
-  outline: 3px solid var(--ob-accent);
+  outline: 3px solid var(--ob-focus);
   outline-offset: 3px;
 }
 
+/* Spotify sets the inherited scrollbar-color, and with it Chromium ignores every ::-webkit-scrollbar rule: the bar was grey, wide and had arrows. */
+html[data-ob-scrollbar]:not([data-ob-scrollbar="native"]) body, html[data-ob-scrollbar]:not([data-ob-scrollbar="native"]) body * { scrollbar-color: auto; }
 /* Scrollbar styles */
 html[data-ob-scrollbar="thin"] ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 html[data-ob-scrollbar="thin"] ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--ob-scrollbar);
   border-radius: 4px;
 }
 html[data-ob-scrollbar="thin"] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.26);
+  background: var(--ob-muted);
 }
 html[data-ob-scrollbar="minimal"] ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 html[data-ob-scrollbar="minimal"] ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--ob-scrollbar);
   border-radius: 3px;
 }
 
@@ -355,6 +367,18 @@ html[data-ob-swap="true"][data-ob-fullh="right"] .Root__top-container {
 html[data-ob-swap="true"][data-ob-fullh="both"] .Root__top-container {
   grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "right-sidebar main-view left-sidebar" "right-sidebar now-playing-bar left-sidebar" !important;
 }
+/* ---- the player above the panels: the same areas with its row moved up ---- */
+html[data-ob-dock-pos="top"] .Root__top-container.Root__top-container { grid-template-rows: auto auto auto minmax(0, 1fr) !important; }
+html[data-ob-dock-pos="top"] .Root__top-container > .Root__now-playing-bar.Root__now-playing-bar { margin-top: 0 !important; margin-bottom: calc(var(--isl-dock, var(--ob-gap)) - 8px) !important; }
+html[data-ob-dock-pos="top"] .ob-resize-handle-v { display: none; } /* they pull a column down past a player at the bottom */
+html[data-ob-dock-pos="top"] .Root__top-container.Root__top-container { grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "now-playing-bar now-playing-bar now-playing-bar" "left-sidebar main-view right-sidebar" !important; }
+html[data-ob-dock-pos="top"][data-ob-fullh="left"] .Root__top-container.Root__top-container { grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "left-sidebar now-playing-bar now-playing-bar" "left-sidebar main-view right-sidebar" !important; }
+html[data-ob-dock-pos="top"][data-ob-fullh="right"] .Root__top-container.Root__top-container { grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "now-playing-bar now-playing-bar right-sidebar" "left-sidebar main-view right-sidebar" !important; }
+html[data-ob-dock-pos="top"][data-ob-fullh="both"] .Root__top-container.Root__top-container { grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "left-sidebar now-playing-bar right-sidebar" "left-sidebar main-view right-sidebar" !important; }
+html[data-ob-dock-pos="top"][data-ob-swap="true"] .Root__top-container.Root__top-container { grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "now-playing-bar now-playing-bar now-playing-bar" "right-sidebar main-view left-sidebar" !important; }
+html[data-ob-dock-pos="top"][data-ob-swap="true"][data-ob-fullh="left"] .Root__top-container.Root__top-container { grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "now-playing-bar now-playing-bar left-sidebar" "right-sidebar main-view left-sidebar" !important; }
+html[data-ob-dock-pos="top"][data-ob-swap="true"][data-ob-fullh="right"] .Root__top-container.Root__top-container { grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "right-sidebar now-playing-bar now-playing-bar" "right-sidebar main-view left-sidebar" !important; }
+html[data-ob-dock-pos="top"][data-ob-swap="true"][data-ob-fullh="both"] .Root__top-container.Root__top-container { grid-template-areas: "top-banner top-banner top-banner" "global-nav global-nav global-nav" "right-sidebar now-playing-bar left-sidebar" "right-sidebar main-view left-sidebar" !important; }
 /* a collapsed (0px) column must not leave a hole in the dock row */
 html[data-ob-left-collapsed="true"][data-ob-fullh] .Root__top-container .Root__now-playing-bar { grid-column: 1 / -1; }
 

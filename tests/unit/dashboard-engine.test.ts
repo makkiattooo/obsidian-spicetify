@@ -18,10 +18,10 @@ import type { ModuleInstance } from "../../src/dashboard/types.ts";
 describe("Modular Dashboard Engine", () => {
   const registry = createDefaultRegistry();
 
-  it("registers all 57 production modules across all 5 categories", () => {
-    assert.equal(registry.all().length, 57);
-    assert.equal(registry.byCategory("playback").length, 11);
-    assert.equal(registry.byCategory("library").length, 12);
+  it("registers all 59 production modules across all 5 categories", () => {
+    assert.equal(registry.all().length, 59);
+    assert.equal(registry.byCategory("playback").length, 12);
+    assert.equal(registry.byCategory("library").length, 13);
     assert.equal(registry.byCategory("discovery").length, 8);
     assert.equal(registry.byCategory("utility").length, 6);
     assert.equal(registry.byCategory("analytics").length, 20);

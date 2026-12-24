@@ -6,7 +6,7 @@ import { Button } from "../components/ui.ts";
 import type { SpotifyEntity } from "../platform/spotify.ts";
 import { browseAll, browsePage, browseSection, recentSearches, type BrowseSection, type Category } from "./find.ts";
 import { fold } from "./model.ts";
-import { cardGrid, expandable, section } from "./cards.ts";
+import { cardGrid, expandable, navRow, section } from "./cards.ts";
 import type { PageContext } from "./view.ts";
 
 const tile = (ctx: PageContext, c: Category): HTMLElement => h("button", { type: "button", class: "ob-cat", style: c.color ? `--c:${c.color}` : undefined, "data-name": fold(c.name), onClick: () => { const p = ctx.platform.uriToPath(c.uri); if (p) ctx.platform.navigate(p); } },
@@ -70,7 +70,7 @@ async function category(ctx: PageContext): Promise<void> {
   replace(root, h("header", { class: `ob-hero is-browse${page.image ? " has-photo" : ""}`, style: page.color ? `--hero-tint:${page.color}` : undefined },
     page.image ? h("div", { class: "ob-hero-photo", style: `background-image:url("${page.image}")`, "aria-hidden": "true" }) : null,
     h("div", { class: "ob-hero-txt" }, h("span", { class: "ob-hero-kind" }, t("browse.title")), h("h1", null, page.title), page.subtitle ? h("p", { class: "ob-hero-desc" }, page.subtitle) : null)),
-  h("div", { class: "ob-page-bar" }, finder(ctx, () => body), nav), body);
+  h("div", { class: "ob-page-bar" }, finder(ctx, () => body), navRow(nav)), body);
   add(page.sections);
   ctx.ready();
   for (let at = 20; at < Math.min(page.total, 100) && !scope.isDisposed; at += 20) {

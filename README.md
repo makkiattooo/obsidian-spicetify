@@ -2,42 +2,53 @@
 <p align="center"><strong>Spotify Desktop, engineered for control, clarity, and focus.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/makkiattooo/obsidian-spicetify/releases"><img src="https://img.shields.io/badge/release-6.1.0--beta.4-8ab4ff?style=flat-square" alt="Release 6.1.0-beta.4"></a>
+  <a href="https://github.com/makkiattooo/obsidian-spicetify/releases"><img src="https://img.shields.io/badge/release-7.0.0-8ab4ff?style=flat-square" alt="Release 7.0.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-52525b?style=flat-square" alt="MIT License"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/telemetry-none-22c55e?style=flat-square" alt="No Telemetry"></a>
   <a href="docs/TRANSLATING.md"><img src="https://img.shields.io/badge/languages-15-52525b?style=flat-square" alt="15 Languages"></a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero-vogue.png" alt="Obsidian Home Dashboard running inside Spotify Desktop" width="100%">
+  <img src="docs/screenshots/album-page.png" alt="An album page in Obsidian with the right panel" width="100%">
 </p>
 
-Obsidian is a modular interface and enhancement suite for Spotify Desktop built on [Spicetify](https://spicetify.app). Rather than applying surface-level CSS overrides, Obsidian introduces a customizable Home dashboard, local listening analytics, multi-provider synchronized lyrics, adaptive sidebars, a custom playback dock, and full-screen Cinematic modes — all running directly on top of Spotify's native playback engine and account session.
+Obsidian is a modular interface and enhancement suite for Spotify Desktop built on [Spicetify](https://spicetify.app). It replaces Spotify's pages, panels, menus and player bar with its own, and leaves playback and your account to Spotify itself.
 
-> **Public beta.** Developed and verified on Windows 11 with Spotify Desktop and Spicetify. Spotify updates its client without notice; if a Spotify update disrupts layout or controls, run `spicetify restore` followed by `spicetify backup apply`. Obsidian is an unofficial project and is not affiliated with Spotify, Microsoft, or Spicetify.
+> Developed and verified on Windows 11 with Spotify Desktop and Spicetify. Spotify updates its client without notice; if a Spotify update disrupts layout or controls, run `spicetify restore` followed by `spicetify backup apply`. Obsidian is an unofficial project and is not affiliated with Spotify, Microsoft, or Spicetify.
 
 ---
 
 ## Why Obsidian
 
-Most Spicetify themes stop at colors and spacing. Obsidian is designed as a cohesive desktop workspace:
+Most Spicetify themes stop at colors and spacing. Obsidian is a complete interface layer:
 
-- **Modular Home Dashboard (57 modules):** Replace or augment Spotify's home screen with a 12-column responsive grid. Drag, resize, lock, undo/redo, switch between 6 built-in presets (*Minimal*, *Productivity*, *Discovery*, *Analytics*, *Classic*, *Custom*), or export/import layouts as JSON. Switch live between **Obsidian Dashboard**, **Hybrid Home**, and **Native Spotify Home** without restarting.
-- **Local Listening Analytics (Obsidian Insights):** Track qualified plays, listening time, streaks, completion/skip/repeat rates, and rankings entirely in local IndexedDB (`obsidian-history`). Large histories are processed off the main thread in a Web Worker, and Spotify Extended Streaming History / Account Data JSON imports strip sensitive PII fields automatically.
-- **Multi-Provider Synchronized Lyrics:** Real-time line highlighting, container-only auto-scroll, click-to-seek, and manual-scroll pause with *Resume sync* across Home, Playback Center, and Cinematic Mode. Uses Spotify `color-lyrics/v2` with automatic fallback to **LRCLIB** and **lrc.red**.
-- **Signature Typography & Application-Wide Font Engine:** Ships with bundled **Cascadia Code** enabled out of the box (no OS install required) and applies a unified font token across both Obsidian and native Spotify surfaces — including search, library, menus, and charts. Switch live to any system or Google font without restarting.
-- **Adaptive Sidebars & Custom Playback Dock:** Resizable, collapsible, and swappable left/right sidebars with native icon-rail support, horizontal library filter navigation, and an accessible single-row floating playback dock with integrated Spotify Connect device transfer.
-- **Personalization at Scale:** 8 built-in color presets (*Obsidian*, *AMOLED*, *Tokyo Night*, *Midnight*, *Arctic*, *Graphite*, *Aurora*, *Dynamic*), custom presets, dynamic album-art accents, configurable keyboard shortcuts, and **15 supported languages** with 100% key parity.
+- **Own pages:** Playlists, albums, artists, liked songs, search, Browse, podcasts and profiles, with five track-list layouts, columns, filters and sorting. Any page can be handed back to Spotify.
+- **Modular Home (59 modules):** A 12-column grid you can drag, resize, lock and undo, with presets and JSON export. Switch live between Obsidian, Hybrid and Spotify's own Home.
+- **Theme Studio:** 55 colors by meaning, a live preview you can click, HEX/RGB/HSL/OKLCH, a palette generator, a contrast check, undo, comparison, import and export. Eight built-in themes.
+- **Layout and player:** Choose and order the buttons of the top bar and the player, join panels into one surface, and save the whole interface as a profile.
+- **Cinematic mode:** Ten compositions with lyrics, cover or Spotify's own video, a quick panel for the basics and an advanced editor for the rest.
+- **Command palette and shortcuts:** `Ctrl+K` searches Spotify, your library, settings and commands. Every action can get its own shortcut, and macros combine them.
+- **Obsidian Insights:** Listening time, streaks, rankings and trends from a history kept only on your computer. Imports Spotify's own history export.
+- **Synchronized lyrics:** From Spotify, with LRCLIB and lrc.red as fallback.
+- **Typography:** Cascadia Code is bundled; any system or Google font can replace it.
+- **15 languages**, all complete.
 
 ---
 
 ## Product Views
 
 ### Cinematic Mode
-Full-screen distraction-free listening with TV, Lyrics, Artwork, Clock, Now Playing, and Ambient views, Pure AMOLED Black or blurred-artwork backgrounds, and auto-hiding playback controls.
+Full-screen listening with controls that hide by themselves. The button at the top left opens the quick panel.
 
 <p align="center">
-  <img src="docs/screenshots/cinema-blur-let-it-happen.png" alt="Obsidian Cinematic Mode with blurred artwork and synchronized lyrics" width="100%">
+  <img src="docs/screenshots/cinematic-panel.png" alt="Cinematic mode with the quick panel open" width="100%">
+</p>
+
+### Theme Studio
+Click any part of the preview to change its color. Nothing is stored until you save.
+
+<p align="center">
+  <img src="docs/screenshots/theme-studio.png" alt="Theme Studio with the live preview and color picker" width="100%">
 </p>
 
 ### Obsidian Insights
@@ -47,7 +58,7 @@ Live listening analytics updated while tracks play, backed by incremental per-da
   <img src="docs/screenshots/insights.png" alt="Obsidian Insights local listening analytics" width="100%">
 </p>
 
-See all 10 verified views (including album pages, presets, settings, and additional Cinematic modes) in the **[Full Interface Gallery](docs/GALLERY.md)**.
+More views are in the **[Full Interface Gallery](docs/GALLERY.md)**.
 
 ---
 
@@ -76,7 +87,7 @@ In Spotify:
 Marketplace delivers `user.css` and `color.ini` and loads the hosted `theme.js` from GitHub Pages. Details: [docs/MARKETPLACE.md](docs/MARKETPLACE.md).
 
 ### Option 2: Manual Installation (Windows PowerShell)
-1. Download `obsidian-6.1.0-beta.4.zip` from [GitHub Releases](https://github.com/makkiattooo/obsidian-spicetify/releases) and extract it.
+1. Download `obsidian-7.0.0.zip` from [GitHub Releases](https://github.com/makkiattooo/obsidian-spicetify/releases) and extract it.
 2. Run in PowerShell from the extracted folder:
 
 ```powershell
@@ -115,7 +126,7 @@ To uninstall:
 
 ## Configuration & Shortcuts
 
-Open **Obsidian Settings** via the top-bar gear icon or `Alt+O`. Switch between **Basic** and **Advanced** views, or export/import your full configuration as validated JSON.
+Open **Settings** with the gear in the top bar or `Alt+O`. Obsidian's settings and Spotify's own are two groups with one search. The whole configuration can be exported and imported as JSON. All shortcuts can be changed; these are the defaults:
 
 | Shortcut | Action |
 |---|---|
@@ -134,6 +145,7 @@ Open **Obsidian Settings** via the top-bar gear icon or `Alt+O`. Switch between 
 - **Zero telemetry:** Obsidian sends no analytics, crash reports, or account identifiers anywhere. Fallback lyrics queries (`lrclib.net`, `lrc.red`) send only public track metadata when Spotify returns no lyrics; GitHub Releases is contacted only when you click *Check for updates*. Full details: [PRIVACY.md](PRIVACY.md).
 - **Compatibility:** Developed and verified on Windows 11, Spotify Desktop `1.3.14.3042`, Spicetify `2.46.7`. macOS and Linux have not been formally tested.
 - **Slow start with Marketplace:** Spicetify Marketplace downloads its whole catalogue at every start. From a copy of this repository, `npm run marketplace:defer` followed by `spicetify apply` postpones that until you open the store (`npm run marketplace:defer -- --restore` undoes it). Obsidian itself does not need Marketplace.
+- **Known limits:** Windows draws the native window buttons, so their icons stay white. Preferences, discography, lyrics, concerts, single episodes and the full-page queue are still Spotify's pages in Obsidian's colors. See the [changelog](CHANGELOG.md).
 - **Troubleshooting:** Open **Settings → Diagnostics** to copy a redacted diagnostic report (versions, capabilities, counters, recent errors — no tokens or personal data).
 
 ---
@@ -150,7 +162,7 @@ npm run check   # typecheck + unit/integration tests + build + release verificat
 - [Interface Gallery](docs/GALLERY.md)
 - [Changelog](CHANGELOG.md)
 - [Privacy Policy](PRIVACY.md)
-- [Architecture](docs/ARCHITECTURE.md)
+- [Architecture](ARCHITECTURE.md)
 - [Marketplace Readiness](docs/MARKETPLACE.md)
 - [Translating Guide](docs/TRANSLATING.md)
 - [License (MIT)](LICENSE) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)

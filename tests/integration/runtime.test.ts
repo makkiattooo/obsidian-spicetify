@@ -70,6 +70,7 @@ class FakeElement {
   set className(v: string) { this.classList.set.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => this.classList.set.add(c)); }
   get isConnected(): boolean { return this.parentNode ? this.parentNode.isConnected : this.tagName === "HTML" || this.tagName === "DOCUMENT"; }
   get childNodes() { return this.children; }
+  contains(n: unknown): boolean { return n === this || this.children.some((c) => c.contains?.(n)); }
   insertBefore(n: FakeElement, ref: FakeElement | null) {
     n.remove();
     const i = ref ? this.children.indexOf(ref) : -1;
@@ -174,7 +175,9 @@ function installHarness() {
   const homeBtn = new FakeElement("button"); homeBtn.setAttribute("data-testid", "home-button");
   const topRight = new FakeElement("div"); topRight.className = "main-globalNav-rightSection";
   const searchInp = new FakeElement("input"); searchInp.setAttribute("data-testid", "search-input");
-  nav.append(homeBtn, searchInp, topRight);
+  const searchBox = new FakeElement("div"); searchBox.className = "main-globalNav-searchContainer";
+  searchBox.append(searchInp);
+  nav.append(homeBtn, searchBox, topRight);
 
   const left = new FakeElement("div"); left.className = "Root__nav-bar";
   const main = new FakeElement("div"); main.className = "Root__main-view";
@@ -375,7 +378,7 @@ describe("ObsidianApp integration", () => {
       assert.equal(harness.doc.documentElement.style.getPropertyValue("--ob-bg"), "#000000");
 
       app.store.update({ language: "pl-PL" });
-      assert.equal(harness.doc.querySelector(".ob-settings-trigger")?.getAttribute("aria-label"), "Ustawienia Obsidian");
+      assert.equal(harness.doc.querySelector('[data-item="settings"]')?.getAttribute("aria-label"), "Ustawienia Obsidian");
       assert.equal(errs.length, 0, `Unexpected runtime errors: ${JSON.stringify(errs)}`);
     } finally {
       console.error = origErr;

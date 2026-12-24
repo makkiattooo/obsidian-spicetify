@@ -4,9 +4,10 @@ import type { Track } from "../platform/track.ts";
 import type { Pin } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
 import { t } from "../i18n/index.ts";
-import { openContextMenu, type MenuItem } from "./ui.ts";
+import type { ClientServices } from "../platform/client.ts";
+import { confirmDialog, openContextMenu, type MenuItem } from "./ui.ts";
 
-export interface EntityMenuDeps { platform: SpotifyPlatform; store: ConfigStore }
+export interface EntityMenuDeps { platform: SpotifyPlatform; store: ConfigStore; client?: ClientServices }
 
 const MAX_PINS = 48;
 const kindOf = (uri: string): string => uri.split(":")[1] ?? "";
@@ -37,6 +38,27 @@ export async function queueUri(platform: SpotifyPlatform, uri: string): Promise<
   platform.notify(ok ? t("center_drop_added", { n: uris.length }) : t("center_drop_failed"), !ok);
 }
 
+const OFFLINE_KEY = "obsidian:offline-playlist";
+/** Spotify has no download for one track, so it goes into a private playlist that is kept offline. Nothing is created before the user agrees. */
+async function downloadTrack(d: EntityMenuDeps, uri: string): Promise<void> {
+  const P = (globalThis as any).Spicetify?.Platform;
+  try {
+    let list = localStorage.getItem(OFFLINE_KEY) ?? "";
+    if (list && !(await d.platform.libraryRaw()).some((x: any) => x?.uri === list)) list = "";
+    if (!list) {
+      const name = t("dl.trackName");
+      if (!(await confirmDialog(t("dl.trackTitle"), t("dl.trackBody", { name })))) return;
+      list = await P.RootlistAPI.createPlaylist(name, { before: "start" });
+      if (!list) throw new Error("not created");
+      localStorage.setItem(OFFLINE_KEY, list);
+    }
+    const has = await P.PlaylistAPI.getContents(list, { limit: 5000 });
+    if (!has?.items?.some((x: any) => x?.uri === uri)) await P.PlaylistAPI.add(list, [uri], { after: "end" });
+    if (d.client!.offline(list) === "no") await d.client!.download(list);
+    d.platform.notify(t("dl.trackAdded"));
+  } catch (e) { console.warn("[Obsidian] offline playlist failed", e); d.platform.notify(t("dl.failedOne"), true); }
+}
+
 export function entityMenuItems(deps: EntityMenuDeps, uri: string, track?: Pick<Track, "title" | "artists" | "albumUri" | "image">, known?: Partial<Pin>): MenuItem[] {
   const { platform, store } = deps;
   const kind = kindOf(uri);
@@ -49,6 +71,11 @@ export function entityMenuItems(deps: EntityMenuDeps, uri: string, track?: Pick<
   if (track?.albumUri) items.push({ label: t("menu.album"), iconName: "album", onSelect: () => go(track.albumUri) });
   const artist = track?.artists.find((a) => a.uri);
   if (artist) items.push({ label: t("menu.artist"), iconName: "artist", onSelect: () => go(artist.uri) });
+  const c = deps.client;
+  if (c?.canDownload(uri)) {
+    const on = c.offline(uri) !== "no";
+    items.push({ label: t(on ? "dl.remove" : "dl.add"), iconName: on ? "remove" : "download", onSelect: () => void (on ? c.undownload(uri) : c.download(uri)).then(() => platform.notify(t(on ? "dl.removed" : "dl.started")), () => platform.notify(t("dl.failedOne"), true)) });
+  } else if (kind === "track" && c?.canDownload()) items.push({ label: t("dl.track"), iconName: "download", onSelect: () => void downloadTrack(deps, uri) });
   if (canPin(uri)) {
     const pinned = isPinned(store, uri);
     items.push({ label: t(pinned ? "menu.unpin" : "menu.pin"), iconName: "pin", onSelect: () => void togglePin(deps, uri, info) });

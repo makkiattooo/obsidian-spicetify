@@ -51,3 +51,10 @@ Launch `Spotify.exe --remote-debugging-port=9222 --remote-allow-origins=*`, copy
 - `LibraryAPI` events `update_item` and `update_artist_view` need `{ uri }`; without it they break the client's shared batch.
 - Before blaming the client for a console error, reload once with empty `user.css` and `theme.js`. Known errors that also appear without the theme: `provider:transport resolve error` and the `ProgressBar` aria-label warning. `enqueueSnackbar called with invalid argument` appears only with Marketplace enabled.
 - Marketplace updates overwrite the deferred copy: run `npm run marketplace:defer -- --check`.
+
+## 7.0.0
+- Window buttons are drawn by `Spotify.dll` over the page; only their background colour follows the theme. `topbar.controls` is `auto`, `native` or `own`. The own set has no Snap Layouts flyout on hover.
+- Routes that are still Spotify's: `/preferences`, discography, `/lyrics`, `/concerts`, `/episode/…`, `/queue`.
+- `Spicetify.Platform.PrivateSessionAPI` and `OfflineAPI` can be missing at start. Subscribe through `ClientServices`, which retries.
+- RV: settings groups and search, Theme Studio, Cinematic panel, private-session lock (on, off, tooltip, menu). NOT VERIFIED: finished download, a video picture (Spotify's servers answered 500), a second Connect device (mock only), real clicks on window buttons.
+- Never select a real Connect device in a test. Use the mock.

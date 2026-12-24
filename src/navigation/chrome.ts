@@ -14,7 +14,7 @@ import { q } from "../platform/selectors.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
 import type { LayoutEngine } from "../layout/engine.ts";
 
-export type WorkspaceId = "settings" | "history" | "insights";
+export type WorkspaceId = "settings" | "history" | "insights" | "downloads";
 
 export interface ChromeActions {
   openWorkspace: (id: WorkspaceId, opts?: { category?: string }) => void;
@@ -23,6 +23,8 @@ export interface ChromeActions {
   openPalette: () => void;
   openCinematic: () => void;
   openShufflePreview: () => void;
+  /** Obsidian draws the whole top bar; this cluster is not needed. */
+  ownBar: () => boolean;
 }
 
 export class ChromeController {
@@ -70,7 +72,7 @@ export class ChromeController {
       if (!this.actions.activeWorkspace()) return;
       const target = e.target as HTMLElement | null;
       if (!target) return;
-      if (target.closest(".ob-workspace") || target.closest(".ob-chrome-actions") || target.closest(".ob-backdrop") || target.closest(".ob-menu") || target.closest(".ob-lib-shortcuts")) return;
+      if (target.closest(".ob-workspace") || target.closest(".ob-chrome-actions, [data-action^='open.']") || target.closest(".ob-backdrop") || target.closest(".ob-menu") || target.closest(".ob-lib-shortcuts")) return;
       const inNav = !!target.closest(".Root__globalNav") && !!target.closest("button, a, [role='button'], input");
       const inLib = !!target.closest(".Root__nav-bar") && !!target.closest("a, button, [role='listitem'], [role='button'], .main-yourLibraryX-listItem");
       if (inNav || inLib) {
@@ -98,6 +100,7 @@ export class ChromeController {
 
   mountControls(): void {
     if (typeof document === "undefined") return;
+    if (this.actions.ownBar()) { this.barEl?.remove(); this.barEl = null; return; }
     if (!this.barEl || !this.barEl.isConnected) {
       const target = q("topbarRight");
       if (target) {

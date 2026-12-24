@@ -444,6 +444,32 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
   }),
 
   defineModule({
+    type: "video", category: "playback", pattern: "playback", name: "Video", icon: "video",
+    size: [6, 5, 3, 3, 12, 8], deps: ["playback"],
+    render(ctx) {
+      const scope = new Scope("mod:video"), { platform: p, video } = ctx.deps;
+      const stage = h("div", { className: "oh-video" }), cover = artwork("", "oh-video-cover", "album"), hint = h("p", { className: "oh-muted" });
+      const sw = h("button", { className: "oh-chip", type: "button", onClick: () => { void video?.toggle(); } });
+      const full = h("button", { className: "oh-chip", type: "button", onClick: () => ctx.deps.openCinematic() }, icon("fullscreen", { size: 16 }), t("home.action.cinematic"));
+      stage.append(cover);
+      replace(ctx.container, h("div", { className: "oh-video-wrap" }, stage, h("div", { className: "oh-chips" }, sw, full, hint)));
+      const draw = () => {
+        const v = video?.get(), here = !!v?.playing && v.surface === "home";
+        setArtwork(cover, p.snapshot().track?.image ?? "");
+        stage.classList.toggle("has-video", here);
+        sw.hidden = !v?.canVideo && !v?.canAudio;
+        sw.disabled = !!v?.switching;
+        setText(sw, t(v?.canAudio ? "video.toAudio" : "video.toVideo"));
+        setText(hint, here ? "" : v?.playing ? t("video.elsewhere") : v?.canVideo ? "" : t("video.none"));
+      };
+      if (video) { scope.add(video.offer("home", stage)); scope.add(video.events.on("change", draw)); }
+      scope.add(p.events.on("song", draw));
+      draw();
+      return () => scope.dispose();
+    },
+  }),
+
+  defineModule({
     type: "focus-session", category: "playback", pattern: "timer", name: "Focus Session", icon: "focus",
     size: [4, 3, 3, 2, 6, 4], deps: ["clock"],
     render(ctx) {

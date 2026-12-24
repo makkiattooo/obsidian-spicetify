@@ -124,6 +124,6 @@ describe("Cinematic compositions and setting groups", () => {
     assert.equal(new Set(grouped).size, grouped.length, "an option in two groups");
     // the user's own collections are data, not options: a section reset must not delete them
     const data = (Object.keys(DEFAULT_CONFIG) as (keyof Config)[]).filter((k) => !grouped.includes(k));
-    assert.deepEqual(data.sort(), ["audioProfiles", "cineCustomPresets", "customPresets", "dashboardLayouts", "dockCustomPresets", "homeUiRev", "pins", "schemaVersion", "typographyRev", "unknown"]);
+    assert.deepEqual(data.sort(), ["audioProfiles", "cineCustomPresets", "customPresets", "dashboardLayouts", "dockCustomPresets", "homeUiRev", "pins", "schemaVersion", "themeExtras", "themeFavourites", "themeRules", "typographyRev", "uiProfiles", "unknown"]);
   });
 });

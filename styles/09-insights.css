@@ -1,7 +1,7 @@
 /* Insights (src/insights/workspace.ts) and the calendar heatmap it shares with Home */
 .ob-input { width: 100%; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--ob-border-strong, #34343c); background: var(--ob-bg, #09090b); color: var(--ob-text, #f4f4f6); font-family: inherit; font-size: 13px; box-sizing: border-box; }
 
-.oh-ins { position: absolute; inset: 0; z-index: 30; container: ins / inline-size; overflow: hidden auto; scrollbar-width: thin; padding: 0 clamp(16px, 3cqi, 40px) 72px; background: var(--ob-bg); color: var(--ob-text); font-family: var(--ob-font); font-size: 14px; }
+.oh-ins { position: absolute; inset: 0; z-index: 30; container: ins / inline-size; overflow: hidden auto; padding: 0 clamp(16px, 3cqi, 40px) 72px; background: var(--ob-bg); color: var(--ob-text); font-family: var(--ob-font); font-size: 14px; }
 .oh-ins :is(h1, h2, h3, p, dl, dd) { margin: 0; }
 .ins-head, .ins-bar, .ins-body { max-width: 1480px; margin-inline: auto; }
 .ins-title { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 24px 0 12px; }
@@ -75,7 +75,7 @@
 .ins-album { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ins-time { text-align: end; font-variant-numeric: tabular-nums; }
 .ins-preview { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--ob-r-card); background: var(--ob-surface-2); }
-.oh-ins :is(button, input):focus-visible { outline: 2px solid var(--ob-accent); outline-offset: 2px; }
+.oh-ins :is(button, input):focus-visible { outline: 2px solid var(--ob-focus); outline-offset: 2px; }
 @container ins (max-width: 860px) {
   .ins-listen { grid-template-columns: 44px 44px minmax(0, 1fr) 70px; } .ins-listen :is(.ins-album, .ins-state) { display: none; }
   .ins-sessions > div { grid-template-columns: minmax(0, 1fr) 80px; } .ins-sessions .ins-meter { display: none; }

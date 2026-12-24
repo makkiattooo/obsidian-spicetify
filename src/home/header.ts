@@ -69,8 +69,10 @@ export class HomeHeader {
     this.stats.refreshes++;
     const d = new Date(this.now());
     const p = this.prefs();
-    this.titleEl.hidden = !this.deps.store.get().dashboardHeader.showGreeting;
-    setText(this.titleEl, buildGreeting({ now: d, prefs: p, spotifyName: this.spotifyName, picker: this.picker }));
+    const hd = this.deps.store.get().dashboardHeader;
+    this.titleEl.hidden = hd.hidden || !hd.showGreeting;
+    this.summaryEl.hidden = hd.hidden || !hd.showMessage;
+    setText(this.titleEl, buildGreeting({ now: d, prefs: hd.showName ? p : { ...p, displayName: "" }, spotifyName: hd.showName ? this.spotifyName : "", picker: this.picker }));
     this.root.setAttribute("data-atmosphere", p.atmosphere ? atmosphereOf(d.getHours()) : "off");
     const season = p.atmosphere && p.seasonal ? seasonOf(d, this.tz()) : null;
     if (season) this.root.setAttribute("data-season", season.season); else this.root.removeAttribute("data-season");
@@ -78,17 +80,17 @@ export class HomeHeader {
   }
 
   private input(): ContextInput {
-    const snap = this.deps.platform.snapshot();
+    const snap = this.deps.platform.snapshot(), { showStreak, showName } = this.deps.store.get().dashboardHeader;
     return {
       now: new Date(this.now()),
       timeZone: this.tz(),
-      name: (this.prefs().displayName.trim() || this.spotifyName).trim(),
+      name: !showName ? "" : (this.prefs().displayName.trim() || this.spotifyName).trim(),
       hasTrack: !!snap.track,
       playing: snap.track ? !snap.isPaused : null,
       trackTitle: snap.track?.title ?? "",
       todayMs: this.todayMs,
-      streak: this.slow.streak,
-      longestStreak: this.slow.longest,
+      streak: showStreak ? this.slow.streak : null,
+      longestStreak: showStreak ? this.slow.longest : null,
       topArtistWeek: this.slow.topArtist,
       daysInactive: this.slow.daysInactive,
     };

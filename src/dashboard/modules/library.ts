@@ -150,4 +150,30 @@ export const LIBRARY_MODULES: ModuleDefinition[] = [
       return () => scope.dispose();
     },
   }),
+
+  defineModule({
+    type: "downloads", category: "library", pattern: "media", name: "Downloads", icon: "download",
+    size: [4, 4, 3, 2, 12, 8], config: [limitField(2, 30)], defaults: { limit: 8 }, deps: ["library"],
+    render(ctx) {
+      const scope = new Scope("mod:downloads"), { client, platform, openDownloads } = ctx.deps;
+      const info = h("p", { className: "oh-muted" }), list = h("div", { className: "oh-list" });
+      replace(ctx.container, info, list);
+      if (!client?.canDownload()) { replace(ctx.container, emptyBlock(t("dl.premium"), "download")); return; }
+      const mb = (n: number) => (n >= 1024 ? `${new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(n / 1024)} GB` : `${Math.round(n)} MB`);
+      const load = async () => {
+        const [all, space] = await Promise.all([client.downloads().catch(() => null), client.storage()]);
+        if (scope.isDisposed) return;
+        const order = { downloading: 0, waiting: 1, yes: 2, no: 3 };
+        const shown = (all ?? []).sort((x, y) => order[x.state] - order[y.state]).slice(0, Number(ctx.instance.config.limit) || 8);
+        info.textContent = space && shown.length ? `${t("dl.space")}: ${mb(space.downloads)}` : "";
+        const state = (u: string) => { const s = client.offline(u); return s === "no" ? t(client.hasFailed(u) ? "dl.failed" : "dl.waiting") : t(`dl.${s}`); };
+        morph(list, shown.length ? shown.map((e) => mediaRow({ key: e.uri, title: e.name, subtitle: [state(e.uri), e.by].filter(Boolean).join(" · "), image: e.image, onOpen: () => openEntity(ctx, e.uri) }))
+          : [emptyBlock(t(all ? "dl.empty" : "dl.loadFailed"), all ? "download" : "warning", openDownloads && { label: t("dl.title"), onClick: openDownloads })]);
+      };
+      let queued = false;
+      scope.add(client.events.on("downloads", () => { if (queued) return; queued = true; scope.timeout(() => { queued = false; void load(); }, 600); }));
+      void load();
+      return () => scope.dispose();
+    },
+  }),
 ];

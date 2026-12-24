@@ -3,13 +3,14 @@ import { normalizeLocale, SUPPORTED_LOCALES } from "../i18n/index.ts";
 import type { DashboardHeaderConfig, DashboardLayout, HomeMode } from "../dashboard/types.ts";
 import { DEFAULT_PERSONALIZATION, type PersonalizationPrefs } from "../home/context.ts";
 import type { TimeRangePreset } from "../history/analytics.ts";
+import { DEFAULT_DOCK_EXTRA, DEFAULT_ISLANDS, DEFAULT_LIB, DEFAULT_SLOTS, DEFAULT_TOPBAR, DEFAULT_VIDEO, slotsFromItems, validateDockExtra, validateIslands, validateKeys, validateLib, validateMacros, validateProfiles, validateRules, validateSlots, validateThemeExtra, validateTopbar, validateVideo, type DockExtra, type DockSlots, type IslandsCfg, type KeyMap, type LibCfg, type Macro, type ThemeExtra, type ThemeRule, type TopbarCfg, type UiProfile, type VideoCfg, PROFILE_PARTS, type ProfilePart } from "./studio.ts";
 
-export const VERSION = "6.1.0-beta.5";
-export const RELEASE_NAME = "Performance & Lifecycle Update";
-export const SCHEMA_VERSION = 8;
-export const STORAGE_KEY = "obsidian:config:v8";
+export const VERSION = "7.0.0";
+export const RELEASE_NAME = "Complete Interface";
+export const SCHEMA_VERSION = 9;
+export const STORAGE_KEY = "obsidian:config:v9";
 export const BACKUP_KEY = "obsidian:config:backup";
-export const LEGACY_KEYS = ["obsidian:config:v7", "obsidian:config:v6", "obsidian:config:v5", "obsidian:config:v4", "obsidian:config:v3"] as const;
+export const LEGACY_KEYS = ["obsidian:config:v8", "obsidian:config:v7", "obsidian:config:v6", "obsidian:config:v5", "obsidian:config:v4", "obsidian:config:v3"] as const;
 
 export interface Preset {
   bg: string;
@@ -52,7 +53,6 @@ export const ENUMS = {
   dockLayout: ["stacked", "inline", "left"],
   dockMode: ["floating", "integrated"],
   dockBackground: ["solid", "glass", "artwork", "clear"],
-  dockVolume: ["right", "transport", "hidden"],
   progressStyle: ["line", "thick", "pill", "edge"],
   radiusPreset: ["sharp", "subtle", "balanced", "soft", "round", "custom"],
   timeDisplay: ["total", "remaining"],
@@ -72,7 +72,7 @@ export const ENUMS = {
 
 export type ListLayout = (typeof ENUMS)["listLayout"][number];
 /** Pages Obsidian draws itself. A page that is switched off is Spotify's own. */
-export const PAGE_VIEWS = ["playlist", "liked", "album", "artist", "search", "browse"] as const;
+export const PAGE_VIEWS = ["playlist", "liked", "album", "artist", "search", "browse", "profile", "show"] as const;
 export type PageView = (typeof PAGE_VIEWS)[number];
 /** Groups under "All" on the search page, in the default order. */
 export const SEARCH_SECTIONS = ["tracks", "artists", "albums", "playlists", "shows", "episodes", "audiobooks", "users", "genres"] as const;
@@ -85,17 +85,6 @@ const flags = <K extends string>(keys: readonly K[], raw: unknown, d: Record<K, 
   Object.fromEntries(keys.map((k) => [k, typeof (raw as any)?.[k] === "boolean" ? (raw as any)[k] : d[k]])) as Record<K, boolean>;
 
 type E<K extends keyof typeof ENUMS> = (typeof ENUMS)[K][number];
-
-export interface Shortcuts {
-  palette: string;
-  settings: string;
-  cinematic: string;
-  history: string;
-  insights: string;
-  center: string;
-  focus: string;
-  shuffle: string;
-}
 
 export interface ShuffleWeights {
   randomness: number;
@@ -141,41 +130,42 @@ export function radiiFromRadius(v: number): Radii {
   return { panel: v, card: v, button: sm, artwork: sm, floating: Math.min(20, Math.round(v * 1.4)) };
 }
 
-/** Player controls that can be switched off. Previous, play and next always stay. */
-export const DOCK_ITEMS = ["like", "shuffle", "repeat", "time", "lyrics", "queue", "cinematic", "mini", "connect", "more"] as const;
-export type DockItem = (typeof DOCK_ITEMS)[number];
-export type DockItems = Record<DockItem, boolean>;
-const dockItems = (off: DockItem[] = []): DockItems => Object.fromEntries(DOCK_ITEMS.map((k) => [k, !off.includes(k)])) as DockItems;
 /** Everything a player preset decides. */
-export const DOCK_LOOK_KEYS = ["dockLayout", "dockMode", "dockHeight", "dockArtwork", "dockBackground", "dockOpacity", "dockRadius", "dockVolume", "dockItems", "progressStyle"] as const;
+export const DOCK_LOOK_KEYS = ["dockLayout", "dockMode", "dockHeight", "dockArtwork", "dockBackground", "dockOpacity", "dockRadius", "dockSlots", "dockExtra", "progressStyle"] as const;
 export type DockLook = Pick<Config, (typeof DOCK_LOOK_KEYS)[number]>;
+const slots = (left: string[], center: string[], right: string[]): DockSlots => ({ left, center, right });
+const TRANSPORT = DEFAULT_SLOTS.center, extra = (p: Partial<DockExtra> = {}): DockExtra => ({ ...DEFAULT_DOCK_EXTRA, ...p });
+const DOCK_BASE: DockLook = { dockLayout: "stacked", dockMode: "floating", dockHeight: 76, dockArtwork: 48, dockBackground: "solid", dockOpacity: 1, dockRadius: -1, dockSlots: DEFAULT_SLOTS, dockExtra: DEFAULT_DOCK_EXTRA, progressStyle: "line" };
 export const DOCK_PRESETS: Record<string, DockLook> = {
-  signature: { dockLayout: "stacked", dockMode: "floating", dockHeight: 76, dockArtwork: 48, dockBackground: "solid", dockOpacity: 1, dockRadius: -1, dockVolume: "right", dockItems: dockItems(), progressStyle: "line" },
-  slim: { dockLayout: "inline", dockMode: "floating", dockHeight: 56, dockArtwork: 38, dockBackground: "solid", dockOpacity: 1, dockRadius: -1, dockVolume: "right", dockItems: dockItems(["cinematic", "mini", "lyrics"]), progressStyle: "line" },
-  studio: { dockLayout: "left", dockMode: "floating", dockHeight: 88, dockArtwork: 64, dockBackground: "solid", dockOpacity: 1, dockRadius: -1, dockVolume: "transport", dockItems: dockItems(), progressStyle: "thick" },
-  edge: { dockLayout: "stacked", dockMode: "integrated", dockHeight: 64, dockArtwork: 44, dockBackground: "solid", dockOpacity: 1, dockRadius: 0, dockVolume: "right", dockItems: dockItems(["time"]), progressStyle: "edge" },
-  cover: { dockLayout: "stacked", dockMode: "floating", dockHeight: 92, dockArtwork: 72, dockBackground: "artwork", dockOpacity: 0.7, dockRadius: -1, dockVolume: "right", dockItems: dockItems(["mini"]), progressStyle: "pill" },
-  minimal: { dockLayout: "stacked", dockMode: "floating", dockHeight: 64, dockArtwork: 44, dockBackground: "clear", dockOpacity: 1, dockRadius: -1, dockVolume: "hidden", dockItems: dockItems(["shuffle", "repeat", "lyrics", "cinematic", "mini"]), progressStyle: "line" },
+  signature: DOCK_BASE,
+  slim: { ...DOCK_BASE, dockLayout: "inline", dockHeight: 56, dockArtwork: 38, dockSlots: slots(["cover", "info", "like", "add"], TRANSPORT, ["volume", "video", "queue", "connect", "more"]) },
+  studio: { ...DOCK_BASE, dockLayout: "left", dockHeight: 88, dockArtwork: 64, dockSlots: slots(["cover", "info", "like", "add"], [...TRANSPORT, "volume"], ["video", "lyrics", "queue", "cinematic", "mini", "connect", "more"]), progressStyle: "thick" },
+  edge: { ...DOCK_BASE, dockMode: "integrated", dockHeight: 64, dockArtwork: 44, dockRadius: 0, dockExtra: extra({ time: false }), progressStyle: "edge" },
+  cover: { ...DOCK_BASE, dockHeight: 92, dockArtwork: 72, dockBackground: "artwork", dockOpacity: 0.7, dockSlots: slots(["cover", "info", "like", "add"], TRANSPORT, ["volume", "video", "lyrics", "queue", "cinematic", "connect", "more"]), progressStyle: "pill" },
+  minimal: { ...DOCK_BASE, dockHeight: 64, dockArtwork: 44, dockBackground: "clear", dockSlots: slots(["cover", "info", "like"], ["prev", "play", "next"], ["queue", "connect", "more"]) },
+  controls: { ...DOCK_BASE, dockHeight: 84, dockSlots: slots(["cover", "info", "like"], ["shuffle", "back15", "prev", "play", "next", "fwd15", "repeat"], ["volume", "lyrics", "queue", "sleep", "connect", "more"]), dockExtra: extra({ buttons: 42, thumb: "always" }), progressStyle: "thick" },
+  analytic: { ...DOCK_BASE, dockHeight: 80, dockSlots: slots(["cover", "info", "like", "add", "details"], TRANSPORT, ["volume", "radio", "share", "queue", "connect", "more"]) },
+  theatre: { ...DOCK_BASE, dockHeight: 84, dockArtwork: 60, dockBackground: "glass", dockOpacity: 0.55, dockSlots: slots(["cover", "info", "like"], TRANSPORT, ["volume", "video", "lyrics", "cinematic", "connect", "more"]), dockExtra: extra({ accent: true }), progressStyle: "pill" },
 };
 export function validateDockLook(raw: unknown, fb: DockLook = DOCK_PRESETS.signature): DockLook {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const it = (o.dockItems && typeof o.dockItems === "object" ? o.dockItems : {}) as Record<string, unknown>;
+  const old = !o.dockSlots && (o.dockItems !== undefined || o.dockVolume !== undefined);
   return {
     dockLayout: pick(o.dockLayout, ENUMS.dockLayout, fb.dockLayout),
     dockMode: pick(o.dockMode, ENUMS.dockMode, fb.dockMode),
-    dockHeight: Math.round(clamp(o.dockHeight, 52, 104, fb.dockHeight)),
-    dockArtwork: Math.round(clamp(o.dockArtwork, 32, 88, fb.dockArtwork)),
+    dockHeight: Math.round(clamp(o.dockHeight, 52, 128, fb.dockHeight)),
+    dockArtwork: Math.round(clamp(o.dockArtwork, 32, 112, fb.dockArtwork)),
     dockBackground: pick(o.dockBackground, ENUMS.dockBackground, fb.dockBackground),
     dockOpacity: clamp(o.dockOpacity, 0.2, 1, fb.dockOpacity),
     dockRadius: Math.round(clamp(o.dockRadius, -1, 48, fb.dockRadius)),
-    dockVolume: pick(o.dockVolume, ENUMS.dockVolume, fb.dockVolume),
-    dockItems: Object.fromEntries(DOCK_ITEMS.map((k) => [k, bool(it[k], fb.dockItems[k])])) as DockItems,
+    dockSlots: old ? slotsFromItems(o.dockItems, o.dockVolume) : validateSlots(o.dockSlots, fb.dockSlots),
+    dockExtra: validateDockExtra(old ? { time: (o.dockItems as Record<string, unknown> | undefined)?.time !== false } : o.dockExtra, fb.dockExtra),
     progressStyle: pick(o.progressStyle, ENUMS.progressStyle, fb.progressStyle),
   };
 }
 /** Name of the player preset the configuration matches, or "" for an own arrangement. */
 export function matchingDockPreset(c: DockLook, custom: Record<string, DockLook> = {}): string {
-  const key = (l: DockLook) => JSON.stringify(DOCK_LOOK_KEYS.map((k) => (k === "dockItems" ? DOCK_ITEMS.map((i) => l.dockItems[i]) : l[k])));
+  const key = (l: DockLook) => JSON.stringify(DOCK_LOOK_KEYS.map((k) => l[k]));
   const want = key(c);
   return Object.entries({ ...DOCK_PRESETS, ...custom }).find(([, l]) => key(l) === want)?.[0] ?? "";
 }
@@ -192,6 +182,7 @@ export const CINE_ENUMS = {
   bg: ["amoled", "static", "gradient", "ambient", "blurred", "cover"],
   motion: ["none", "drift"],
   aspect: ["fill", "21:9", "16:9", "4:3"],
+  video: ["off", "frame", "fill"],
 } as const;
 type CE<K extends keyof typeof CINE_ENUMS> = (typeof CINE_ENUMS)[K][number];
 export interface CineLook {
@@ -200,12 +191,12 @@ export interface CineLook {
   controls: CE<"controls">; surface: CE<"surface">; surfaceOpacity: number; progress: CE<"progress">;
   bg: CE<"bg">; color: string; brightness: number; blur: number; contrast: number; motion: CE<"motion">;
   clock: boolean; clock12: boolean; clockSeconds: boolean; clockDate: boolean; clockSize: number;
-  idleSec: number; hideCursor: boolean; aspect: CE<"aspect">;
+  idleSec: number; hideCursor: boolean; aspect: CE<"aspect">; video: CE<"video">;
 }
 const CINE_BASE: CineLook = {
   art: "left", artSize: 420, lyrics: "side", meta: "art", artist: true, album: false, next: false, align: "left", font: 52, weight: 700, lineHeight: 1.35, inactive: 0.32,
   controls: "island", surface: "glass", surfaceOpacity: 0.35, progress: "controls", bg: "amoled", color: "#09090b", brightness: 0.5, blur: 48, contrast: 0.3, motion: "none",
-  clock: false, clock12: false, clockSeconds: false, clockDate: true, clockSize: 132, idleSec: 3, hideCursor: true, aspect: "fill",
+  clock: false, clock12: false, clockSeconds: false, clockDate: true, clockSize: 132, idleSec: 3, hideCursor: true, aspect: "fill", video: "frame",
 };
 export const CINE_PRESETS: Record<string, CineLook> = {
   album: { ...CINE_BASE, art: "center", artSize: 480, lyrics: "line", album: true, align: "center", font: 34, weight: 600, bg: "gradient" },
@@ -214,6 +205,10 @@ export const CINE_PRESETS: Record<string, CineLook> = {
   ambient: { ...CINE_BASE, art: "corner", artSize: 140, lyrics: "hidden", meta: "corner", controls: "hidden", progress: "hidden", bg: "blurred", blur: 72, motion: "drift", clock: true },
   immersive: { ...CINE_BASE, art: "hidden", lyrics: "side", meta: "corner", album: true, next: true, controls: "bar", surface: "transparent", bg: "cover", blur: 0, brightness: 0.7, contrast: 0.6, motion: "drift" },
   stage: { ...CINE_BASE },
+  video: { ...CINE_BASE, art: "hidden", lyrics: "hidden", meta: "corner", controls: "bar", surface: "transparent", bg: "amoled", video: "fill" },
+  videoLyrics: { ...CINE_BASE, art: "left", artSize: 720, lyrics: "side", font: 44, video: "frame" },
+  videoInfo: { ...CINE_BASE, art: "center", artSize: 720, lyrics: "hidden", align: "center", album: true, next: true, bg: "ambient", video: "frame" },
+  videoOnly: { ...CINE_BASE, art: "hidden", lyrics: "hidden", controls: "hidden", progress: "hidden", surface: "transparent", bg: "amoled", video: "fill" },
 };
 export function validateCine(raw: unknown, fb: CineLook = CINE_PRESETS.album): CineLook {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -224,7 +219,7 @@ export function validateCine(raw: unknown, fb: CineLook = CINE_PRESETS.album): C
     controls: e("controls"), surface: e("surface"), surfaceOpacity: clamp(o.surfaceOpacity, 0.05, 0.95, fb.surfaceOpacity), progress: e("progress"),
     bg: e("bg"), color: normalizeHex(o.color, fb.color), brightness: clamp(o.brightness, 0.15, 1, fb.brightness), blur: Math.round(clamp(o.blur, 0, 120, fb.blur)), contrast: clamp(o.contrast, 0, 0.9, fb.contrast), motion: e("motion"),
     clock: bool(o.clock, fb.clock), clock12: bool(o.clock12, fb.clock12), clockSeconds: bool(o.clockSeconds, fb.clockSeconds), clockDate: bool(o.clockDate, fb.clockDate), clockSize: Math.round(clamp(o.clockSize, 40, 280, fb.clockSize)),
-    idleSec: Math.round(clamp(o.idleSec, 0, 30, fb.idleSec)), hideCursor: bool(o.hideCursor, fb.hideCursor), aspect: e("aspect"),
+    idleSec: Math.round(clamp(o.idleSec, 0, 30, fb.idleSec)), hideCursor: bool(o.hideCursor, fb.hideCursor), aspect: e("aspect"), video: e("video"),
   };
 }
 export const sameCine = (a: CineLook, b: CineLook): boolean => (Object.keys(CINE_BASE) as (keyof CineLook)[]).every((k) => a[k] === b[k]);
@@ -313,8 +308,8 @@ export interface Config {
   dockOpacity: number;
   /** -1 follows the radius of floating surfaces. */
   dockRadius: number;
-  dockVolume: E<"dockVolume">;
-  dockItems: DockItems;
+  dockSlots: DockSlots;
+  dockExtra: DockExtra;
   dockCustomPresets: Record<string, DockLook>;
   dockHeight: number;
   dockArtwork: number;
@@ -363,20 +358,21 @@ export interface Config {
   scrollbarStyle: E<"scrollbarStyle">;
   performanceMode: E<"performanceMode">;
   profiling: boolean;
-  shortcuts: Shortcuts;
+  /** Shortcuts that differ from the defaults, per action. */
+  keys: KeyMap;
+  macros: Macro[];
+  palettePreview: boolean;
+  topbar: TopbarCfg;
+  islands: IslandsCfg;
+  lib: LibCfg;
+  video: VideoCfg;
+  /** Tokens and effects of the user's own themes; the nine base colours stay in customPresets. */
+  themeExtras: Record<string, ThemeExtra>;
+  themeFavourites: string[];
+  themeRules: ThemeRule[];
+  uiProfiles: Record<string, UiProfile>;
   unknown: Record<string, unknown>;
 }
-
-export const DEFAULT_SHORTCUTS: Shortcuts = {
-  palette: "Ctrl+K",
-  settings: "Alt+O",
-  cinematic: "Alt+L",
-  history: "Alt+H",
-  insights: "Alt+I",
-  center: "Alt+P",
-  focus: "Alt+F",
-  shuffle: "Alt+S",
-};
 
 export const DEFAULT_DASHBOARD_HEADER: DashboardHeaderConfig = {
   showGreeting: true,
@@ -388,6 +384,13 @@ export const DEFAULT_DASHBOARD_HEADER: DashboardHeaderConfig = {
   showEditButton: true,
   showAddButton: true,
   showResetButton: true,
+  hidden: false,
+  showName: true,
+  showMessage: true,
+  showStreak: true,
+  size: "m",
+  align: "left",
+  compact: false,
 };
 
 export const DEFAULT_WEIGHTS: ShuffleWeights = {
@@ -448,7 +451,7 @@ export const DEFAULT_CONFIG: Config = {
   artistHeader: "cinematic",
   albumHeader: "dynamic",
   playlistHeader: "dynamic",
-  pageViews: { playlist: true, liked: true, album: true, artist: true, search: true, browse: true },
+  pageViews: { playlist: true, liked: true, album: true, artist: true, search: true, browse: true, profile: true, show: true },
   listLayouts: { playlist: "classic", liked: "classic", album: "classic" },
   listColumns: { index: true, cover: true, artist: true, album: true, added: true, addedBy: false, year: false, playcount: true, plays: false, lastPlayed: false, like: true, duration: true },
   listDensity: "normal",
@@ -491,7 +494,17 @@ export const DEFAULT_CONFIG: Config = {
   scrollbarStyle: "thin",
   performanceMode: "balanced",
   profiling: false,
-  shortcuts: DEFAULT_SHORTCUTS,
+  keys: {},
+  macros: [],
+  palettePreview: true,
+  topbar: DEFAULT_TOPBAR,
+  islands: DEFAULT_ISLANDS,
+  lib: DEFAULT_LIB,
+  video: DEFAULT_VIDEO,
+  themeExtras: {},
+  themeFavourites: [],
+  themeRules: [],
+  uiProfiles: {},
   unknown: {},
 };
 
@@ -650,6 +663,20 @@ const MIGRATIONS: Record<number, (s: Record<string, unknown>) => Record<string, 
     o.schemaVersion = 8;
     return o;
   },
+  8: (s) => {
+    const o: Record<string, unknown> = { ...s };
+    // One shortcut per name became any number per action; only changed ones are carried over, so new defaults still reach everybody.
+    const was: Record<string, [string, string]> = { palette: ["palette.toggle", "Ctrl+K"], settings: ["open.settings", "Alt+O"], cinematic: ["cinematic.toggle", "Alt+L"], history: ["open.history", "Alt+H"], insights: ["open.insights", "Alt+I"], center: ["panel.show", "Alt+P"], focus: ["focus.toggle", "Alt+F"], shuffle: ["shuffle.preview", "Alt+S"] };
+    const sc = (o.shortcuts && typeof o.shortcuts === "object" ? o.shortcuts : {}) as Record<string, unknown>;
+    if (!o.keys) o.keys = Object.fromEntries(Object.entries(was).filter(([k, [, def]]) => typeof sc[k] === "string" && sc[k] !== def).map(([k, [id]]) => [id, sc[k] ? [String(sc[k])] : []]));
+    delete o.shortcuts;
+    // dockItems and dockVolume are read by validateDockLook
+    if (!o.dockSlots && (o.dockItems !== undefined || o.dockVolume !== undefined)) { o.dockSlots = slotsFromItems(o.dockItems, o.dockVolume); o.dockExtra = { time: (o.dockItems as Record<string, unknown> | undefined)?.time !== false }; }
+    delete o.dockItems;
+    delete o.dockVolume;
+    o.schemaVersion = 9;
+    return o;
+  },
 };
 
 export function migrate(raw: unknown): { data: Record<string, unknown>; from: number } {
@@ -695,13 +722,9 @@ export function validateConfig(raw: unknown): Config {
   const rev = Number(s.typographyRev) || 0;
   const restoreDefaultCascadia = rev < 2 && (s.fontFamily === "" || s.fontFamily === undefined) && s.fontEverywhere === false;
   const customPresets = validateCustomPresets(s.customPresets);
+  const lib = validateLib(s.lib);
   const names = [...Object.keys(BUILTIN_PRESETS), ...Object.keys(customPresets)];
   const w = (s.shuffleWeights && typeof s.shuffleWeights === "object" ? s.shuffleWeights : {}) as Record<string, unknown>;
-  const sc = (s.shortcuts && typeof s.shortcuts === "object" ? s.shortcuts : {}) as Record<string, unknown>;
-  const shortcuts = {} as Shortcuts;
-  for (const k of Object.keys(DEFAULT_SHORTCUTS) as (keyof Shortcuts)[]) {
-    shortcuts[k] = typeof sc[k] === "string" ? String(sc[k]).trim().slice(0, 32) : DEFAULT_SHORTCUTS[k];
-  }
   const profiles = Array.isArray(s.audioProfiles)
     ? (s.audioProfiles as unknown[])
         .filter((p): p is Record<string, unknown> => !!p && typeof p === "object")
@@ -732,7 +755,7 @@ export function validateConfig(raw: unknown): Config {
       const o = (s.radii && typeof s.radii === "object" ? s.radii : {}) as Record<string, unknown>;
       return { radiusPreset: preset, radii: Object.fromEntries(RADIUS_KEYS.map((k) => [k, Math.round(clamp(o[k], 0, 32, d.radii[k]))])) as unknown as Radii };
     })(),
-    panelGap: Math.round(clamp(s.panelGap, 0, 16, d.panelGap)),
+    panelGap: Math.round(clamp(s.panelGap, 0, 32, d.panelGap)),
     borders: bool(s.borders, d.borders),
     ambientArtwork: bool(s.ambientArtwork, d.ambientArtwork),
     typography: pick(s.typography, ENUMS.typography, d.typography),
@@ -761,15 +784,15 @@ export function validateConfig(raw: unknown): Config {
     sidebarSwap: bool(s.sidebarSwap, d.sidebarSwap),
     leftCollapsed: bool(s.leftCollapsed, d.leftCollapsed),
     rightCollapsed: bool(s.rightCollapsed, d.rightCollapsed),
-    leftWidth: Math.round(clamp(s.leftWidth, 220, 460, d.leftWidth)),
-    rightWidth: Math.round(clamp(s.rightWidth, 280, 480, d.rightWidth)),
+    leftWidth: Math.round(clamp(s.leftWidth, lib.min, lib.max, d.leftWidth)),
+    rightWidth: Math.round(clamp(s.rightWidth, 260, 640, d.rightWidth)),
     density: pick(s.density, ENUMS.density, d.density),
     gridGap: clamp(s.gridGap, 12, 24, d.gridGap),
     libraryMode: pick(s.libraryMode, ENUMS.libraryMode, d.libraryMode),
     libraryOwn: bool(s.libraryOwn, d.libraryOwn),
     libraryRail: bool(s.libraryRail, d.libraryRail),
     librarySort: pick(s.librarySort, ENUMS.librarySort, d.librarySort),
-    libraryArtwork: clamp(s.libraryArtwork, 32, 64, d.libraryArtwork),
+    libraryArtwork: clamp(s.libraryArtwork, 24, 96, d.libraryArtwork),
     hidePodcasts: bool(s.hidePodcasts, d.hidePodcasts),
     artistHeader: pick(s.artistHeader, ENUMS.headerStyle, d.artistHeader),
     albumHeader: pick(s.albumHeader, ENUMS.headerStyle, d.albumHeader),
@@ -860,6 +883,8 @@ export function validateConfig(raw: unknown): Config {
         showEditButton: bool(dh.showEditButton, DEFAULT_DASHBOARD_HEADER.showEditButton),
         showAddButton: bool(dh.showAddButton, DEFAULT_DASHBOARD_HEADER.showAddButton),
         showResetButton: bool(dh.showResetButton, DEFAULT_DASHBOARD_HEADER.showResetButton),
+        hidden: bool(dh.hidden, false), showName: bool(dh.showName, true), showMessage: bool(dh.showMessage, true), showStreak: bool(dh.showStreak, true), compact: bool(dh.compact, false),
+        size: pick(dh.size, ["s", "m", "l"] as const, "m"), align: pick(dh.align, ["left", "center", "right"] as const, "left"),
       };
     })(),
     insightsDefaultPeriod: pick(s.insightsDefaultPeriod, ENUMS.insightsDefaultPeriod, d.insightsDefaultPeriod),
@@ -869,7 +894,17 @@ export function validateConfig(raw: unknown): Config {
     scrollbarStyle: pick(s.scrollbarStyle, ENUMS.scrollbarStyle, d.scrollbarStyle),
     performanceMode: pick(s.performanceMode, ENUMS.performanceMode, d.performanceMode),
     profiling: bool(s.profiling, d.profiling),
-    shortcuts,
+    keys: validateKeys(s.keys),
+    macros: validateMacros(s.macros),
+    palettePreview: bool(s.palettePreview, d.palettePreview),
+    topbar: validateTopbar(s.topbar),
+    islands: validateIslands(s.islands),
+    lib,
+    video: validateVideo(s.video),
+    themeExtras: Object.fromEntries(Object.entries((s.themeExtras && typeof s.themeExtras === "object" ? s.themeExtras : {}) as Record<string, unknown>).filter(([k]) => k in customPresets).map(([k, v]) => [k, validateThemeExtra(v)])),
+    themeFavourites: Array.isArray(s.themeFavourites) ? [...new Set(s.themeFavourites as unknown[])].filter((k): k is string => typeof k === "string" && names.includes(k)) : [],
+    themeRules: validateRules(s.themeRules).filter((r) => !r.preset || names.includes(r.preset)),
+    uiProfiles: validateProfiles(s.uiProfiles, sanitizePresetName),
     unknown,
   };
 }
@@ -877,12 +912,16 @@ export function validateConfig(raw: unknown): Config {
 export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   presets: ["preset"],
   colors: ["accentOverride", "dynamicAccent", "ambientArtwork"],
-  shape: ["radiusPreset", "radii", "panelGap", "borders"],
+  shape: ["radiusPreset", "radii"],
+  islands: ["islands", "panelGap", "borders"],
+  topbar: ["topbar"],
+  video: ["video"],
+  palette: ["palettePreview"],
   typography: ["typography", "fontScale", "customFont", "fontEverywhere", "fontFamily", "fontCssUrl"],
   daynight: ["appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour"],
   panels: ["sidebarSwap", "leftCollapsed", "rightCollapsed", "leftWidth", "rightWidth", "sidebarFullHeight"],
   sidebar: ["sidebarSection"],
-  library: ["libraryOwn", "libraryRail", "librarySort", "libraryMode", "libraryArtwork", "hidePodcasts", "density"],
+  library: ["libraryOwn", "libraryRail", "librarySort", "libraryMode", "libraryArtwork", "hidePodcasts", "density", "lib"],
   pages: ["pageViews"],
   lists: ["listLayouts", "listColumns", "listDensity"],
   headers: ["artistHeader", "albumHeader", "playlistHeader"],
@@ -897,7 +936,7 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   performance: ["performanceMode", "profiling"],
   accessibility: ["textContrast", "focusRing", "scrollbarStyle"],
   language: ["language"],
-  shortcuts: ["shortcuts"],
+  shortcuts: ["keys", "macros"],
   focus: ["focusHide", "focusTimer", "focusLength", "focusBreak", "focusDim"],
 };
 
@@ -926,3 +965,10 @@ export function effectivePresetName(cfg: Config, hour: number, prefersLight: boo
   if (cfg.appearanceMode === "system" && prefersLight !== null) return prefersLight ? cfg.dayPreset : cfg.nightPreset;
   return cfg.preset;
 }
+
+/** Settings an interface profile carries, copied out of the running configuration. */
+export function captureProfile(cfg: Config, parts: ProfilePart[]): UiProfile {
+  return { parts, data: vClone(Object.fromEntries(parts.flatMap((p) => PROFILE_PARTS[p]).map((k) => [k, (cfg as unknown as Record<string, unknown>)[k]]))) };
+}
+/** Everything the profile does not carry stays as it is; the values pass the same checks as an import. */
+export const applyProfile = (cfg: Config, p: UiProfile): Config => validateConfig({ ...cfg, ...vClone(p.data) });

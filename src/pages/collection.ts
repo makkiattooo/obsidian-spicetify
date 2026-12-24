@@ -11,6 +11,7 @@ import { DEFAULT_SORT, FLAGS, duplicateIndexes, NO_FILTER, filterRows, fold, isF
 import { TrackList, type ListOptions } from "./list.ts";
 import { change, editDetails, openRowMenu, setSaved } from "./actions.ts";
 import { expandable, pageLink } from "./cards.ts";
+import { downloadButton } from "../downloads/view.ts";
 import type { PageContext } from "./view.ts";
 
 /** How each page was last sorted, until Spotify is closed. */
@@ -124,6 +125,7 @@ export function mountCollection(ctx: PageContext): void {
     const on = !data.saved;
     void change(ctx, () => (kind === "playlist" ? (on ? P().RootlistAPI.add([uri], { before: "start" }) : P().RootlistAPI.remove([{ uri }])) : P().LibraryAPI[on ? "add" : "remove"]({ uris: [uri] })), t(on ? "page.saved" : "page.unsaved"));
   } }, icon("favorite", { size: 24 }));
+  const dlBtn = downloadButton(ctx, uri, scope);
   const search = h("input", { type: "search", class: "ob-input ob-page-find", placeholder: t("page.find"), "aria-label": t("page.find"), onInput: () => setFilter({ text: search.value }) });
   search.addEventListener("keydown", (e) => { if (e.key === "Escape" && search.value) { e.stopPropagation(); search.value = ""; setFilter({ text: "" }); } else if (e.key === "ArrowDown" && shown.length) { e.preventDefault(); list.reveal(0); } });
   const count = h("span", { class: "ob-page-count", role: "status" });
@@ -138,7 +140,7 @@ export function mountCollection(ctx: PageContext): void {
     replace(bar,
       playBtn,
       IconButton("shuffle", t("page.shufflePlay"), () => void play(null, true), { size: 24, className: "ob-page-ic" }),
-      data && data.saved !== null && !data.own ? saveBtn : null,
+      data && data.saved !== null && !data.own ? saveBtn : null, dlBtn,
       IconButton("more", t("dock_overflow"), () => {}, { size: 24, className: "ob-page-ic ob-page-more" }),
       h("span", { class: "ob-page-gap" }), count, search,
       Select(sort.key, sortOptions(), t("sort.by"), (k) => setSort(k === "custom" ? DEFAULT_SORT : { key: k, desc: startsDesc(k) })),

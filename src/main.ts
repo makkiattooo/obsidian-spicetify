@@ -5,7 +5,19 @@
  */
 import { nextFrame } from "./core/dom.ts";
 import { Scope } from "./core/lifecycle.ts";
-import { matches } from "./core/keys.ts";
+import { ActionRegistry, KeyService, type ActionContext } from "./core/actions.ts";
+import { registerCatalog } from "./core/catalog.ts";
+import { Tooltips, closeLayers, setShortcutSource, topLayer } from "./components/layer.ts";
+import { confirmDialog } from "./components/ui.ts";
+import { ClientServices } from "./platform/client.ts";
+import { VideoService } from "./playback/video.ts";
+import { openDevicePanel } from "./playback/devices.ts";
+import { Topbar } from "./navigation/topbar.ts";
+import { openAccountMenu, openFriends, openNotifications, type PeopleDeps } from "./navigation/account.ts";
+import { pickPlaylist } from "./pages/actions.ts";
+import { openDetails } from "./playback/details.ts";
+import { mountDownloads } from "./downloads/view.ts";
+import { openProfiles } from "./settings/studio.ts";
 import { counters } from "./core/lifecycle.ts";
 import { detectLocale, locale, setLocale, t } from "./i18n/index.ts";
 import { q } from "./platform/selectors.ts";
@@ -22,6 +34,7 @@ import { FocusMode } from "./playback/focusMode.ts";
 import { ChromeController, type WorkspaceId } from "./navigation/chrome.ts";
 import { LibraryTabs } from "./navigation/libTabs.ts";
 import { TitlebarGuard } from "./navigation/titlebar.ts";
+import { WindowControls } from "./navigation/windowControls.ts";
 import { ToastDock } from "./navigation/toasts.ts";
 import { ObsidianSidebar } from "./navigation/sidebar.ts";
 import { MiniPlayer } from "./miniplayer/mini.ts";
@@ -29,7 +42,7 @@ import { PlaybackDock } from "./playback/dock.ts";
 import { PlaybackCenter, type CenterTab } from "./queue/center.ts";
 import { CinematicView } from "./cinematic/cinematic.ts";
 import { CommandPalette } from "./navigation/palette.ts";
-import { mountSettingsWorkspace } from "./settings/workspace.ts";
+import { SETTINGS_GROUPS, mountSettingsWorkspace } from "./settings/workspace.ts";
 import { mountInsightsWorkspace } from "./insights/workspace.ts";
 import { ObsidianHome } from "./dashboard/home.ts";
 import { SearchBox } from "./navigation/searchBox.ts";
@@ -39,7 +52,7 @@ import { openPlaylistIntelligenceModal, openShufflePreviewModal } from "./playli
 import { buildSanitizedReport } from "./diagnostics/view.ts";
 
 /** Settings that never change a CSS variable or attribute: saving them must not touch the theme. */
-const NOT_VISUAL = new Set<string>(["pins", "dashboardLayouts", "activeLayoutId", "dashboardHeader", "homePersonalization", "homeUiRev", "sidebarSection", "audioProfiles", "shortcuts", "historyEnabled", "historyRetentionDays", "shuffleMode", "shuffleWeights", "profiling", "insightsDefaultPeriod", "timeDisplay", "artworkClickAction", "language"]);
+const NOT_VISUAL = new Set<string>(["pins", "dashboardLayouts", "activeLayoutId", "dashboardHeader", "homePersonalization", "homeUiRev", "sidebarSection", "audioProfiles", "keys", "macros", "palettePreview", "topbar", "uiProfiles", "video", "historyEnabled", "historyRetentionDays", "shuffleMode", "shuffleWeights", "profiling", "insightsDefaultPeriod", "timeDisplay", "artworkClickAction", "language"]);
 
 export type LifecycleState = "idle" | "preparing" | "initializing" | "ready" | "disposing" | "failed";
 
@@ -74,7 +87,14 @@ export class ObsidianApp {
   readonly focus: FocusMode;
   readonly chrome: ChromeController;
   readonly titlebar = new TitlebarGuard();
+  readonly windowControls: WindowControls;
   readonly toasts = new ToastDock();
+  readonly actions = new ActionRegistry();
+  readonly video = new VideoService();
+  readonly tips = new Tooltips();
+  readonly keys: KeyService;
+  readonly client: ClientServices;
+  readonly topbar: Topbar;
   readonly sidebar: ObsidianSidebar;
   mini!: MiniPlayer;
   readonly libTabs = new LibraryTabs();
@@ -130,7 +150,12 @@ export class ObsidianApp {
     this.history = new HistoryService(this.platform, this.store, opts.db);
     this.timer = new SleepTimer(this.platform);
     this.focus = new FocusMode(this.store, this.platform);
-    this.cinematic = new CinematicView(this.platform, this.store);
+    this.cinematic = new CinematicView(this.platform, this.store, this.video);
+    this.client = new ClientServices(this.platform);
+    this.keys = new KeyService({ registry: this.actions, keys: () => this.store.get().keys, contexts: () => this.contexts(), blocked: () => !!topLayer() || (!!document.querySelector('[aria-modal="true"]') && !this.palette.isOpen && !this.cinematic.isOpen), pending: () => undefined });
+    this.windowControls = new WindowControls(this.store, () => this.titlebar.measureCaption());
+    this.titlebar.caption = () => this.windowControls.width;
+    this.topbar = new Topbar({ store: this.store, registry: this.actions, keys: this.keys, client: this.client, customize: () => this.openWorkspace("settings", "topbar") });
 
     this.sidebar = new ObsidianSidebar({
       platform: this.platform, history: this.history, store: this.store,
@@ -149,42 +174,20 @@ export class ObsidianApp {
       openPalette: () => this.palette.open(),
       openCinematic: () => this.cinematic.open(),
       openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
+      ownBar: () => this.store.get().topbar.own,
     });
 
     this.center = new PlaybackCenter(this.platform, this.store, this.history, this.layout, {
       openCinematic: () => this.cinematic.open(),
       openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
-    });
+    }, this.video, this.client);
 
     this.mini = new MiniPlayer(this.platform);
-    this.dock = new PlaybackDock(this.platform, this.store, this.timer, {
-      toggleMini: () => { void this.mini.toggle(); },
-      openCinematic: () => this.cinematic.open(),
-      toggleCenter: (tab) => this.center.openTab(tab),
-      openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
-      openSleepSettings: () => this.openWorkspace("settings", "sleep"),
-      toggleFocus: () => this.focus.toggle(),
-    });
-
-    this.palette = new CommandPalette({
-      store: this.store,
-      platform: this.platform,
-      history: this.history,
-      layout: this.layout,
-      openSettings: (cat) => this.openWorkspace("settings", cat),
-      openHistory: () => this.openWorkspace("history"),
-      openInsights: () => this.openWorkspace("insights"),
-      toggleMini: () => { void this.mini.toggle(); },
-      editHome: () => { this.closeWorkspace(); this.home.openEditor(); },
-      openCinematic: () => this.cinematic.open(),
-      toggleCenter: () => this.center.openTab(),
-      toggleFocus: () => this.focus.toggle(),
-      openPlaylistIntel: () => openPlaylistIntelligenceModal(this.platform, this.store, this.history),
-      openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
-    });
+    this.dock = new PlaybackDock(this.platform, this.store, this.timer, { registry: this.actions, keys: this.keys, video: this.video, openSleepSettings: () => this.openWorkspace("settings", "sleep"), customize: () => this.openWorkspace("settings", "dock") });
+    this.palette = new CommandPalette({ store: this.store, client: this.client, platform: this.platform, history: this.history, registry: this.actions, keys: this.keys, settings: () => SETTINGS_GROUPS.map((g) => ({ cat: g, label: this.groupName(g) })), openSettings: (cat) => this.openWorkspace("settings", cat) });
 
     this.searchDeps = {
-      platform: this.platform, store: this.store,
+      platform: this.platform, store: this.store, client: this.client,
       actions: () => [
         { label: t("page.liked"), icon: "favorite", run: () => this.platform.navigate("/collection/tracks") },
         { label: t("sb.insights"), icon: "insights", run: () => this.openWorkspace("insights") },
@@ -194,7 +197,7 @@ export class ObsidianApp {
         { label: t("nav_palette"), icon: "palette", run: () => this.palette.open() },
       ],
     };
-    this.pages = new PageHost({ platform: this.platform, store: this.store, history: this.history, openSettings: (cat) => this.openWorkspace("settings", cat) });
+    this.pages = new PageHost({ platform: this.platform, store: this.store, history: this.history, client: this.client, openSettings: (cat) => this.openWorkspace("settings", cat), openInsights: () => this.openWorkspace("insights") });
 
     this.home = new ObsidianHome({
       platform: this.platform,
@@ -205,6 +208,57 @@ export class ObsidianApp {
       openInsights: () => this.openWorkspace("insights"),
       openCinematic: () => this.cinematic.open(),
       openSettings: (cat) => this.openWorkspace("settings", cat),
+      video: this.video, client: this.client, openDownloads: () => this.openWorkspace("downloads"),
+    });
+    this.wireActions();
+  }
+
+  /** Tells the theme where the user is, for the rules that depend on it. */
+  private themeContext(): void {
+    const r = this.platform.route().split("/").filter(Boolean).find((x) => !/^intl-/.test(x)) ?? "home", s = this.platform.snapshot();
+    this.theme.setContext({ view: this.cinematic.isOpen ? "cinematic" : this.focus.isActive ? "focus" : this.activeWs ?? (r === "collection" ? "playlist" : r), playing: !!s.track && !s.isPaused }, this.store.get());
+  }
+
+  private groupName(g: string): string { return t(`set.grp.${g}`); }
+
+  /** Where the user is, for shortcuts that only work there. */
+  private contexts(): ReadonlySet<ActionContext> {
+    const on = new Set<ActionContext>(["app"]), at = document.activeElement, route = this.platform.route();
+    if (this.cinematic.isOpen) on.add("cinematic");
+    if (this.video.get().surface) on.add("video");
+    if (at?.closest(".ob-lib")) on.add("library");
+    if (at?.closest(".ob-dock")) on.add("player");
+    if (this.activeWs) { if (this.activeWs === "insights") on.add("insights"); }
+    else if (route === "/") on.add("home");
+    else if (route.startsWith("/search")) on.add("search");
+    else if (/^\/(playlist|album|artist|collection)\//.test(route)) on.add("page");
+    return on;
+  }
+
+  private wireActions(): void {
+    const anchor = (from?: HTMLElement) => (from?.isConnected ? from : document.querySelector<HTMLElement>('.ob-top [data-item="more"]') ?? document.body);
+    const people: PeopleDeps = { platform: this.platform, store: this.store, client: this.client, registry: this.actions, keys: this.keys, onSeen: () => this.topbar.setNews(false) };
+    const track = () => this.platform.snapshot().track;
+    setShortcutSource((ref) => this.keys.hint(ref));
+    registerCatalog(this.actions, {
+      platform: this.platform, store: this.store, video: this.video, layout: this.layout, timer: this.timer, focus: this.focus,
+      workspace: (id, cat) => (cat ? this.openWorkspace(id, cat) : this.toggleWorkspace(id)), workspaceOpen: () => this.activeWs,
+      palette: () => this.palette.toggle(), cinematic: { toggle: () => this.cinematic.toggle(), isOpen: () => this.cinematic.isOpen },
+      center: (tab) => this.center.openTab(tab), mini: () => { void this.mini.toggle(); }, devices: (f) => openDevicePanel(anchor(f), this.platform.devices),
+      shufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history), playlistIntel: () => openPlaylistIntelligenceModal(this.platform, this.store, this.history),
+      addToPlaylist: (f) => { const x = track(); if (x) pickPlaylist(anchor(f), { platform: this.platform, store: this.store }, [x.uri]); },
+      details: (f) => { const x = track(); if (x) openDetails(anchor(f), { platform: this.platform, store: this.store, history: this.history, client: this.client, video: this.video }, x); },
+      home: { edit: () => { this.closeWorkspace(); this.home.openEditor(); }, preset: (id) => this.home.applyPreset(id as never), layout: (id) => { this.store.update({ activeLayoutId: id }); }, add: (type) => this.home.addModule(type), types: () => this.home.moduleTypes() },
+      open: {
+        account: (f) => void openAccountMenu(anchor(f), people), notifications: (f) => openNotifications(anchor(f), people), friends: (f) => openFriends(anchor(f), people),
+        downloads: () => this.toggleWorkspace("downloads"), studio: () => this.openWorkspace("settings", "studio"), spotify: () => this.openWorkspace("settings", "spAudio"),
+        profiles: (f) => openProfiles(anchor(f), { get: () => this.store.get(), save: (p) => this.store.update(p), registry: this.actions, notify: (m, bad) => this.platform.notify(m, bad) }, () => this.openWorkspace("settings", "profiles")),
+      },
+      downloadCurrent: () => { const u = track()?.albumUri; if (u) void this.client[this.client.offline(u) === "no" ? "download" : "undownload"](u); }, canDownloadCurrent: () => { const u = track()?.albumUri; return !!u && this.client.canDownload(u); },
+      privateSession: { get: () => this.client.privateSession(), toggle: () => void this.client.setPrivate(!this.client.privateSession()) },
+      logout: () => void confirmDialog(t("acc.logout"), t("acc.logoutAsk"), true).then((ok) => { if (ok) this.client.logout(); }),
+      settingsSections: () => SETTINGS_GROUPS.map((g) => ({ value: g, label: this.groupName(g) })),
+      focusSearch: () => { document.querySelector<HTMLElement>(".ob-search-in")?.focus(); },
     });
   }
 
@@ -297,7 +351,7 @@ export class ObsidianApp {
       this.theme.setSystemLight(mq.matches);
       const onMq = (e: MediaQueryListEvent) => {
         this.theme.setSystemLight(e.matches);
-        if (this.store.get().appearanceMode === "system") this.theme.apply(this.store.get());
+        if (this.store.get().appearanceMode === "system" || this.store.get().themeRules.some((r) => r.on && r.when === "system")) this.theme.apply(this.store.get());
       };
       mq.addEventListener?.("change", onMq);
       this.scope.add(() => mq.removeEventListener?.("change", onMq));
@@ -312,7 +366,9 @@ export class ObsidianApp {
     setRoute(this.platform.route());
     this.scope.add(this.platform.events.on("route", setRoute));
     this.bootModule("chrome", () => this.chrome.init());
+    this.bootModule("video", () => { this.video.init(); this.scope.add(this.video.events.on("failed", () => this.platform.notify(t("video.failed"), true))); });
     this.bootModule("dock", () => this.dock.init());
+    this.bootModule("keys", () => this.keys.init());
 
     // Phase 2 (cooperative, cancellable slices): split non-critical modules across frames
     // so initial paint & Marketplace theme switching never block the main thread in one long task.
@@ -320,13 +376,17 @@ export class ObsidianApp {
       () => {
         this.bootModule("history", () => this.history.init());
         this.bootModule("pages", () => this.pages.init());
+        this.bootModule("client", () => this.client.init());
+        this.bootModule("topbar", () => this.topbar.init());
+        this.bootModule("tips", () => this.tips.init());
         this.bootModule("titlebar", () => this.titlebar.init());
+        this.bootModule("windowControls", () => this.windowControls.init());
         this.bootModule("toasts", () => this.toasts.init());
       },
       () => {
         this.bootModule("sidebar", () => this.sidebar.init());
         this.bootModule("searchbox", () => { this.searchBox = new SearchBox(this.searchDeps); this.searchBox.init(); });
-        this.bootModule("library", () => { this.library = new LibraryPanel({ platform: this.platform, store: this.store }); this.library.init(); });
+        this.bootModule("library", () => { this.library = new LibraryPanel({ platform: this.platform, store: this.store, client: this.client, history: this.history, rail: () => this.layout.railNow() }); this.library.init(); });
         this.bootModule("libtabs", () => this.libTabs.init());
       },
       () => {
@@ -368,10 +428,12 @@ export class ObsidianApp {
     this.watchMarketplaceTeardown();
 
     this.scope.add(this.store.events.on("change", ({ next, keys }) => {
+      if (keys.includes("keys")) this.keys.refresh();
+      if (keys.includes("topbar")) this.chrome.refreshLabels();
       if (keys.includes("language")) this.applyLocale(next.language);
       if (keys.includes("profiling")) this.profiler.setEnabled(next.profiling);
       if (keys.some((k) => !NOT_VISUAL.has(k))) this.profiler.measure("theme.apply", () => this.theme.apply(next));
-      if (keys.some((k) => ["preset", "dynamicAccent", "ambientArtwork", "cine", "performanceMode"].includes(k))) syncColor(this.platform.snapshot().track?.image);
+      if (keys.some((k) => ["preset", "dynamicAccent", "ambientArtwork", "cine", "performanceMode", "themeRules", "themeExtras"].includes(k))) syncColor(this.platform.snapshot().track?.image);
     }));
 
     this.watchSpotifyLocale();
@@ -393,33 +455,22 @@ export class ObsidianApp {
       this.theme.extractArtworkColor(img ?? "", this.store.get(), () => this.theme.apply(this.store.get()));
     };
     this.scope.add(this.platform.events.on("song", (s) => syncColor(s.track?.image)));
+    this.scope.add(this.platform.events.on("playpause", () => this.themeContext()));
+    this.scope.add(this.platform.events.on("route", () => this.themeContext()));
+    if (typeof MutationObserver !== "undefined") { const mo = new MutationObserver(() => this.themeContext()); mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); this.scope.add(() => mo.disconnect()); }
+    this.themeContext();
     syncColor(this.platform.snapshot().track?.image);
 
     this.scope.interval(() => {
-      if (this.store.get().appearanceMode === "daynight") this.theme.apply(this.store.get());
+      if (this.store.get().appearanceMode === "daynight" || this.store.get().themeRules.some((r) => r.on && r.when === "hours")) this.theme.apply(this.store.get());
     }, 60_000);
 
     this.scope.on(document, "keydown", (e) => {
       if (e.key === "Escape") {
         if (this.palette.isOpen) return this.palette.close();
-        if (this.cinematic.isOpen) return this.cinematic.close();
+        if (this.cinematic.isOpen) return; // it has its own steps: editor, quick settings, then the view
         if (this.activeWs) return this.closeWorkspace();
       }
-      if (document.querySelector('[aria-modal="true"]') && !this.palette.isOpen && !this.cinematic.isOpen) return; // a dialog owns the keyboard
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName || "";
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
-
-      const sc = this.store.get().shortcuts;
-      if (e.repeat) return;
-      if (matches(e, sc.palette)) { e.preventDefault(); this.palette.toggle(); }
-      else if (matches(e, sc.settings)) { e.preventDefault(); this.toggleWorkspace("settings"); }
-      else if (matches(e, sc.cinematic)) { e.preventDefault(); this.cinematic.toggle(); }
-      else if (matches(e, sc.history)) { e.preventDefault(); this.toggleWorkspace("history"); }
-      else if (matches(e, sc.insights)) { e.preventDefault(); this.toggleWorkspace("insights"); }
-      else if (matches(e, sc.center)) { e.preventDefault(); this.center.openTab(); }
-      else if (matches(e, sc.focus)) { e.preventDefault(); this.focus.toggle(); }
-      else if (matches(e, sc.shuffle)) { e.preventDefault(); openShufflePreviewModal(this.platform, this.store, this.history); }
     });
 
     if (typeof window !== "undefined") {
@@ -458,6 +509,7 @@ export class ObsidianApp {
     this.activeWs = id;
     this.home.setCovered(true);
     this.sidebar.notifyWorkspace();
+    this.themeContext();
     let ws: { el: HTMLElement; dispose(): void } | null = null;
     this.profiler.measure(`open.${id}`, () => {
       if (id === "settings") {
@@ -469,11 +521,17 @@ export class ObsidianApp {
           profiler: this.profiler,
           timer: this.timer,
           layout: this.layout,
+          registry: this.actions,
+          keys: this.keys,
+          client: this.client,
+          openDownloads: () => this.openWorkspace("downloads"),
           initialCategory: category,
           onClose: () => this.closeWorkspace(),
           openHistory: () => this.openWorkspace("history"),
           openShufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history),
         });
+      } else if (id === "downloads") {
+        ws = mountDownloads(host, { platform: this.platform, store: this.store, client: this.client, onClose: () => this.closeWorkspace(), openSettings: (cat) => this.openWorkspace("settings", cat) });
       } else {
         ws = mountInsightsWorkspace(host, {
           history: this.history,
@@ -497,6 +555,7 @@ export class ObsidianApp {
     this.activeWs = null;
     this.home.setCovered(false);
     this.sidebar.notifyWorkspace();
+    this.themeContext();
   }
 
   openCenterTab(tab?: CenterTab): void {
@@ -509,6 +568,7 @@ export class ObsidianApp {
     return {
       ...report,
       titlebar: this.titlebar.report(),
+      windowControls: this.windowControls.report(),
       layout: { ...this.layout.measure(), expected: { left: g.leftWidth, main: g.mainWidth, right: g.rightWidth } },
       queue: (() => {
         const m = this.platform.queue().model;
@@ -524,6 +584,7 @@ export class ObsidianApp {
     setLocale(detectLocale(language, this.platform.spotifyLocale(), nav));
     if (locale() === before) return;
     this.chrome.refreshLabels();
+    this.topbar.sync();
     this.dock.refreshLabels();
     this.center.refreshLabels();
     this.home.syncRoute();
@@ -554,10 +615,11 @@ export class ObsidianApp {
     this.setState("disposing");
     // One broken module must never leave the rest of Obsidian behind in Spotify's DOM.
     const parts: [string, () => void][] = [
+      ["layers", () => closeLayers()],
       ["workspace", () => this.closeWorkspace()],
       ...([
-        ["pages", this.pages], ["library", this.library], ["searchbox", this.searchBox], ["home", this.home], ["palette", this.palette], ["cinematic", this.cinematic], ["center", this.center], ["mini", this.mini], ["dock", this.dock],
-        ["libtabs", this.libTabs], ["titlebar", this.titlebar], ["toasts", this.toasts], ["sidebar", this.sidebar], ["chrome", this.chrome], ["layout", this.layout],
+        ["pages", this.pages], ["library", this.library], ["searchbox", this.searchBox], ["home", this.home], ["palette", this.palette], ["cinematic", this.cinematic], ["center", this.center], ["keys", this.keys], ["tips", this.tips], ["topbar", this.topbar], ["video", this.video], ["client", this.client], ["mini", this.mini], ["dock", this.dock],
+        ["libtabs", this.libTabs], ["windowControls", this.windowControls], ["titlebar", this.titlebar], ["toasts", this.toasts], ["sidebar", this.sidebar], ["chrome", this.chrome], ["layout", this.layout],
         ["focus", this.focus], ["timer", this.timer], ["history", this.history],
       ] as [string, { dispose(): void }][]).filter(([, m]) => m).map(([n, m]) => [n, () => m.dispose()] as [string, () => void]),
       ["platform", () => this.platform.disconnect()],

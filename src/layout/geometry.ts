@@ -12,7 +12,7 @@ export const LAYOUT_BOUNDS = {
   LEFT_MAXIMIZED: 520,
   RIGHT_MIN: 280,
   RIGHT_DEFAULT: 340,
-  RIGHT_MAX: 480,
+  RIGHT_MAX: 640,
   RIGHT_MAXIMIZED: 560,
   MIN_MAIN: 440,
   ICON_ONLY: 72,
@@ -31,6 +31,13 @@ export interface LayoutInput {
   rightWidth: number;
   /** Spotify's native "collapsed library" (icon-only rail): the track shrinks to ICON_ONLY. */
   leftIconOnly?: boolean;
+  /** Limits of the library chosen by the user. */
+  leftMin?: number;
+  leftMax?: number;
+  /** Space beside the main view (0 when the panels are joined) and to the window edge. */
+  gapLeft?: number;
+  gapRight?: number;
+  outer?: number;
 }
 
 export interface LayoutGeometry {
@@ -57,8 +64,9 @@ const clampNum = (v: number, min: number, max: number) => Math.max(min, Math.min
 
 export function computeLayoutGeometry(input: LayoutInput): LayoutGeometry {
   const vw = Math.max(360, Math.round(input.viewportWidth));
-  const usable = Math.max(320, vw - LAYOUT_BOUNDS.OUTER_PAD * 2);
-  const gap = LAYOUT_BOUNDS.PANEL_GAP;
+  const outer = input.outer ?? LAYOUT_BOUNDS.OUTER_PAD, gl = input.gapLeft ?? LAYOUT_BOUNDS.PANEL_GAP, gr = input.gapRight ?? LAYOUT_BOUNDS.PANEL_GAP;
+  const leftMin = input.leftMin ?? LAYOUT_BOUNDS.LEFT_MIN, leftMax = input.leftMax ?? LAYOUT_BOUNDS.LEFT_MAX;
+  const usable = Math.max(320, vw - outer * 2);
 
   let leftState: PanelState = input.leftState;
   let rightState: PanelState = input.rightState;
@@ -69,7 +77,7 @@ export function computeLayoutGeometry(input: LayoutInput): LayoutGeometry {
     leftState === "collapsed" ? 0 :
     input.leftIconOnly && leftState === "expanded" ? LAYOUT_BOUNDS.ICON_ONLY :
     leftState === "maximized" ? Math.min(LAYOUT_BOUNDS.LEFT_MAXIMIZED, Math.floor(usable * 0.42)) :
-    clampNum(input.leftWidth, LAYOUT_BOUNDS.LEFT_MIN, LAYOUT_BOUNDS.LEFT_MAX);
+    clampNum(input.leftWidth, leftMin, leftMax);
 
   const desiredRight = () =>
     rightState === "collapsed" ? 0 :
@@ -79,7 +87,7 @@ export function computeLayoutGeometry(input: LayoutInput): LayoutGeometry {
   let lw = desiredLeft();
   let rw = desiredRight();
 
-  const totalGaps = () => (lw > 0 ? gap : 0) + (rw > 0 ? gap : 0);
+  const totalGaps = () => (lw > 0 ? gl : 0) + (rw > 0 ? gr : 0);
 
   // Continuous constraint solver: shrink expanded sidebars down to their min widths first,
   // then auto-collapse right, then left, so mainWidth ALWAYS stays >= MIN_MAIN (when viewport allows).
@@ -89,7 +97,7 @@ export function computeLayoutGeometry(input: LayoutInput): LayoutGeometry {
     const shrinkR = rw > 0 ? Math.min(deficit, Math.max(0, rw - LAYOUT_BOUNDS.RIGHT_MIN)) : 0;
     rw -= shrinkR;
     const rem1 = deficit - shrinkR;
-    const shrinkL = lw > 0 && !input.leftIconOnly ? Math.min(rem1, Math.max(0, lw - LAYOUT_BOUNDS.LEFT_MIN)) : 0;
+    const shrinkL = lw > 0 && !input.leftIconOnly ? Math.min(rem1, Math.max(0, lw - leftMin)) : 0;
     lw -= shrinkL;
     mainW = usable - lw - rw - totalGaps();
   }
@@ -108,8 +116,8 @@ export function computeLayoutGeometry(input: LayoutInput): LayoutGeometry {
     mainW = usable - lw - rw - totalGaps();
   }
 
-  const leftGap = lw > 0 ? gap : 0;
-  const rightGap = rw > 0 ? gap : 0;
+  const leftGap = lw > 0 ? gl : 0;
+  const rightGap = rw > 0 ? gr : 0;
 
   // Compute physical left-to-right rects (respecting swap)
   const firstW = input.swap ? rw : lw;
@@ -117,7 +125,7 @@ export function computeLayoutGeometry(input: LayoutInput): LayoutGeometry {
   const lastW = input.swap ? lw : rw;
   const lastGap = input.swap ? leftGap : rightGap;
 
-  const x0 = LAYOUT_BOUNDS.OUTER_PAD;
+  const x0 = outer;
   const firstRect = { x: x0, w: firstW };
   const mainRect = { x: x0 + firstW + firstGap, w: mainW };
   const lastRect = { x: mainRect.x + mainW + lastGap, w: lastW };

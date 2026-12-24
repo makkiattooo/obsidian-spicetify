@@ -1,6 +1,6 @@
 # Contributing to Obsidian
 
-Thanks for helping with the public beta.
+Thanks for helping with Obsidian.
 
 ## Bug reports
 

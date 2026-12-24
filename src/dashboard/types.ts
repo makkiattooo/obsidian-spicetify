@@ -1,6 +1,8 @@
 /**
  * Obsidian Home — Modular Dashboard Engine types.
  */
+import type { VideoService } from "../playback/video.ts";
+import type { ClientServices } from "../platform/client.ts";
 import type { Disposer } from "../core/lifecycle.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
 import type { ConfigStore } from "../state/store.ts";
@@ -68,6 +70,14 @@ export interface DashboardHeaderConfig {
   showEditButton: boolean;
   showAddButton: boolean;
   showResetButton: boolean;
+  /** No greeting row at all; editing and Insights stay in a small toolbar. */
+  hidden: boolean;
+  showName: boolean;
+  showMessage: boolean;
+  showStreak: boolean;
+  size: "s" | "m" | "l";
+  align: "left" | "center" | "right";
+  compact: boolean;
 }
 
 export interface DashboardRuntimeDeps {
@@ -79,6 +89,9 @@ export interface DashboardRuntimeDeps {
   openInsights: () => void;
   openCinematic: () => void;
   openSettings: (cat?: string) => void;
+  video?: VideoService;
+  client?: ClientServices;
+  openDownloads?: () => void;
 }
 
 export interface ModuleRenderContext {

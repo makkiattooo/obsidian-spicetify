@@ -30,7 +30,7 @@ describe("Home redesign regressions (6.1.0-beta.2)", () => {
     const rootRule = /\.oh-dialog-root \{[^}]*\}/.exec(c)?.[0] ?? "";
     assert.ok(!/opacity\s*:/.test(rootRule));
     assert.ok(/\.oh-backdrop \{[^}]*position: absolute/.test(c));
-    assert.ok(/z-index: 100000/.test(c));
+    assert.ok(/z-index: var\(--ob-z-dialog\)/.test(c));
   });
 
   it("chart helpers: nice axis maximum, non-overlapping labels, localized date labels", () => {
@@ -47,9 +47,9 @@ describe("Home redesign regressions (6.1.0-beta.2)", () => {
     assert.equal(formatAxisLabel("custom"), "custom");
   });
 
-  it("every one of the 57 modules has a localized name in all 15 languages", () => {
+  it("every one of the 59 modules has a localized name in all 15 languages", () => {
     const reg = createDefaultRegistry();
-    assert.equal(reg.all().length, 57);
+    assert.equal(reg.all().length, 59);
     for (const def of reg.all()) {
       assert.ok(def.nameKey, `${def.type} has no nameKey`);
       assert.ok(def.pattern, `${def.type} has no presentation pattern`);
@@ -127,7 +127,7 @@ describe("Home redesign regressions (6.1.0-beta.2)", () => {
       assert.ok(readFileSync(join(root, f), "utf8").includes("followProgress("), `${f} uses the shared follower`);
   });
 
-  it("all 57 modules have an INDIVIDUAL localized description in every language (no generic reuse, no English substitute)", () => {
+  it("all 59 modules have an INDIVIDUAL localized description in every language (no generic reuse, no English substitute)", () => {
     const reg = createDefaultRegistry();
     for (const loc of SUPPORTED_LOCALES) {
       const d = DICTS[loc] as Record<string, string>;

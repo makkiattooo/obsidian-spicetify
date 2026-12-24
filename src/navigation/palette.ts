@@ -1,59 +1,52 @@
 /**
- * Obsidian Command Palette (Ctrl+K): commands, pins, your library, the Spotify catalogue, local history and devices.
- * Nothing here plays by itself: Enter opens an item (tracks play), Ctrl+Enter plays it.
+ * Command palette. Local results (actions, settings, library, history) appear with the keystroke; the Spotify catalogue follows on its
+ * own and never moves what is already selected. Enter opens, Ctrl+Enter plays, Alt+Enter queues; nothing plays by itself.
  */
 import { h, replace } from "../core/dom.ts";
 import { fuzzyScore } from "../core/keys.ts";
+import type { ActionRegistry, KeyService } from "../core/actions.ts";
 import { icon } from "../icons/index.ts";
 import type { IconName } from "../icons/map.ts";
 import { t } from "../i18n/index.ts";
-import { BUILTIN_PRESETS, ENUMS } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
 import type { SpotifyEntity, SpotifyPlatform } from "../platform/spotify.ts";
 import type { HistoryService } from "../history/service.ts";
-import type { LayoutEngine } from "../layout/engine.ts";
-import { trapTab } from "../components/ui.ts";
-import { openEntityMenu } from "../components/entityMenu.ts";
+import { IconButton, trapTab } from "../components/ui.ts";
+import type { ClientServices } from "../platform/client.ts";
+import { openEntityMenu, queueUri } from "../components/entityMenu.ts";
 import { artwork } from "../dashboard/kit.ts";
+import { fold } from "../pages/model.ts";
 
-const RECENT_KEY = "obsidian:palette-recent";
-const SEARCH_DELAY_MS = 220;
-const KIND_ICON: Record<string, IconName> = { track: "play", episode: "play", album: "album", artist: "artist", playlist: "playlist" };
+const RECENT_KEY = "obsidian:palette-recent", SEARCH_DELAY_MS = 180, RECENT_MAX = 8;
+const KIND_ICON: Record<string, IconName> = { track: "play", episode: "play", album: "album", artist: "artist", playlist: "playlist", show: "library" };
+const FILTERS = ["all", "commands", "track", "album", "artist", "playlist", "show", "library", "settings"] as const;
+type Filter = (typeof FILTERS)[number];
 
-export interface PaletteCommand {
-  id: string;
-  label: string;
-  category: string;
-  icon: IconName;
-  shortcut?: string;
-  badge?: string;
-  /** Set for tracks, albums, artists, playlists: enables Ctrl+Enter and the context menu. */
-  uri?: string;
-  image?: string;
-  run: () => void;
-}
+export interface PaletteItem { id: string; label: string; sub?: string; category: string; icon: IconName; shortcut?: string; badge?: string; uri?: string; image?: string; on?: boolean; /** Words that find it but are not shown. */ also?: string; run: () => void }
+interface Recent { id: string; uri?: string; name?: string; subtitle?: string; image?: string }
 
 export interface PaletteDeps {
-  store: ConfigStore;
-  platform: SpotifyPlatform;
-  history: HistoryService;
-  layout: LayoutEngine;
-  openSettings: (category?: string) => void;
-  openHistory: () => void;
-  openInsights: () => void;
-  toggleMini: () => void;
-  editHome: () => void;
-  openCinematic: () => void;
-  toggleCenter: () => void;
-  toggleFocus: () => void;
-  openPlaylistIntel: () => void;
-  openShufflePreview: () => void;
+  store: ConfigStore; platform: SpotifyPlatform; history: HistoryService; registry: ActionRegistry; keys: KeyService; client?: ClientServices;
+  /** Every row of the settings, for searching. */
+  settings: () => { cat: string; label: string; desc?: string }[];
+  openSettings: (category: string, query?: string) => void;
+}
+
+/** Best match of the words of `q`, ignoring accents; -1 when a word is not there at all. */
+export function matchScore(q: string, text: string): number {
+  const f = fold(q), s = fold(text), whole = fuzzyScore(f, s);
+  // "taco" means the artist called Taco before one word that only begins with it
+  if (whole >= 500) return whole + (` ${s} `.includes(` ${f} `) ? 60 : 0);
+  const words = f.split(/\s+/).filter(Boolean);
+  if (words.length > 1 && words.every((w) => s.includes(w))) return 450 - s.length * 0.1;
+  // loose letters only count for short texts, where they still mean something
+  return whole > 0 && s.length < 48 && f.length > 1 ? Math.min(whole, 200) : -1;
 }
 
 export class CommandPalette {
   private backdrop: HTMLElement | null = null;
   private prevFocus: HTMLElement | null = null;
-  private recentIds: string[] = [];
+  private recent: Recent[] = [];
   private seq = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private deps: PaletteDeps;
@@ -62,247 +55,192 @@ export class CommandPalette {
     this.deps = deps;
     try {
       const v = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
-      if (Array.isArray(v)) this.recentIds = v.filter((x) => typeof x === "string").slice(0, 5);
+      if (Array.isArray(v)) this.recent = v.map((x) => (typeof x === "string" ? { id: x } : x)).filter((x) => x && typeof x.id === "string").slice(0, RECENT_MAX);
     } catch { /* no storage: recents last for this session */ }
   }
+  get isOpen(): boolean { return !!this.backdrop; }
+  toggle(): void { if (this.backdrop) this.close(); else this.open(); }
 
-  get isOpen(): boolean {
-    return !!this.backdrop;
+  private commands(): PaletteItem[] {
+    const { registry: reg, keys } = this.deps;
+    return reg.entries().filter((e) => reg.available(e.ref)).map(({ ref, action, label }) => ({
+      id: ref, label, category: t(`act.cat.${action.category}`), icon: action.icon, shortcut: keys.hint(ref) || undefined, on: action.on?.(ref.split(":")[1]) || undefined, run: () => void reg.run(ref),
+    }));
   }
-
-  toggle(): void {
-    if (this.backdrop) this.close();
-    else this.open();
+  private entity(it: Pick<SpotifyEntity, "uri" | "name" | "subtitle" | "image">, category: string): PaletteItem {
+    const { platform } = this.deps, kind = it.uri.split(":")[1] ?? "", playable = kind === "track" || kind === "episode";
+    return { id: `uri-${it.uri}`, uri: it.uri, image: it.image ?? "", category, icon: KIND_ICON[kind] ?? "album", label: it.name, sub: it.subtitle, badge: t(`home.kind.${kind}`), run: () => { const path = playable ? null : platform.uriToPath(it.uri); if (path) platform.navigate(path); else platform.play(it.uri); } };
   }
-
-  private buildCommands(): PaletteCommand[] {
-    const { store, platform, layout } = this.deps;
-    const cfg = store.get();
-    const sc = cfg.shortcuts;
-    const cmds: PaletteCommand[] = [
-      { id: "open-settings", label: t("palette_cmd_settings"), category: t("palette_cat_intelligence"), icon: "settings", shortcut: sc.settings, run: () => this.deps.openSettings() },
-      { id: "open-history", label: t("palette_cmd_history"), category: t("palette_cat_intelligence"), icon: "history", shortcut: sc.history, run: () => this.deps.openHistory() },
-      { id: "open-insights", label: t("palette_cmd_insights"), category: t("palette_cat_intelligence"), icon: "insights", shortcut: sc.insights, run: () => this.deps.openInsights() },
-      { id: "edit-home", label: t("palette_cmd_edit_home"), category: t("palette_cat_appearance"), icon: "edit", run: () => this.deps.editHome() },
-      { id: "toggle-mini", label: t("palette_cmd_mini"), category: t("palette_cat_intelligence"), icon: "mini", run: () => this.deps.toggleMini() },
-      { id: "open-cinematic", label: t("palette_cmd_cinematic"), category: t("palette_cat_intelligence"), icon: "cinematic", shortcut: sc.cinematic, run: () => this.deps.openCinematic() },
-      { id: "toggle-center", label: t("palette_cmd_center"), category: t("palette_cat_intelligence"), icon: "center", shortcut: sc.center, run: () => this.deps.toggleCenter() },
-      { id: "swap-sidebars", label: t("palette_cmd_swap"), category: t("palette_cat_appearance"), icon: "swap", run: () => layout.swapSidebars() },
-      { id: "reset-layout", label: t("palette_cmd_reset_layout"), category: t("palette_cat_appearance"), icon: "reset", run: () => { layout.resetLayout(); platform.notify(t("layout_reset_done")); } },
-      { id: "toggle-focus", label: t("palette_cmd_focus"), category: t("palette_cat_intelligence"), icon: "focus", shortcut: sc.focus, run: () => this.deps.toggleFocus() },
-      { id: "shuffle-preview", label: t("palette_cmd_shuffle_preview"), category: t("palette_cat_intelligence"), icon: "smartShuffle", shortcut: sc.shuffle, run: () => this.deps.openShufflePreview() },
-      { id: "playlist-intel", label: t("palette_cmd_playlist_intel"), category: t("palette_cat_intelligence"), icon: "insights", run: () => this.deps.openPlaylistIntel() },
-      { id: "open-sleep", label: t("palette_cmd_sleep"), category: t("palette_cat_intelligence"), icon: "timer", run: () => this.deps.openSettings("sleep") },
-      { id: "open-privacy", label: t("palette_cmd_privacy"), category: t("palette_cat_intelligence"), icon: "privacy", run: () => this.deps.openSettings("privacy") },
-      { id: "open-diag", label: t("palette_cmd_diagnostics"), category: t("palette_cat_intelligence"), icon: "diagnostics", run: () => this.deps.openSettings("diagnostics") },
-      { id: "nav-home", label: t("palette_cmd_home"), category: t("palette_cat_nav"), icon: "home", run: () => platform.navigate("/") },
-      { id: "nav-search", label: t("palette_cmd_search"), category: t("palette_cat_nav"), icon: "search", run: () => platform.navigate("/search") },
-      { id: "nav-library", label: t("palette_cmd_library"), category: t("palette_cat_nav"), icon: "library", run: () => platform.navigate("/collection/tracks") },
-      { id: "nav-queue", label: t("palette_cmd_queue"), category: t("palette_cat_nav"), icon: "queue", run: () => platform.navigate("/queue") },
-      { id: "pb-toggle", label: t("palette_cmd_playpause"), category: t("palette_cat_playback"), icon: "play", run: () => platform.togglePlay() },
-      { id: "pb-next", label: t("palette_cmd_next"), category: t("palette_cat_playback"), icon: "next", run: () => platform.next() },
-      { id: "pb-prev", label: t("palette_cmd_prev"), category: t("palette_cat_playback"), icon: "prev", run: () => platform.prev() },
-      { id: "pb-mute", label: t("palette_cmd_mute"), category: t("palette_cat_playback"), icon: "mute", run: () => platform.toggleMute() },
-      { id: "perf-cycle", label: t("palette_cmd_perf_toggle"), category: t("palette_cat_appearance"), icon: "performance", run: () => {
-        const modes = ENUMS.performanceMode;
-        const next = modes[(modes.indexOf(store.get().performanceMode) + 1) % modes.length];
-        store.update({ performanceMode: next });
-        platform.notify(`${t("s_perfMode")}: ${t(`opt_perf_${next}`)}`);
-      } },
-    ];
-
-    for (const name of [...Object.keys(BUILTIN_PRESETS), ...Object.keys(cfg.customPresets)]) {
-      cmds.push({
-        id: `preset-${name}`,
-        label: t("palette_cmd_preset", { name: BUILTIN_PRESETS[name] ? t(`preset_${name}`) : name }),
-        category: t("palette_cat_appearance"),
-        icon: "presets",
-        run: () => store.update({ preset: name, appearanceMode: "manual" }),
-      });
-    }
-    for (const mode of ENUMS.shuffleMode) {
-      cmds.push({
-        id: `shuffle-${mode}`,
-        label: t("palette_cmd_shuffle", { name: t(`shuffle_mode_${mode}`) }),
-        category: t("palette_cat_playback"),
-        icon: "smartShuffle",
-        run: () => store.update({ shuffleMode: mode }),
-      });
-    }
-    return cmds;
-  }
-
-  private entity(it: Pick<SpotifyEntity, "uri" | "name" | "subtitle" | "image">, category: string): PaletteCommand {
-    const { platform } = this.deps;
-    const kind = it.uri.split(":")[1] ?? "";
-    const playable = kind === "track" || kind === "episode";
-    return {
-      id: `uri-${it.uri}`, uri: it.uri, image: it.image ?? "", category, icon: KIND_ICON[kind] ?? "album",
-      label: it.subtitle ? `${it.name} — ${it.subtitle}` : it.name,
-      badge: t(`home.kind.${kind}`),
-      run: () => {
-        const path = playable ? null : platform.uriToPath(it.uri);
-        if (path) platform.navigate(path); else platform.play(it.uri);
-      },
-    };
-  }
-
-  private async localTracks(): Promise<PaletteCommand[]> {
+  private async localTracks(): Promise<PaletteItem[]> {
     const { history, platform } = this.deps;
     if (!history.db.supported) return [];
-    const seen = new Set<string>();
-    const out: PaletteCommand[] = [];
+    const seen = new Set<string>(), out: PaletteItem[] = [];
     for (const ev of await history.db.query({ limit: 400 }).catch(() => [])) {
       if (seen.has(ev.uri) || !/^spotify:(track|episode):/.test(ev.uri)) continue;
       seen.add(ev.uri);
-      out.push({ ...this.entity({ uri: ev.uri, name: ev.title, subtitle: ev.artists.map((a) => a.name).join(", "), image: "" }, t("palette_cat_history")), icon: "history", badge: t("local_data_badge"),
-        run: () => platform.playInContext(ev.contextUri || ev.albumUri || ev.uri, ev.uri) });
+      out.push({ ...this.entity({ uri: ev.uri, name: ev.title, subtitle: ev.artists.map((a) => a.name).join(", "), image: "" }, t("palette_cat_history")), icon: "history", badge: t("local_data_badge"), run: () => void platform.playInContext(ev.contextUri || ev.albumUri || ev.uri, ev.uri) });
     }
     return out;
+  }
+  private remember(i: PaletteItem): void {
+    const r: Recent = i.uri ? { id: i.id, uri: i.uri, name: i.label, subtitle: i.sub, image: i.image } : { id: i.id };
+    this.recent = [r, ...this.recent.filter((x) => x.id !== i.id)].slice(0, RECENT_MAX);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(this.recent)); } catch { /* storage unavailable */ }
   }
 
   open(): void {
     if (this.backdrop || typeof document === "undefined") return;
     this.prevFocus = document.activeElement as HTMLElement | null;
     const { platform, store } = this.deps;
-    const commands = this.buildCommands();
+    const commands = this.commands();
     const pins = store.get().pins.map((p) => this.entity(p, t("palette_cat_pins")));
-    let library: PaletteCommand[] = [], local: PaletteCommand[] = [], devices: PaletteCommand[] = [], remote: PaletteCommand[] = [];
-    let status = "";
-    let shown: PaletteCommand[] = [];
-    let rows: HTMLElement[] = [];
-    let selected = 0;
+    let settings: PaletteItem[] | null = null;
+    const settingRows = () => (settings ??= this.deps.settings().map((r, i) => ({ id: `set-${i}`, label: r.label, sub: r.desc, category: t("palette_cat_settings"), icon: "settings" as const, run: () => this.deps.openSettings(r.cat, r.label) })));
+    let library: PaletteItem[] = [], local: PaletteItem[] = [], devices: PaletteItem[] = [], remote: PaletteItem[] = [];
+    let status = "", filter: Filter = "all", moved = false;
+    let shown: PaletteItem[] = [], rows: HTMLElement[] = [], selected = 0;
 
-    const input = h("input", { type: "search", class: "ob-palette-input", placeholder: t("palette_placeholder"), role: "combobox", "aria-expanded": "true", "aria-controls": "ob-palette-list", "aria-label": t("nav_palette") });
+    const input = h("input", { type: "search", class: "ob-palette-input", placeholder: t("palette_placeholder"), role: "combobox", spellcheck: "false", autocomplete: "off", "aria-expanded": "true", "aria-controls": "ob-palette-list", "aria-label": t("nav_palette") });
     const list = h("div", { class: "ob-palette-list", role: "listbox", id: "ob-palette-list" });
-    const foot = h("div", { class: "ob-palette-foot", role: "status" });
+    const side = h("aside", { class: "ob-palette-side", hidden: true });
+    const chips = h("div", { class: "ob-chips ob-palette-kinds", role: "radiogroup", "aria-label": t("palette_kinds") });
+    const foot = h("div", { class: "ob-palette-foot" }), live = h("span", { class: "ob-sr", role: "status" });
 
-    const execute = (cmd: PaletteCommand, play = false) => {
-      if (!cmd.uri) {
-        this.recentIds = [cmd.id, ...this.recentIds.filter((x) => x !== cmd.id)].slice(0, 5);
-        try { localStorage.setItem(RECENT_KEY, JSON.stringify(this.recentIds)); } catch { /* storage unavailable */ }
-      }
+    const execute = (i: PaletteItem, how: "open" | "play" | "queue" = "open") => {
+      this.remember(i);
       this.close();
-      if (play && cmd.uri) platform.play(cmd.uri); else cmd.run();
+      if (i.uri && how === "play") platform.play(i.uri);
+      else if (i.uri && how === "queue") void queueUri(platform, i.uri);
+      else i.run();
     };
+    const menuOf = (i: PaletteItem, e: MouseEvent) => { if (i.uri) openEntityMenu({ platform, store, client: this.deps.client }, i.uri, e, undefined, { name: i.label, subtitle: i.sub, image: i.image }); };
 
-    const select = (i: number, scroll = true) => {
+    /** Details of the selected item, only from what is already known, so moving through the list asks for nothing. */
+    const preview = () => {
+      const i = shown[selected];
+      const on = store.get().palettePreview && !!i?.uri;
+      side.hidden = !on;
+      if (!on) return;
+      const act = (ic: IconName, label: string, fn: () => void) => IconButton(ic, label, fn, { size: 20 });
+      replace(side, artwork(i.image, "ob-palette-big", i.icon, i.uri!.startsWith("spotify:artist:")), h("strong", null, i.label), i.sub ? h("span", null, i.sub) : null, i.badge ? h("span", { class: "ob-badge" }, i.badge) : null,
+        h("div", { class: "ob-palette-acts" }, act("play", t("home.action.play"), () => execute(i, "play")), /:(artist|show):/.test(i.uri!) ? null : act("queue", t("menu.queue"), () => execute(i, "queue")), act("more", t("dock_overflow"), () => { const r = side.getBoundingClientRect(); menuOf(i, new MouseEvent("contextmenu", { clientX: r.left + 24, clientY: r.bottom - 24 })); })));
+    };
+    const select = (n: number, scroll = true) => {
       rows[selected]?.classList.remove("is-selected");
       rows[selected]?.setAttribute("aria-selected", "false");
-      selected = rows.length ? (i + rows.length) % rows.length : 0;
+      selected = rows.length ? (n + rows.length) % rows.length : 0;
       const el = rows[selected];
       el?.classList.add("is-selected");
       el?.setAttribute("aria-selected", "true");
       if (el) input.setAttribute("aria-activedescendant", el.id); else input.removeAttribute("aria-activedescendant");
       if (scroll) el?.scrollIntoView?.({ block: "nearest" });
+      preview();
     };
+    const rank = (q: string, items: PaletteItem[], max: number) => items
+      .map((c) => ({ c, s: Math.max(matchScore(q, c.label), c.sub ? matchScore(q, `${c.label} ${c.sub}`) * 0.9 : -1, c.also && fold(c.also).includes(fold(q)) ? 120 : -1, fold(c.category).includes(fold(q)) ? 90 : -1) + (this.recent.some((r) => r.id === c.id) ? 40 : 0) }))
+      .filter((x) => x.s >= (this.recent.some((r) => r.id === x.c.id) ? 40 : 0)).sort((a, b) => b.s - a.s).slice(0, max);
 
-    const rank = (q: string, items: PaletteCommand[], max: number, byCategory = false) => items
-      .map((c) => ({ c, s: Math.max(fuzzyScore(q, c.label), byCategory ? fuzzyScore(q, c.category) * 0.7 : -1) }))
-      .filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, max).map((x) => x.c);
-
-    const render = () => {
-      const raw = input.value.trim(), onlyCommands = raw.startsWith(">"), q = onlyCommands ? raw.slice(1).trim() : raw;
-      const keep = shown[selected]?.id;
-      const groups: [string, PaletteCommand[]][] = [];
+    const groups = (): [string, PaletteItem[]][] => {
+      const raw = input.value.trim(), only = raw.startsWith(">") || filter === "commands", q = raw.startsWith(">") ? raw.slice(1).trim() : raw;
+      const kind = (l: PaletteItem[]) => (["track", "album", "artist", "playlist", "show"].includes(filter) ? l.filter((x) => x.uri?.startsWith(`spotify:${filter}:`)) : l);
       if (!q) {
-        const recents = this.recentIds.map((id) => commands.find((c) => c.id === id)).filter((c): c is PaletteCommand => !!c);
-        if (recents.length) groups.push([t("palette_cat_recent"), recents]);
-        if (!onlyCommands && pins.length) groups.push([t("palette_cat_pins"), pins.slice(0, 8)]);
-        const rest = commands.filter((c) => !recents.includes(c));
-        for (const cat of new Set(rest.map((c) => c.category))) groups.push([cat, rest.filter((c) => c.category === cat)]);
-      } else {
-        const cmds = rank(q, [...commands, ...devices], onlyCommands ? 30 : 6, true);
-        groups.push([t("palette_cat_commands"), cmds]);
-        if (!onlyCommands) {
-          const seen = new Set<string>();
-          const uniq = (l: PaletteCommand[]) => l.filter((c) => !seen.has(c.uri!) && !!seen.add(c.uri!));
-          groups.push([t("palette_cat_pins"), uniq(rank(q, pins, 4))], [t("palette_cat_library"), uniq(rank(q, library, 6))], [t("palette_cat_spotify"), uniq(remote).slice(0, 12)], [t("palette_cat_history"), uniq(rank(q, local, 5))]);
+        const out: [string, PaletteItem[]][] = [];
+        if (filter === "settings") return [[t("palette_cat_settings"), settingRows().slice(0, 60)]];
+        if (filter !== "all" && !only) return [[t("palette_cat_pins"), kind(pins)], [t("palette_cat_library"), kind(library).slice(0, 60)]];
+        const recents = this.recent.map((r) => (r.uri ? this.entity({ uri: r.uri, name: r.name ?? r.uri, subtitle: r.subtitle ?? "", image: r.image ?? "" }, "") : commands.find((c) => c.id === r.id))).filter((c): c is PaletteItem => !!c && (!only || !c.uri));
+        if (recents.length) out.push([t("palette_cat_recent"), recents]);
+        if (!only && pins.length) out.push([t("palette_cat_pins"), pins.slice(0, 6)]);
+        const used = new Set(recents.map((r) => r.id)), rest = commands.filter((c) => !used.has(c.id) && (only || !c.id.includes(":")));
+        for (const cat of new Set(rest.map((c) => c.category))) out.push([cat, rest.filter((c) => c.category === cat)]);
+        return out;
+      }
+      const scored: { name: string; items: PaletteItem[]; best: number }[] = [];
+      const seen = new Set<string>();
+      const put = (name: string, r: { c: PaletteItem; s: number }[]) => { const items = r.filter((x) => !x.c.uri || (!seen.has(x.c.uri) && !!seen.add(x.c.uri))); if (items.length) scored.push({ name, items: items.map((x) => x.c), best: items[0].s }); };
+      const all = filter === "all";
+      if (all || only) put(t("palette_cat_commands"), rank(q, [...commands, ...devices], only ? 60 : 6));
+      if (!only) {
+        if (all || filter === "settings") put(t("palette_cat_settings"), rank(q, settingRows(), all ? 4 : 60));
+        if (filter !== "settings") {
+          put(t("palette_cat_pins"), rank(q, kind(pins), 4));
+          put(t("palette_cat_library"), rank(q, kind(library), all ? 6 : 40));
+          if (filter !== "library") put(t("palette_cat_history"), rank(q, kind(local), all ? 4 : 20));
         }
       }
-      // The group with the best match comes first: a playlist called "Focus" must not hide under commands that merely contain the letters.
-      const best = (l: PaletteCommand[]) => Math.max(-1, ...l.slice(0, 3).map((c) => fuzzyScore(q, c.label)));
-      if (q && !onlyCommands) groups.sort((a, b) => (b[1] === remote ? 0 : best(b[1])) - (a[1] === remote ? 0 : best(a[1])));
-      shown = groups.flatMap(([, l]) => l);
-      rows = [];
-      const nodes: HTMLElement[] = [];
-      for (const [cat, items] of groups) {
+      // The best match comes first; the catalogue always stays below what is already there, so nothing jumps when it arrives.
+      scored.sort((a, b) => b.best - a.best);
+      const out = scored.map((g): [string, PaletteItem[]] => [g.name, g.items]);
+      if (!only && filter !== "settings" && filter !== "library") { const r = kind(remote).filter((x) => !seen.has(x.uri!)); if (r.length) out.push([t("palette_cat_spotify"), all ? r.slice(0, 14) : r]); }
+      return out;
+    };
+    const render = () => {
+      const keep = moved ? shown[selected]?.id : undefined, nodes: HTMLElement[] = [];
+      shown = []; rows = [];
+      for (const [cat, items] of groups()) {
         if (!items.length) continue;
         nodes.push(h("div", { class: "ob-palette-cat", role: "presentation" }, cat));
-        for (const cmd of items) {
-          const i = rows.length;
-          const row = h("div", { id: `ob-pal-${i}`, role: "option", class: "ob-palette-item", "aria-selected": "false", onClick: ((e: MouseEvent) => execute(cmd, e.ctrlKey || e.metaKey)) as unknown as EventListener },
-            cmd.uri ? artwork(cmd.image, "ob-palette-art", cmd.icon, cmd.uri.startsWith("spotify:artist:")) : icon(cmd.icon, { size: 16 }),
-            h("span", { class: "ob-palette-item-lbl" }, cmd.label),
-            cmd.badge ? h("span", { class: "ob-badge" }, cmd.badge) : null,
-            cmd.shortcut ? h("span", { class: "ob-kbd" }, cmd.shortcut) : null);
-          row.addEventListener("mousemove", () => { if (selected !== i) select(i, false); });
-          if (cmd.uri) row.addEventListener("contextmenu", (e) => { e.preventDefault(); this.close(); openEntityMenu(this.deps, cmd.uri!, e); });
-          rows.push(row);
-          nodes.push(row);
+        for (const i of items) {
+          const n = rows.length;
+          const row = h("div", { id: `ob-pal-${n}`, role: "option", class: "ob-palette-item", "aria-selected": "false", onClick: ((e: MouseEvent) => execute(i, e.ctrlKey || e.metaKey ? "play" : e.altKey ? "queue" : "open")) as unknown as EventListener },
+            i.uri ? artwork(i.image, "ob-palette-art", i.icon, i.uri.startsWith("spotify:artist:")) : h("span", { class: "ob-palette-ic" }, icon(i.icon, { size: 20 })),
+            h("span", { class: "ob-palette-item-lbl" }, i.label, i.sub ? h("small", null, i.sub) : null),
+            i.on ? icon("check", { size: 16 }) : null, i.badge ? h("span", { class: "ob-badge" }, i.badge) : null, i.shortcut ? h("span", { class: "ob-kbd" }, i.shortcut) : null);
+          row.addEventListener("mousemove", () => { if (selected !== n) { moved = true; select(n, false); } });
+          if (i.uri) row.addEventListener("contextmenu", (e) => { e.preventDefault(); menuOf(i, e); });
+          shown.push(i); rows.push(row); nodes.push(row);
         }
       }
-      if (!rows.length && !status) nodes.push(h("div", { class: "ob-empty" }, t("palette_empty")));
+      if (!rows.length) nodes.push(status === "wait" ? h("div", { class: "ob-palette-wait", "aria-busy": "true" }, ...Array.from({ length: 5 }, () => h("span", { class: "ob-sk" }))) : h("div", { class: "ob-empty" }, icon("search", { size: 28 }), h("strong", null, t("palette_empty")), h("span", null, t("palette_emptyHint"))));
       replace(list, ...nodes);
-      replace(foot, status || t("palette_hint"));
-      // Results that arrive later must not move the selection away from what the user picked.
+      const key = (k: string, label: string) => h("span", null, h("kbd", null, k), label);
+      replace(foot, status === "wait" ? h("span", { class: "ob-spin" }) : null, status === "bad" ? h("span", { class: "is-bad" }, t("palette_search_failed")) : null, key("Enter", t("palette_k.open")), key("Ctrl+Enter", t("palette_k.play")), key("Alt+Enter", t("palette_k.queue")), key("Tab", t("palette_k.kind")), key(">", t("palette_k.commands")));
+      live.textContent = status === "wait" ? t("palette_searching") : t("palette_count", { n: rows.length });
       const at = keep ? shown.findIndex((c) => c.id === keep) : -1;
-      select(at > 0 ? at : 0, at > 0);
+      select(at >= 0 ? at : 0, at >= 0);
     };
+    const paintChips = () => replace(chips, ...FILTERS.map((f) => h("button", { type: "button", role: "radio", tabindex: "-1", class: `ob-chip${filter === f ? " is-active" : ""}`, "aria-checked": String(filter === f), onClick: () => { filter = f; moved = false; paintChips(); search(); render(); input.focus(); } }, t(`palette_f.${f}`))));
 
     const search = () => {
-      const q = input.value.trim();
-      const my = ++this.seq;
+      const q = input.value.trim(), my = ++this.seq;
       if (this.timer) clearTimeout(this.timer);
       this.timer = null;
-      if (q.length < 2 || q.startsWith(">")) { remote = []; status = ""; return; }
-      status = t("palette_searching");
+      if (q.length < 2 || q.startsWith(">") || filter === "commands" || filter === "settings" || filter === "library") { remote = []; status = ""; return; }
+      // older results that still fit the longer word stay until the new ones are there
+      remote = remote.filter((r) => matchScore(q, `${r.label} ${r.sub ?? ""}`) > 0);
+      status = "wait";
       this.timer = setTimeout(() => {
-        platform.searchEntities(q, 12).then((found) => {
-          if (my !== this.seq || !this.backdrop) return;
-          remote = found.map((e) => this.entity(e, t("palette_cat_spotify")));
-          status = "";
-          render();
-        }, () => {
-          if (my !== this.seq || !this.backdrop) return;
-          remote = [];
-          status = t("palette_search_failed");
-          render();
-        });
+        platform.searchEntities(q, 24).then((found) => { if (my !== this.seq || !this.backdrop) return; remote = found.map((e) => this.entity(e, t("palette_cat_spotify"))); status = ""; render(); },
+          () => { if (my !== this.seq || !this.backdrop) return; remote = []; status = "bad"; render(); });
       }, SEARCH_DELAY_MS);
     };
 
-    input.addEventListener("input", () => { shown = []; selected = 0; search(); render(); });
+    input.addEventListener("input", () => { moved = false; selected = 0; search(); render(); list.scrollTop = 0; });
     input.addEventListener("keydown", (e) => {
       if (e.isComposing) return;
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); select(selected + (e.key === "ArrowDown" ? 1 : -1)); }
-      else if (e.key === "Enter" && shown[selected]) { e.preventDefault(); execute(shown[selected], e.ctrlKey || e.metaKey); }
-      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.close(); }
+      const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[e.key];
+      if (step) { e.preventDefault(); moved = true; const n = selected + step; select(Math.abs(step) > 1 ? Math.max(0, Math.min(rows.length - 1, n)) : n); }
+      else if (e.key === "Tab") { e.preventDefault(); filter = FILTERS[(FILTERS.indexOf(filter) + (e.shiftKey ? FILTERS.length - 1 : 1)) % FILTERS.length]; moved = false; paintChips(); search(); render(); }
+      else if (e.key === "Enter" && shown[selected]) { e.preventDefault(); e.stopPropagation(); execute(shown[selected], e.ctrlKey || e.metaKey ? "play" : e.altKey ? "queue" : "open"); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (input.value) { input.value = ""; moved = false; search(); render(); } else this.close(); }
+      else if (e.key === "ContextMenu" && rows[selected]) { e.preventDefault(); const r = rows[selected].getBoundingClientRect(); menuOf(shown[selected], new MouseEvent("contextmenu", { clientX: r.left + 40, clientY: r.bottom })); }
     });
 
     const dialog = h("div", { class: "ob-palette", role: "dialog", "aria-modal": "true", "aria-label": t("nav_palette") },
-      h("div", { class: "ob-palette-input-row" }, icon("search", { size: 20 }), input, h("span", { class: "ob-kbd" }, "ESC")),
-      list, foot);
-    const backdrop = h("div", { class: "ob-palette-backdrop" }, dialog);
-    this.backdrop = backdrop;
+      h("div", { class: "ob-palette-input-row" }, icon("search", { size: 20 }), input, IconButton("info", t("palette_preview"), () => { store.update({ palettePreview: !store.get().palettePreview }); preview(); input.focus(); }, { size: 16 }), h("span", { class: "ob-kbd" }, "Esc")),
+      chips, h("div", { class: "ob-palette-body" }, list, side), foot, live);
+    const backdrop = this.backdrop = h("div", { class: "ob-palette-backdrop" }, dialog);
     backdrop.addEventListener("click", (e) => { if (e.target === backdrop) this.close(); });
     backdrop.addEventListener("keydown", (e) => trapTab(e, backdrop));
     document.body.append(backdrop);
+    paintChips();
     render();
     input.focus();
 
     // Local sources fill in as they arrive; each one is optional.
-    const fill = (load: Promise<PaletteCommand[]>, set: (l: PaletteCommand[]) => void) => void load.then((l) => {
-      if (this.backdrop !== backdrop) return;
-      set(l);
-      if (input.value.trim()) render();
-    }).catch(() => undefined);
+    const fill = (load: Promise<PaletteItem[]>, set: (l: PaletteItem[]) => void) => void load.then((l) => { if (this.backdrop !== backdrop) return; set(l); if (input.value.trim() || filter !== "all") render(); }).catch(() => undefined);
     fill(this.localTracks(), (l) => { local = l; });
-    fill(platform.libraryItems("all", 200).then((l) => l.map((e) => this.entity(e, t("palette_cat_library")))), (l) => { library = l; });
-    fill(Promise.resolve(platform.devices.get().devices.filter((d) => !d.active && !d.disabled).map((d): PaletteCommand => ({
-      id: `device-${d.id}`, label: t("palette_play_on", { name: d.name }), category: t("palette_cat_devices"), icon: "connect",
-      run: () => void platform.devices.transfer(d.id).then((r) => { if (r === "failed" || r === "timeout") platform.notify(t("dock_transfer_failed"), true); }),
-    }))), (l) => { devices = l; });
+    fill(platform.libraryItems("all", 500).then((l) => l.map((e) => this.entity(e, t("palette_cat_library")))), (l) => { library = l; });
+    fill(Promise.resolve(platform.devices.get().devices.filter((d) => !d.active && !d.disabled).map((d): PaletteItem => ({ id: `device-${d.id}`, label: t("palette_play_on", { name: d.name }), category: t("palette_cat_devices"), icon: "connect", run: () => void platform.devices.transfer(d.id).then((r) => { if (r === "failed" || r === "timeout") platform.notify(t("dock_transfer_failed"), true); }) }))), (l) => { devices = l; });
   }
 
   close(): void {
@@ -314,8 +252,5 @@ export class CommandPalette {
     this.prevFocus?.focus?.();
     this.prevFocus = null;
   }
-
-  dispose(): void {
-    this.close();
-  }
+  dispose(): void { this.close(); }
 }

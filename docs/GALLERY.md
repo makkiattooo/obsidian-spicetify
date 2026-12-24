@@ -1,6 +1,24 @@
 # Obsidian Interface Gallery
 
-All screenshots below are captured directly from Spotify Desktop running **Obsidian 6.1.0-beta.4** at 1920×1080 with the bundled **Cascadia Code** typeface and English interface.
+Captured in Spotify Desktop with **Obsidian 7.0.0**, the *Obsidian* theme, the bundled **Cascadia Code** typeface and the English interface.
+
+### Album page and right panel
+![Album page](screenshots/album-page.png)
+
+### Theme Studio
+![Theme Studio](screenshots/theme-studio.png)
+
+### Settings: player and docks
+![Settings](screenshots/settings-center.png)
+
+### Cinematic mode with the quick panel
+![Cinematic quick panel](screenshots/cinematic-panel.png)
+
+---
+
+# Earlier versions
+
+The pictures below show **6.1.0-beta.4**. Home, Cinematic, Insights and Settings have been redesigned since.
 
 ---
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DICTS, detectLocale, setLocale, t, tp } from "../../src/i18n/index.ts";
 import { contrastRatio, dominantAccent, hexToRgb, hslToHex, normalizeHex, onColor, rgbToHsl } from "../../src/core/color.ts";
 import { formatClock, formatDuration, formatPercent } from "../../src/core/format.ts";
-import { findConflicts, fuzzyScore, matches, normalizeChord } from "../../src/core/keys.ts";
+import { fuzzyScore, matches, normalizeChord } from "../../src/core/keys.ts";
 import { safeImageUrl, sanitizeText } from "../../src/core/dom.ts";
 import { parseLyrics } from "../../src/platform/spotify.ts";
 import { activeLineIndex, activeSyllable, isInstrumental } from "../../src/playback/lyricsSync.ts";
@@ -55,12 +55,9 @@ describe("Localization parity & formatting", () => {
 });
 
 describe("Keys, sanitization & lyrics sync", () => {
-  it("matches shortcuts, detects Spotify conflicts, and fuzzy-scores", () => {
+  it("matches shortcuts and fuzzy-scores", () => {
     assert.equal(normalizeChord("ctrl + k"), "Ctrl+K");
     assert.equal(matches({ ctrlKey: true, altKey: false, shiftKey: false, metaKey: false, key: "k", code: "KeyK" }, "Ctrl+K"), true);
-    const conflicts = findConflicts({ a: "Ctrl+F", b: "Alt+O", c: "Alt+O" });
-    assert.ok(conflicts.some((c) => c.action === "a" && c.with === "spotify"));
-    assert.ok(conflicts.some((c) => c.action === "c" && c.with === "b"));
     assert.ok(fuzzyScore("set", "Open Settings") > 0);
     assert.equal(fuzzyScore("zzz", "Open Settings"), -1);
   });

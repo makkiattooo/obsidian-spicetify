@@ -332,7 +332,7 @@ export class ObsidianHome {
     setAttr(this.rootEl, "data-density", cfg.dashboardDensity ?? "comfortable");
     setAttr(this.rootEl, "aria-label", t("home.region"));
     this.rootEl.classList.toggle("is-editing", this.isEditing);
-    this.renderBar(hdr.showEditButton);
+    this.renderBar(hdr.showEditButton || hdr.hidden);
     if (this.gridEl) {
       setAttr(this.gridEl, "data-borders", cfg.dashboardBorders ?? "subtle");
       this.gridEl.classList.toggle("is-editing", this.isEditing);
@@ -343,7 +343,8 @@ export class ObsidianHome {
   /** Greeting row and edit toolbar; rebuilt only when something in them changes. */
   private renderBar(showEdit: boolean): void {
     if (!this.barEl || !this.header) return;
-    const sig = [locale(), this.isEditing, showEdit, this.undoStack.canUndo, this.undoStack.canRedo].join("|");
+    const hd = this.deps.store.get().dashboardHeader, small = hd.hidden || hd.compact || (!hd.showGreeting && !hd.showMessage);
+    const sig = [JSON.stringify(hd), locale(), this.isEditing, showEdit, this.undoStack.canUndo, this.undoStack.canRedo].join("|");
     if (sig === this.barSig) return;
     this.barSig = sig;
     const titleEl = this.header.titleEl, summaryEl = this.header.summaryEl;
@@ -354,7 +355,7 @@ export class ObsidianHome {
       h("button", { className: "oh-btn oh-btn-secondary", type: "button", onClick: () => this.deps.openInsights() }, icon("insights", { size: 16 }), h("span", {}, t("insights.title"))),
       moreBtn);
 
-    const headerEl = h("header", { className: "oh-home-header" }, h("div", { className: "oh-home-heading" }, titleEl, summaryEl), this.isEditing ? null : actions);
+    const headerEl = h("header", { className: `oh-home-header is-${hd.size} is-at-${hd.align}${small ? " is-small" : ""}${hd.hidden || (!hd.showGreeting && !hd.showMessage) ? " is-bare" : ""}` }, h("div", { className: "oh-home-heading" }, titleEl, summaryEl), this.isEditing ? null : actions);
 
     const editBar = this.isEditing
       ? h("div", { className: "oh-editbar", role: "toolbar", "aria-label": t("home.edit.toolbar") },
@@ -670,6 +671,8 @@ export class ObsidianHome {
     this.saveLayout(layout, true);
     this.announce(t("home.edit.removed"));
   }
+
+  moduleTypes(): string[] { return [...this.registry.types()]; }
 
   addModule(type: string, config: Draft = {}, size?: Size): void {
     const def = this.registry.get(type);

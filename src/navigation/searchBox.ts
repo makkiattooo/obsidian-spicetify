@@ -9,6 +9,7 @@ import type { IconName } from "../icons/map.ts";
 import { t } from "../i18n/index.ts";
 import { openEntityMenu } from "../components/entityMenu.ts";
 import type { SpotifyEntity, SpotifyPlatform } from "../platform/spotify.ts";
+import type { ClientServices } from "../platform/client.ts";
 import type { ConfigStore } from "../state/store.ts";
 import { fold } from "../pages/model.ts";
 import { recentSearches, suggest } from "../pages/find.ts";
@@ -29,7 +30,7 @@ export class SearchBox {
   private seq = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private past: string[] = [];
-  private deps: { platform: SpotifyPlatform; store: ConfigStore; actions: () => SearchAction[] };
+  private deps: { platform: SpotifyPlatform; store: ConfigStore; client?: ClientServices; actions: () => SearchAction[] };
 
   // Last field: if building the elements above fails, no scope is left open.
   private scope = new Scope("search-box");

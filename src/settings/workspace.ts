@@ -1,13 +1,15 @@
-/** Settings: fourteen sections made of titled groups, a search over all of them, reset per section, import and export. Every row writes to the store at once. */
-import { clear, h } from "../core/dom.ts";
-import { findConflicts } from "../core/keys.ts";
+/** Settings: two scopes (Obsidian and Spotify), pages made of titled groups, one search over all of them, reset per section, import and export. Every row writes to the store at once. */
+import { clear, h, safeImageUrl } from "../core/dom.ts";
+import { artistLine } from "../platform/track.ts";
+import type { ActionRegistry, KeyService } from "../core/actions.ts";
+import { shortcutsEditor } from "./shortcuts.ts";
 import { icon } from "../icons/index.ts";
 import { Scope } from "../core/lifecycle.ts";
 import { fold } from "../pages/model.ts";
 import { deviceList } from "../playback/devices.ts";
 import type { IconName } from "../icons/map.ts";
 import { LOCALE_LABELS, SUPPORTED_LOCALES, t } from "../i18n/index.ts";
-import { BUILTIN_PRESETS, CATEGORY_KEYS, LIST_KINDS, PAGE_VIEWS, SEARCH_SECTIONS, TRACK_COLUMNS, DEFAULT_CONFIG, ENUMS, RELEASE_NAME, VERSION, resetCategory, resolvePreset, sanitizePresetName, validateConfig, validatePreset, type Config, type Shortcuts } from "../state/config.ts";
+import { BUILTIN_PRESETS, CATEGORY_KEYS, LIST_KINDS, PAGE_VIEWS, SEARCH_SECTIONS, TRACK_COLUMNS, DEFAULT_CONFIG, ENUMS, RELEASE_NAME, VERSION, resetCategory, resolvePreset, sanitizePresetName, validateConfig, validatePreset, type Config } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
 import type { HistoryService } from "../history/service.ts";
@@ -19,6 +21,10 @@ import { downloadText } from "../history/utils.ts";
 import { renderDiagnosticsPanel } from "../diagnostics/view.ts";
 import { formatClock } from "../core/format.ts";
 import { FONT_SYSTEM, GOOGLE_FONTS, INSTALLED_FONTS, googleCssUrl, loadGooglePreviews, parseFontInput, type FontDef } from "../design-system/fonts.ts";
+import { dockModules, headerEditor, islandsEditor, libraryEditor, profilesEditor, topbarEditor, type StudioDeps } from "./studio.ts";
+import { rulesEditor, themeStudio } from "./themeStudio.ts";
+import { spotifyExtras, spotifyRows } from "./spotify.ts";
+import type { ClientServices } from "../platform/client.ts";
 import { cornersEditor, cineEditor, dockEditor, sectionsEditor } from "./editors.ts";
 import { PERIODS, VariantPicker, buildGreeting, type PersonalizationPrefs } from "../home/context.ts";
 import { Button, ColorControl, FontSelect, confirmDialog, IconButton, PresetThumb, Segmented, Select, Slider, Switch, TextField } from "../components/ui.ts";
@@ -31,30 +37,71 @@ export interface SettingsDeps {
   profiler: Profiler;
   timer: SleepTimer;
   layout: LayoutEngine;
+  registry: ActionRegistry;
+  keys: KeyService;
+  client: ClientServices;
+  openDownloads: () => void;
   initialCategory?: string;
   onClose: () => void;
   openHistory: () => void;
   openShufflePreview: () => void;
 }
 
-/** Sections of the settings and the groups each of them shows, in order. A group is a titled block with its own rows. */
-const SECTIONS: [string, IconName, string[]][] = [
-  ["appearance", "appearance", ["presets", "colors", "shape", "typography", "daynight"]],
-  ["layout", "swap", ["panels", "sidebar"]],
-  ["library", "library", ["library"]],
-  ["lists", "playlist", ["pages", "lists", "headers"]],
-  ["search", "search", ["search"]],
-  ["player", "dock", ["dock", "sleep", "shuffle", "audio"]],
-  ["panel", "center", ["center"]],
-  ["cinematic", "cinematic", ["cinematic"]],
-  ["widgets", "homePage", ["home", "greeting"]],
-  ["insights", "insights", ["history", "privacy"]],
-  ["connect", "connect", ["connect"]],
-  ["performance", "performance", ["performance", "diagnostics"]],
-  ["accessibility", "accessibility", ["accessibility", "language"]],
-  ["advanced", "settings", ["shortcuts", "focus", "io", "about"]],
+/** Pages of the settings and the groups each of them shows, in order. A group is a titled block with its own rows. */
+const SECTIONS: [string, string[]][] = [
+  ["appearance", ["presets", "colors", "shape", "typography", "daynight", "rules"]],
+  ["studio", ["studio"]],
+  ["profiles", ["profiles"]],
+  ["layout", ["islands", "panels", "sidebar"]],
+  ["topbar", ["topbar"]],
+  ["library", ["library"]],
+  ["lists", ["pages", "lists", "headers"]],
+  ["search", ["search"]],
+  ["player", ["dock", "sleep", "shuffle", "audio"]],
+  ["panel", ["center"]],
+  ["video", ["video"]],
+  ["cinematic", ["cinematic"]],
+  ["widgets", ["header", "home", "greeting"]],
+  ["insights", ["history", "privacy"]],
+  ["connect", ["connect"]],
+  ["performance", ["performance", "diagnostics"]],
+  ["accessibility", ["accessibility", "language"]],
+  ["shortcuts", ["shortcuts"]],
+  ["advanced", ["palette", "focus", "io", "about"]],
+  ["spAudio", ["spAudio"]],
+  ["spPlayback", ["spPlayback"]],
+  ["spStorage", ["spStorage"]],
+  ["spSocial", ["spSocial"]],
+  ["spApp", ["spApp"]],
+  ["spAccount", ["spAccount"]],
 ];
-const sectionOf = (id = ""): string => (SECTIONS.find(([s]) => s === id) ?? SECTIONS.find(([, , g]) => g.includes(ALIAS[id] ?? id)))?.[0] ?? "appearance";
+/** The navigation: two scopes, few entries each. An entry with several pages shows them as tabs under its title. */
+type SettingsScope = "obsidian" | "spotify";
+const NAV: { id: string; icon: IconName; scope: SettingsScope; pages: string[] }[] = [
+  { id: "look", icon: "appearance", scope: "obsidian", pages: ["appearance", "studio"] },
+  { id: "profiles", icon: "profiles", scope: "obsidian", pages: ["profiles"] },
+  { id: "layout", icon: "swap", scope: "obsidian", pages: ["layout", "topbar"] },
+  { id: "library", icon: "library", scope: "obsidian", pages: ["library", "lists", "search"] },
+  { id: "player", icon: "dock", scope: "obsidian", pages: ["player", "panel", "connect"] },
+  { id: "media", icon: "video", scope: "obsidian", pages: ["video", "cinematic"] },
+  { id: "widgets", icon: "homePage", scope: "obsidian", pages: ["widgets"] },
+  { id: "insights", icon: "insights", scope: "obsidian", pages: ["insights"] },
+  { id: "shortcuts", icon: "keyboard", scope: "obsidian", pages: ["shortcuts"] },
+  { id: "performance", icon: "performance", scope: "obsidian", pages: ["performance"] },
+  { id: "advanced", icon: "settings", scope: "obsidian", pages: ["accessibility", "advanced"] },
+  { id: "spAudio", icon: "audio", scope: "spotify", pages: ["spAudio"] },
+  { id: "spPlayback", icon: "play", scope: "spotify", pages: ["spPlayback"] },
+  { id: "spStorage", icon: "offline", scope: "spotify", pages: ["spStorage"] },
+  { id: "spSocial", icon: "friends", scope: "spotify", pages: ["spSocial"] },
+  { id: "spApp", icon: "settings", scope: "spotify", pages: ["spApp"] },
+  { id: "spAccount", icon: "account", scope: "spotify", pages: ["spAccount"] },
+];
+const SCOPES: [SettingsScope, string][] = [["obsidian", "Obsidian"], ["spotify", "Spotify"]]; // product names, the same in every language
+export const SETTINGS_NAV: readonly { scope: string; pages: readonly string[] }[] = NAV;
+export const SETTINGS_PAGES: readonly string[] = SECTIONS.map(([id]) => id);
+const navOf = (page: string) => NAV.find((n) => n.pages.includes(page))!;
+const navLabel = (n: { id: string; pages: string[] }): string => t(n.pages.length > 1 ? `set.nav.${n.id}` : `set.sec.${n.pages[0]}`);
+const sectionOf = (id = ""): string => (SECTIONS.find(([s]) => s === id) ?? SECTIONS.find(([, g]) => g.includes(ALIAS[id] ?? id)))?.[0] ?? "appearance";
 /** Older names other parts of Obsidian still open the settings with. */
 const ALIAS: Record<string, string> = { general: "focus", storage: "privacy", artists: "headers", albums: "headers", playlists: "lists" };
 
@@ -78,10 +125,14 @@ function greetingPreview(prefs: PersonalizationPrefs): HTMLElement {
   }));
 }
 
+/** Ids of the groups, for actions that open one of them. */
+export const SETTINGS_GROUPS: readonly string[] = SECTIONS.flatMap(([, g]) => g);
+
 export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): { el: HTMLElement; dispose(): void } {
   let active = sectionOf(deps.initialCategory);
   let searchQuery = "";
   let views = new Scope("settings");
+  let ws: HTMLElement | null = null;
 
   const searchInp = h("input", { type: "search", class: "ob-input", placeholder: t("settings_search"), "aria-label": t("settings_search") });
   const navEl = h("nav", { class: "ob-ws-nav", "aria-label": t("settings_title") });
@@ -93,7 +144,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
     renderBody();
   }, { iconName: "reset" });
   const contentEl = h("div", { class: "ob-ws-container" });
-  const groupsOf = (id: string): string[] => SECTIONS.find(([s]) => s === id)![2];
+  const groupsOf = (id: string): string[] => SECTIONS.find(([s]) => s === id)![1];
 
   const navBtns = new Map<string, HTMLButtonElement>();
   const open = (id: string, group = "") => {
@@ -103,14 +154,37 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
     const at = group && contentEl.querySelector(`[data-group="${group}"]`);
     if (at) at.scrollIntoView({ block: "start" }); else contentEl.parentElement!.scrollTop = 0;
   };
-  for (const [id, ic] of SECTIONS) {
-    const b = h("button", { type: "button", class: "ob-ws-nav-btn", onClick: () => open(id) }, icon(ic, { size: 20 }), t(`set.sec.${id}`));
-    navBtns.set(id, b);
+  /** The page last open in each scope, so switching back does not lose the place. */
+  const last: Record<SettingsScope, string> = { obsidian: "appearance", spotify: "spAudio" };
+  const scopeEl = h("div", { class: "ob-ws-scopes", role: "tablist", "aria-label": t("settings_title") }, ...SCOPES.map(([id, name]) => h("button", { type: "button", role: "tab", "data-scope": id, onClick: () => open(last[id]) }, name)));
+  scopeEl.addEventListener("keydown", (e) => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; e.preventDefault(); open(last[navOf(active).scope === "obsidian" ? "spotify" : "obsidian"]); scopeEl.querySelector<HTMLElement>('[aria-selected="true"]')?.focus(); });
+  const tabsEl = h("div", { class: "ob-ws-tabs", role: "tablist" });
+  for (const n of NAV) {
+    const b = h("button", { type: "button", class: "ob-ws-nav-btn", title: navLabel(n), onClick: () => open(n.pages.includes(active) ? active : n.pages[0]) }, icon(n.icon, { size: 20 }), h("span", null, navLabel(n)));
+    navBtns.set(n.id, b);
     navEl.append(b);
   }
   searchInp.addEventListener("input", () => { searchQuery = searchInp.value.trim(); renderBody(); });
   searchInp.addEventListener("keydown", (e) => { if (e.key === "Escape" && searchInp.value) { e.stopPropagation(); open(active); } });
-  const syncNav = () => { for (const [id, b] of navBtns) { const on = id === active && !searchQuery; b.classList.toggle("is-active", on); if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); } };
+  const syncNav = () => {
+    const at = navOf(active);
+    last[at.scope] = active;
+    for (const n of NAV) {
+      const b = navBtns.get(n.id)!, on = n === at && !searchQuery;
+      b.hidden = n.scope !== at.scope;
+      b.classList.toggle("is-active", on);
+      if (on) { b.setAttribute("aria-current", "true"); b.scrollIntoView?.({ block: "nearest" }); } else b.removeAttribute("aria-current");
+    }
+    for (const b of scopeEl.children as unknown as HTMLElement[]) { const on = b.getAttribute("data-scope") === at.scope && !searchQuery; b.setAttribute("aria-selected", String(on)); b.classList.toggle("is-active", on); }
+    tabsEl.hidden = !!searchQuery || at.pages.length < 2;
+    const focused = tabsEl.contains(document.activeElement);
+    clear(tabsEl);
+    if (!tabsEl.hidden) tabsEl.append(...at.pages.map((p) => h("button", { type: "button", role: "tab", class: p === active ? "is-active" : "", "aria-selected": String(p === active), onClick: () => open(p) }, t(`set.sec.${p}`))));
+    if (focused) tabsEl.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+    const studio = active === "studio" && !searchQuery;
+    ws?.classList.toggle("is-studio", studio);
+    deps.layout.setWide(studio); // the editor also takes the room of the right panel
+  };
 
   const u = (patch: Partial<Config>) => {
     deps.store.update(patch);
@@ -122,6 +196,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
       row?.querySelector<HTMLElement>("[aria-checked=true], [aria-pressed=true], button, select")?.focus();
     }
   };
+  const studio: StudioDeps = { get: () => deps.store.get(), save: u, registry: deps.registry, notify: (m, bad) => deps.platform.notify(m, bad) };
   const us = (patch: Partial<Config["sidebarSection"]>) => deps.store.update({ sidebarSection: { ...deps.store.get().sidebarSection, ...patch } });
   const up = (patch: Partial<Config["homePersonalization"]>) => deps.store.update({ homePersonalization: { ...deps.store.get().homePersonalization, ...patch } });
 
@@ -147,11 +222,23 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
       ...(([["home", "homePage", "sb.home"], ["insights", "insights", "sb.insights"], ["history", "history", "sb.history"], ["shuffle", "smartShuffle", "sb.shuffle"], ["settings", "settings", "sb.settings"], ["customize", "edit", "sb.customize"]]) as [keyof Config["sidebarSection"], IconName, string][]).map(([k, ic, lk]): SettingRow => ({ cat: "sidebar", label: t(lk), icon: ic, render: () => Switch(c.sidebarSection[k] as boolean, t(lk), (v) => us({ [k]: v } as Partial<Config["sidebarSection"]>)) })),
       { cat: "sidebar", label: t("set.sb.stats"), desc: t("set.sb.stats_desc"), render: () => Switch(c.sidebarSection.stats, t("set.sb.stats"), (v) => us({ stats: v })) },
       { cat: "sidebar", label: t("set.sb.streak"), render: () => Switch(c.sidebarSection.streak, t("set.sb.streak"), (v) => us({ streak: v })) },
+      ...spotifyRows({ client: deps.client, platform: deps.platform, openDownloads: deps.openDownloads }),
+      { cat: "studio", label: t("set.sec.studio"), desc: t("ts.desc"), render: () => Button(t("menu.open"), () => open("studio"), { iconName: "colors" }) },
+      { cat: "rules", wide: true, label: t("set.grp.rules"), render: () => rulesEditor({ get: () => deps.store.get(), save: u }) },
+      { cat: "profiles", wide: true, label: t("set.sec.profiles"), render: () => profilesEditor(studio) },
+      { cat: "islands", wide: true, label: t("set.grp.islands"), desc: t("isl.desc"), render: () => islandsEditor(studio) },
+      { cat: "topbar", wide: true, label: t("set.sec.topbar"), desc: t("top.desc"), render: () => topbarEditor(studio) },
+      { cat: "header", wide: true, label: t("set.grp.header"), render: () => headerEditor(studio) },
+      { cat: "library", wide: true, label: t("libc.title"), render: () => libraryEditor(studio) },
+      { cat: "palette", label: t("pal.preview"), desc: t("pal.preview_desc"), render: () => Switch(c.palettePreview, t("pal.preview"), (v) => u({ palettePreview: v })) },
+      ...(["panel", "auto", "openCinematic"] as const).map((k) => ({ cat: "video", label: t(`vid.${k}`), desc: t(`vid.${k}_desc`), render: () => Switch(c.video[k], t(`vid.${k}`), (v: boolean) => u({ video: { ...deps.store.get().video, [k]: v } })) })),
+      { cat: "video", label: t("vid.fit"), render: () => Segmented(c.video.fit, [["contain", t("vid.contain")], ["cover", t("vid.cover")]], (v) => u({ video: { ...deps.store.get().video, fit: v } })) },
+      { cat: "dock", wide: true, label: t("dock.modules"), desc: t("dock.modules_desc"), render: () => dockModules(studio) },
       { cat: "panels", label: t("layout_swap"), desc: t("layout_swap_desc"), render: () => Switch(c.sidebarSwap, t("layout_swap"), (v) => u({ sidebarSwap: v })) },
       { cat: "panels", label: t("set.hideLeft"), render: () => Switch(c.leftCollapsed, t("set.hideLeft"), (v) => u({ leftCollapsed: v })) },
       { cat: "panels", label: t("set.hideRight"), render: () => Switch(c.rightCollapsed, t("set.hideRight"), (v) => u({ rightCollapsed: v })) },
-      { cat: "panels", label: t("layout_left_width"), render: () => Slider(c.leftWidth, 220, 460, 10, "px", t("layout_left_width"), (v) => u({ leftWidth: v })) },
-      { cat: "panels", label: t("layout_right_width"), render: () => Slider(c.rightWidth, 280, 480, 10, "px", t("layout_right_width"), (v) => u({ rightWidth: v })) },
+      { cat: "panels", label: t("layout_left_width"), render: () => Slider(c.leftWidth, c.lib.min, c.lib.max, 10, "px", t("layout_left_width"), (v) => u({ leftWidth: v })) },
+      { cat: "panels", label: t("layout_right_width"), render: () => Slider(c.rightWidth, 280, 640, 10, "px", t("layout_right_width"), (v) => u({ rightWidth: v })) },
       { cat: "panels", label: t("layout_fullh"), desc: t("layout_fullh_desc"), render: () => Select(c.sidebarFullHeight, [["none", t("opt_fullh_none")], ["left", t("opt_fullh_left")], ["right", t("opt_fullh_right")], ["both", t("opt_fullh_both")]], t("layout_fullh"), (v) => u({ sidebarFullHeight: v })) },
       // General
       { cat: "dock", label: t("s_artworkClick"), desc: t("s_artworkClick_desc"), render: () => Select(c.artworkClickAction, [["navigate", t("opt_navigate")], ["cinematic", t("opt_cinematic")], ["center", t("opt_center")]], t("s_artworkClick"), (v) => u({ artworkClickAction: v })) },
@@ -219,7 +306,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
       } },
       { cat: "library", label: t("s_density"), render: () => Segmented(c.density, [["compact", t("opt_compact")], ["comfortable", t("opt_comfortable")], ["spacious", t("opt_spacious")]], (v) => u({ density: v })) },
       { cat: "library", label: t("s_libraryMode"), render: () => Segmented(c.libraryMode, [["expanded", t("opt_expanded")], ["compact", t("opt_compact")], ["artwork", t("opt_artwork")]], (v) => u({ libraryMode: v })) },
-      { cat: "library", label: t("s_libraryArtwork"), render: () => Slider(c.libraryArtwork, 32, 64, 4, "px", t("s_libraryArtwork"), (v) => u({ libraryArtwork: v })) },
+      { cat: "library", label: t("s_libraryArtwork"), render: () => Slider(c.libraryArtwork, 28, 96, 4, "px", t("s_libraryArtwork"), (v) => u({ libraryArtwork: v })) },
       { cat: "library", label: t("s_hidePodcasts"), render: () => Switch(c.hidePodcasts, t("s_hidePodcasts"), (v) => u({ hidePodcasts: v })) },
       // Home
       {
@@ -286,7 +373,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
       { cat: "center", label: t("s_centerDefaultTab"), render: () => Segmented(c.centerDefaultTab, [["now", t("center_tab_now")], ["lyrics", t("center_tab_lyrics")], ["queue", t("center_tab_queue")]], (v) => u({ centerDefaultTab: v })) },
       { cat: "center", label: t("s_centerLyricsSize"), render: () => Slider(c.centerLyricsSize, 14, 30, 1, "px", t("s_centerLyricsSize"), (v) => u({ centerLyricsSize: v })) },
       // Cinematic
-      { cat: "cinematic", label: t("cine.editor"), desc: t("cine.editor.desc"), wide: true, render: () => cineEditor({ get: () => deps.store.get(), save: u }) },
+      { cat: "cinematic", label: t("cine.editor"), desc: t("cine.editor.desc"), wide: true, render: () => cineEditor({ get: () => deps.store.get(), save: u, now: () => { const x = deps.platform.snapshot().track; return { image: safeImageUrl(x?.image), title: x?.title ?? "", artist: x ? artistLine(x) : "" }; } }) },
       { cat: "cinematic", label: t("s_cineOffset"), render: () => Slider(c.cinematicOffsetMs, -3000, 3000, 100, "ms", t("s_cineOffset"), (v) => u({ cinematicOffsetMs: v })) },
       { cat: "cinematic", label: t("s_cineFullscreen"), render: () => Switch(c.cinematicFullscreen, t("s_cineFullscreen"), (v) => u({ cinematicFullscreen: v })) },
       // Intelligent Shuffle
@@ -327,7 +414,8 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
 
   const renderRow = (r: SettingRow) =>
     h("div", { class: `ob-setting-row${r.wide ? " is-wide" : ""}` },
-      h("div", { class: "ob-setting-info" }, h("span", { class: "ob-setting-label" }, r.icon ? icon(r.icon, { size: 16 }) : null, r.label), r.desc ? h("span", { class: "ob-setting-desc" }, r.desc) : null),
+      // the heading above already says it
+      r.wide && !searchQuery && !r.desc && r.label === groupTitle(r.cat) ? null : h("div", { class: "ob-setting-info" }, r.wide && !searchQuery && r.label === groupTitle(r.cat) ? null : h("span", { class: "ob-setting-label" }, r.icon ? icon(r.icon, { size: 16 }) : null, r.label), r.desc ? h("span", { class: "ob-setting-desc" }, r.desc) : null),
       r.render(),
     );
 
@@ -343,18 +431,18 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
       resetCatBtn.hidden = true;
       const words = fold(searchQuery).split(/\s+/).filter(Boolean), all = buildRows();
       let hits = 0;
-      for (const [id, ic, groups] of SECTIONS) for (const g of groups) {
-        const place = `${t(`set.sec.${id}`)} ${groupTitle(g)}`, named = words.every((w) => fold(place).includes(w));
+      for (const nav of NAV) for (const id of nav.pages) for (const g of groupsOf(id)) {
+        const scope = SCOPES.find(([x]) => x === nav.scope)![1], place = `${scope} ${navLabel(nav)} ${t(`set.sec.${id}`)} ${groupTitle(g)}`, named = words.every((w) => fold(place).includes(w));
         const rows = all.filter((r) => r.cat === g && words.every((w) => fold(`${r.label} ${r.desc ?? ""} ${place}`).includes(w)));
         if (!rows.length && !named) continue;
         hits += Math.max(1, rows.length);
-        contentEl.append(h("section", { class: "ob-set-group" }, h("button", { type: "button", class: "ob-set-place", onClick: () => open(id, g) }, icon(ic, { size: 16 }), t(`set.sec.${id}`), groups.length > 1 ? ` · ${groupTitle(g)}` : "", icon("chevronRight", { size: 16 })), h("div", { class: "ob-section" }, ...rows.map(renderRow))));
+        contentEl.append(h("section", { class: "ob-set-group" }, h("button", { type: "button", class: "ob-set-place", onClick: () => open(id, g) }, icon(nav.icon, { size: 16 }), h("small", null, scope), t(`set.sec.${id}`), groupsOf(id).length > 1 ? ` · ${groupTitle(g)}` : "", icon("chevronRight", { size: 16 })), h("div", { class: "ob-section" }, ...rows.map(renderRow))));
       }
       if (!hits) contentEl.append(h("div", { class: "ob-empty" }, t("settings_no_results")));
       return;
     }
     const groups = groupsOf(active);
-    titleEl.textContent = t(`set.sec.${active}`);
+    titleEl.textContent = navLabel(navOf(active));
     resetCatBtn.hidden = !groups.some((g) => CATEGORY_KEYS[g]);
     for (const g of groups) {
       const box = h("section", { class: "ob-set-group", "data-group": g }, groups.length > 1 ? h("h2", null, groupTitle(g)) : null);
@@ -365,6 +453,12 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
 
   const renderGroup = (g: string, out: HTMLElement) => {
     const cfg = deps.store.get();
+    if (g === "studio") {
+      // not u(): that draws the page again under the pointer
+      out.append(themeStudio({ get: () => deps.store.get(), save: (p) => deps.store.update(p), theme: deps.theme, notify: (m, bad) => deps.platform.notify(m, bad), cover: () => deps.platform.snapshot().track?.image ?? "" }));
+      return;
+    }
+
     if (g === "presets") {
       const grid = h("div", { class: "ob-preset-grid" });
       const all = { ...BUILTIN_PRESETS, ...cfg.customPresets };
@@ -420,6 +514,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
       return;
     }
 
+    if (g.startsWith("sp")) spotifyExtras({ client: deps.client, platform: deps.platform, openDownloads: deps.openDownloads }, g, out);
     if (g === "audio") {
       const nameInp = h("input", { type: "text", class: "ob-input", placeholder: t("audio_name_placeholder"), style: "flex:1" });
       const saveBtn = Button(t("audio_save_current"), () => {
@@ -499,31 +594,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
     }
 
     if (g === "shortcuts") {
-      const conflicts = findConflicts(cfg.shortcuts as unknown as Record<string, string>);
-      const section = h("div", { class: "ob-section" });
-      for (const k of Object.keys(cfg.shortcuts) as (keyof Shortcuts)[]) {
-        const inp = h("input", { type: "text", class: "ob-input", value: cfg.shortcuts[k], style: "width:150px" });
-        const save = (v: string) => { u({ shortcuts: { ...deps.store.get().shortcuts, [k]: v } }); renderBody(); };
-        inp.addEventListener("change", () => save(inp.value.trim()));
-        // Pressing a combination records it; typing the name by hand still works.
-        inp.addEventListener("keydown", (e) => {
-          if (!(e.ctrlKey || e.altKey || e.metaKey) || ["Control", "Shift", "Alt", "Meta", "AltGraph"].includes(e.key)) return;
-          if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && /^[acvxz]$/i.test(e.key)) return; // editing keys stay editing keys
-          const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : e.key.length === 1 ? e.key.toUpperCase() : e.key;
-          e.preventDefault();
-          e.stopPropagation();
-          save([e.ctrlKey ? "Ctrl" : "", e.altKey ? "Alt" : "", e.shiftKey ? "Shift" : "", e.metaKey ? "Meta" : "", key].filter(Boolean).join("+"));
-        });
-        const conf = conflicts.find((x) => x.action === k);
-        section.append(h("div", { class: "ob-setting-row" },
-          h("div", { class: "ob-setting-info" },
-            h("span", { class: "ob-setting-label" }, t(`s_sc_${k}`)),
-            conf ? h("span", { style: "font-size:12px;color:var(--ob-warning)" }, conf.with === "spotify" ? t("sc_conflict_spotify") : t("sc_conflict_action", { other: t(`s_sc_${conf.with}`) })) : null,
-          ),
-          inp,
-        ));
-      }
-      out.append(section);
+      out.append(shortcutsEditor({ registry: deps.registry, keys: deps.keys, get: () => deps.store.get(), save: (p) => { deps.store.update(p); }, notify: (m, bad) => deps.platform.notify(m, bad) }));
       return;
     }
 
@@ -625,16 +696,18 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
     if (g === "shuffle") out.append(Button(t("shuffle_preview_title"), deps.openShufflePreview, { variant: "primary", iconName: "smartShuffle" }));
   };
 
-  const ws = h("section", { class: "ob-workspace", role: "region", "aria-label": t("settings_title") },
+  ws = h("section", { class: "ob-workspace", role: "region", "aria-label": t("settings_title") },
     h("aside", { class: "ob-ws-sidebar" },
       h("div", { class: "ob-ws-brand" }, h("h2", null, t("app_name")), h("span", null, `v${VERSION}`)),
       searchInp,
+      scopeEl,
       navEl,
     ),
     h("div", { class: "ob-ws-main" },
       h("header", { class: "ob-ws-header" },
         titleEl,
         h("div", { style: "display:flex;align-items:center;gap:8px" }, resetCatBtn, Button(t("close"), deps.onClose, { iconName: "close" })),
+        tabsEl,
       ),
       h("div", { class: "ob-ws-scroll" }, contentEl),
     ),
@@ -642,5 +715,5 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
 
   host.append(ws);
   renderBody();
-  return { el: ws, dispose: () => views.dispose() };
+  return { el: ws!, dispose: () => { views.dispose(); deps.layout.setWide(false); } };
 }

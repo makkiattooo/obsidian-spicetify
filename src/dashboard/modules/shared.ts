@@ -3,6 +3,7 @@
  * entity helpers. Modules compose `../kit.ts` components instead of hand-rolling markup.
  */
 import { replace, h } from "../../core/dom.ts";
+import { scroller } from "../../components/layer.ts";
 import { Scope } from "../../core/lifecycle.ts";
 import { t } from "../../i18n/index.ts";
 import type { AnalyticsFilter, FullAnalytics, TimeRangePreset } from "../../history/analytics.ts";
@@ -230,8 +231,8 @@ export function bindAnalytics<T = FullAnalytics>(
 }
 
 /**
- * Media-card grid that shows as many items as the module's REAL size can hold (rows x columns are measured, not
- * guessed from the window), and hides the rest. A manually configured item limit still wins when it is lower.
+ * Media-card grid with as many rows and columns as the module's REAL size can hold (measured, not guessed from the window).
+ * What does not fit continues sideways, one screen per arrow click.
  */
 export function entityGrid(ctx: ModuleRenderContext, items: SpotifyEntity[], emptyMsg: string, round = false): HTMLElement {
   if (!items.length) return emptyBlock(emptyMsg);
@@ -247,13 +248,15 @@ export function entityGrid(ctx: ModuleRenderContext, items: SpotifyEntity[], emp
       onPlay: () => ctx.deps.platform.play(it.uri),
       menu: (ev) => openEntityMenu(ctx.deps, it.uri, ev),
     })));
+  const wrap = scroller(grid, t(`mod.${ctx.instance.type}`));
+  wrap.classList.add("oh-fit");
   if (typeof ResizeObserver !== "undefined") {
     const fit = () => {
-      const host = grid.parentElement;
+      const host = wrap.parentElement;
       if (!host || !grid.isConnected) { ro.disconnect(); return; }
       if (!host.clientHeight) return; // Home is hidden: keep the last fit
       const kids = [...grid.children] as HTMLElement[];
-      kids.forEach((k) => { k.hidden = false; });
+      grid.classList.remove("is-pages");
       const cs = getComputedStyle(grid);
       const cols = Math.max(1, cs.gridTemplateColumns.split(" ").filter(Boolean).length);
       const first = kids[0]?.getBoundingClientRect();
@@ -261,14 +264,16 @@ export function entityGrid(ctx: ModuleRenderContext, items: SpotifyEntity[], emp
       if (!first || !first.height || !avail) return;
       const gap = parseFloat(cs.rowGap) || 0;
       const rows = Math.max(1, Math.floor((avail + gap) / (first.height + gap)));
-      kids.forEach((k, i) => { k.hidden = i >= rows * cols; });
+      if (kids.length <= rows * cols) return;
+      grid.style.setProperty("--rows", String(rows));
+      grid.style.setProperty("--col", `${(grid.clientWidth - (cols - 1) * (parseFloat(cs.columnGap) || 0)) / cols}px`);
+      grid.classList.add("is-pages");
     };
     const ro = new ResizeObserver(() => fit());
-    ro.observe(grid);
     grid.addEventListener("oh-refit", fit); // a live refresh may have added items
-    requestAnimationFrame(() => { if (grid.parentElement) ro.observe(grid.parentElement); fit(); });
+    requestAnimationFrame(() => { if (wrap.parentElement) ro.observe(wrap.parentElement); fit(); });
   }
-  return grid;
+  return wrap;
 }
 
 export const VIEW_FIELD = selectField("view", "cfg.view", "cfg.view", "covers", "list");

@@ -81,11 +81,12 @@
   flex-direction: column;
   gap: 2px;
   padding: var(--ob-s1);
-  max-width: min(300px, calc(100vw - 16px));
-  max-height: min(320px, calc(100vh - 24px));
+  min-width: 200px;
+  max-width: min(320px, calc(100vw - 16px));
   overflow-x: hidden;
   overflow-y: auto;
-  background-color: var(--ob-surface-2);
+  background-color: color-mix(in srgb, var(--ob-menu) var(--ob-glass), transparent);
+  backdrop-filter: var(--ob-glass-blur);
   border: 1px solid var(--ob-border-strong);
   border-radius: var(--ob-radius);
   box-shadow: var(--ob-shadow-lg);
@@ -111,13 +112,39 @@
 }
 .ob-menu-item:hover:not(:disabled),
 .ob-menu-item:focus-visible {
-  background-color: var(--ob-surface-3);
+  background-color: var(--ob-hover);
   outline: none;
 }
 .ob-menu-item.is-active {
-  color: var(--ob-accent);
-  background-color: var(--ob-accent-soft);
+  color: var(--ob-selected-text);
+  background-color: var(--ob-selected);
 }
+.ob-menu.is-wide { min-width: 300px; max-width: min(380px, calc(100vw - 16px)); }
+.ob-menu-item[aria-expanded="true"] { background-color: var(--ob-surface-3); }
+.ob-menu-item.is-danger { color: var(--ob-danger); }
+.ob-menu-item > svg { flex: none; }
+.ob-menu-lbl > small { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; color: var(--ob-subtext); font-size: 12px; }
+.ob-menu-img { flex: none; width: 28px; height: 28px; border-radius: min(var(--ob-r-art), 6px); object-fit: cover; background: var(--ob-surface-3); }
+.ob-menu-line { flex: none; height: 1px; margin: 4px 8px; background: var(--ob-border-strong); opacity: .7; }
+.ob-menu[data-side="top"], .ob-panel[data-side="top"] { transform-origin: bottom center; }
+.ob-dialog.is-wide { width: min(1080px, 100%); }
+/* Tooltip: one element for every Obsidian control (src/components/layer.ts) */
+.ob-tip { position: fixed; z-index: var(--ob-z-tip); display: flex; align-items: center; gap: 8px; max-width: min(320px, calc(100vw - 16px)); padding: 6px 10px; border: 1px solid var(--ob-border-strong); border-radius: min(var(--ob-r-button), 8px); background: var(--ob-tooltip); color: var(--ob-text); box-shadow: var(--ob-shadow-md); font: 500 12.5px/1.35 var(--ob-font); pointer-events: none; animation: ob-fade-in var(--ob-dur-fast) var(--ob-ease) both; }
+/* Horizontal lists with arrows (scroller() in layer.ts) */
+.ob-hs { position: relative; min-width: 0; }
+.ob-hs > .ob-hs-row { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.ob-hs > .ob-hs-row::-webkit-scrollbar { display: none; }
+.ob-hs-arrow { position: absolute; z-index: 3; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--ob-border-strong); border-radius: 50%; background: var(--ob-surface-3); color: var(--ob-text); box-shadow: var(--ob-shadow-sm); cursor: pointer; opacity: 0; }
+.ob-hs-arrow[hidden] { display: none; }
+.ob-hs-arrow.is-prev { left: 4px; }
+.ob-hs-arrow.is-next { right: 4px; }
+.ob-hs:hover > .ob-hs-arrow, .ob-hs:focus-within > .ob-hs-arrow { opacity: 1; }
+.ob-hs-arrow:hover { background: var(--ob-accent); color: var(--ob-accent-fg); }
+.ob-hs.has-next > .ob-hs-row { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.ob-hs.has-prev > .ob-hs-row { -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 36px), transparent); }
+.ob-hs.has-prev.has-next > .ob-hs-row { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+.ob-hs.is-small > .ob-hs-arrow { width: 26px; height: 26px; opacity: 1; }
+.ob-hs.is-small > .is-prev { left: 0; } .ob-hs.is-small > .is-next { right: 0; }
 .ob-menu-item:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -165,9 +192,9 @@
   background-color: var(--ob-accent-hover);
 }
 .ob-btn.is-danger {
-  background-color: rgba(239, 68, 68, 0.14);
-  border-color: rgba(239, 68, 68, 0.4);
-  color: #fca5a5;
+  background-color: color-mix(in srgb, var(--ob-danger) 14%, transparent);
+  border-color: color-mix(in srgb, var(--ob-danger) 40%, transparent);
+  color: color-mix(in srgb, var(--ob-danger) 70%, var(--ob-text));
 }
 .ob-btn.is-danger:hover:not(:disabled) {
   background-color: rgba(239, 68, 68, 0.24);
@@ -192,17 +219,18 @@
   border: 0;
   border-radius: var(--ob-radius-sm);
   background: transparent;
-  color: var(--ob-subtext);
+  color: var(--ob-icon);
   cursor: pointer;
   transition: background-color var(--ob-dur-fast) var(--ob-ease), color var(--ob-dur-fast) var(--ob-ease);
 }
 .ob-icon-btn:hover:not(:disabled) {
-  background-color: var(--ob-surface-3);
+  background-color: var(--ob-hover);
   color: var(--ob-text);
 }
 .ob-icon-btn.is-active {
-  color: var(--ob-accent);
+  color: var(--ob-icon-active);
 }
+.ob-icon-btn.ob-heart.ob-heart.is-active { color: var(--ob-like); }
 .ob-icon-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
@@ -281,7 +309,7 @@
   padding: 0 var(--ob-s3);
   border-radius: var(--ob-radius-sm);
   border: 1px solid var(--ob-border-strong);
-  background-color: var(--ob-surface-2);
+  background-color: var(--ob-input);
   color: var(--ob-text);
   font-family: inherit;
   font-size: 13px;
@@ -353,8 +381,8 @@
   color: var(--ob-accent);
 }
 .ob-badge.is-warn {
-  background-color: rgba(245, 158, 11, 0.14);
-  color: #fbbf24;
+  background-color: color-mix(in srgb, var(--ob-warning) 14%, transparent);
+  color: color-mix(in srgb, var(--ob-warning) 80%, var(--ob-text));
 }
 
 /* Modal Dialog */
@@ -373,7 +401,7 @@
   max-height: 82vh;
   display: flex;
   flex-direction: column;
-  background-color: var(--ob-surface-1);
+  background-color: var(--ob-dialog);
   border: 1px solid var(--ob-border-strong);
   border-radius: var(--ob-radius-lg);
   box-shadow: var(--ob-shadow-lg);

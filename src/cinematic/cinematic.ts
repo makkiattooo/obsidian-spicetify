@@ -13,8 +13,9 @@ import { followProgress, type ProgressFollower } from "../playback/progress.ts";
 import { activeLineIndex, activeSyllable, markLines } from "../playback/lyricsSync.ts";
 import type { CineLook } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
+import type { VideoService } from "../playback/video.ts";
 import { Button, IconButton, trapTab } from "../components/ui.ts";
-import { cineAttrs, cineEditor } from "../settings/editors.ts";
+import { cineAttrs, cineEditor, cineQuick, cineVars } from "../settings/editors.ts";
 
 function build(p: SpotifyPlatform) {
   const img = (cls: string) => h("img", { class: cls, alt: "", decoding: "async" });
@@ -32,6 +33,8 @@ function build(p: SpotifyPlatform) {
 
 export class CinematicView {
   private root: HTMLElement | null = null;
+  /** Holds the picture and, beside it, the settings: styles of the running composition must not reach the miniatures in there. */
+  private host: HTMLElement | null = null;
   private scope: Scope | null = null;
   private ui!: ReturnType<typeof build>;
   private pos: ProgressFollower | null = null;
@@ -43,10 +46,29 @@ export class CinematicView {
   private lines: HTMLButtonElement[] = [];
   private line = -2;
   private duration = 0;
-  private panel: HTMLElement | null = null;
+  /** Built on first use and kept, so opening it again only slides it in. */
+  private panel: { el: HTMLElement; show: (page: "quick" | "full") => void; page: "quick" | "full"; quick: () => void } | null = null;
+  private panelOn = false;
   private platform: SpotifyPlatform;
   private store: ConfigStore;
-  constructor(platform: SpotifyPlatform, store: ConfigStore) { this.platform = platform; this.store = store; }
+  private video: VideoService | null;
+  private place = "";
+  private release: (() => void) | null = null;
+  constructor(platform: SpotifyPlatform, store: ConfigStore, video: VideoService | null = null) { this.platform = platform; this.store = store; this.video = video; }
+
+  /** Gives the picture the place the composition asks for; without a video the cover stays. */
+  private stageVideo(): void {
+    const want = this.root ? this.look.video : "off";
+    if (want !== this.place) {
+      this.release?.();
+      this.release = null;
+      this.place = want;
+      const host = want === "off" ? null : this.root!.querySelector<HTMLElement>(want === "fill" ? ".ob-cine-bg" : ".ob-cine-art");
+      if (host && this.video) this.release = this.video.offer("cinematic", host);
+    }
+    const s = this.video?.get();
+    this.root?.classList.toggle("has-video", !!s?.playing && s.surface === "cinematic");
+  }
 
   get isOpen(): boolean { return !!this.root; }
   private get look(): CineLook { return this.store.get().cine; }
@@ -56,10 +78,10 @@ export class CinematicView {
     if (this.root || typeof document === "undefined") return;
     this.prevFocus = document.activeElement as HTMLElement | null;
     const s = this.scope = new Scope("cinematic"), ui = this.ui = build(this.platform);
-    const full = IconButton("fullscreen", t("dock_fullscreen"), () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else this.root?.requestFullscreen?.().catch(() => {}); }, { size: 24 });
+    const full = IconButton("fullscreen", t("dock_fullscreen"), () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else this.host?.requestFullscreen?.().catch(() => {}); }, { size: 24 });
     const exit = IconButton("close", t("cine_exit"), () => this.close(), { size: 24 });
     const tune = IconButton("tune", t("cine.editor"), () => this.togglePanel(tune), { size: 24 });
-    this.root = h("section", { class: "ob-cine", role: "dialog", "aria-modal": "true", "aria-label": t("nav_cinematic") },
+    const root = this.root = h("div", { class: "ob-cine" },
       h("div", { class: "ob-cine-bg", "aria-hidden": "true" }, ui.bg),
       h("div", { class: "ob-cine-frame" },
         h("div", { class: "ob-cine-clock" }, ui.time, ui.date),
@@ -72,7 +94,8 @@ export class CinematicView {
             h("div", { class: "ob-cine-controls" }, ui.shuffle, IconButton("prev", t("dock_prev"), () => this.platform.prev(), { size: 28, fill: true }), ui.play, IconButton("next", t("dock_next"), () => this.platform.next(), { size: 28, fill: true }), ui.repeat),
             h("div", { class: "ob-cine-side is-end" }, IconButton("volume", t("dock_mute"), () => this.platform.toggleMute(), { size: 20 }), ui.vol))),
         ui.edge),
-      h("header", { class: "ob-cine-top" }, tune, full, exit));
+      h("header", { class: "ob-cine-top is-start" }, tune), h("header", { class: "ob-cine-top" }, full, exit));
+    const host = this.host = h("section", { class: "ob-cine-host", role: "dialog", "aria-modal": "true", "aria-label": t("nav_cinematic") }, root);
 
     s.on(ui.seek, "change", () => { this.dragging = false; if (this.duration <= 0) return; const ms = (Number(ui.seek.value) / 1000) * this.duration; this.platform.seek(ms); this.pos?.jump(ms); });
     s.on(ui.seek, "input", () => { this.dragging = true; ui.seek.style.setProperty("--ob-pct", `${Number(ui.seek.value) / 10}%`); setText(ui.elapsed, formatClock((Number(ui.seek.value) / 1000) * this.duration)); });
@@ -80,8 +103,8 @@ export class CinematicView {
     s.on(ui.vol, "input", () => { ui.vol.style.setProperty("--ob-pct", `${ui.vol.value}%`); this.platform.setVolume(Number(ui.vol.value) / 100); });
 
     let mx = -1, my = -1;
-    s.on(this.root, "pointermove", (e) => { if (e.clientX === mx && e.clientY === my) return; mx = e.clientX; my = e.clientY; this.wake(); }); // a moving page also reports pointer moves
-    s.on(this.root, "pointerdown", () => this.wake());
+    s.on(host, "pointermove", (e) => { if (e.clientX === mx && e.clientY === my) return; mx = e.clientX; my = e.clientY; this.wake(); }); // a moving page also reports pointer moves
+    s.on(host, "pointerdown", () => this.wake());
     s.on(document, "keydown", (e) => this.key(e, tune));
     s.on(document, "visibilitychange", () => this.root?.classList.toggle("is-hidden", document.hidden));
     s.add(this.platform.events.on("song", (x) => void this.track(x)));
@@ -89,17 +112,20 @@ export class CinematicView {
     for (const ev of ["playpause", "state"] as const) s.add(this.platform.events.on(ev, (x) => this.controls(x)));
     s.add(this.store.events.on("change", ({ keys }) => {
       if (keys.includes("language")) { this.close(); this.open(); return; }
-      if (keys.includes("cine")) { this.style(); this.wake(); }
+      if (keys.includes("cine")) { this.style(); this.stageVideo(); this.wake(); }
     }));
     this.pos = followProgress(this.platform, s, (ms, dur) => this.paint(ms, dur), { everyMs: 200 });
     s.interval(() => this.clock(), 1000);
+    if (this.video) s.add(this.video.events.on("change", () => { this.stageVideo(); if (this.panelOn) this.panel?.quick(); }));
     this.style();
-    document.body.append(this.root);
+    document.body.append(host);
     document.documentElement.classList.add("ob-cine-open");
+    this.stageVideo();
+    if (this.store.get().video.auto && this.video?.mayAuto && this.video.get().canVideo) void this.video.to("video");
     void this.track(this.platform.snapshot());
     this.wake();
     exit.focus();
-    if (this.store.get().cinematicFullscreen && !document.fullscreenElement) this.root.requestFullscreen?.().catch(() => {});
+    if (this.store.get().cinematicFullscreen && !document.fullscreenElement) host.requestFullscreen?.().catch(() => {});
   }
 
   /** Applies the composition to what is already there; nothing is rebuilt, so the lyrics keep their place. */
@@ -107,7 +133,7 @@ export class CinematicView {
     const r = this.root, l = this.look;
     if (!r) return;
     for (const [k, v] of Object.entries(cineAttrs(l))) setAttr(r, k, v);
-    for (const [k, v] of Object.entries({ "--font": `${l.font}px`, "--weight": l.weight, "--lh": l.lineHeight, "--inactive": l.inactive, "--art": `${l.artSize}px`, "--alpha": l.surfaceOpacity, "--clock": `${l.clockSize}px`, "--color": l.color, "--bright": l.brightness, "--blur": `${l.blur}px`, "--scrim": l.contrast, "--ratio": l.aspect === "fill" ? "auto" : l.aspect.replace(":", " / ") })) r.style.setProperty(k, String(v));
+    for (const [k, v] of Object.entries(cineVars(l))) r.style.setProperty(k, v);
     r.classList.toggle("keep-cursor", !l.hideCursor);
     this.ui.artist.hidden = !l.artist; this.ui.album.hidden = !l.album; this.ui.next.hidden = !l.next;
     this.clock();
@@ -116,14 +142,39 @@ export class CinematicView {
     this.pos?.sync();
   }
 
+  private makePanel(btn: HTMLElement): NonNullable<CinematicView["panel"]> {
+    const now = () => { const x = this.platform.snapshot().track; return { image: safeImageUrl(x?.image), title: x?.title ?? "", artist: x ? artistLine(x) : "" }; };
+    const base = { get: () => this.store.get(), save: (p: Partial<ReturnType<ConfigStore["get"]>>) => { this.store.update(p); }, now };
+    const title = h("h2"), back = IconButton("back", t("cine.quick"), () => { panel.show("quick"); el.querySelector<HTMLElement>(".ob-cine-panel-body button")?.focus(); }, { size: 20 }), body = h("div", { class: "ob-cine-panel-body" });
+    const el = h("aside", { class: "ob-cine-panel" }, h("header", null, back, title, IconButton("close", t("close"), () => this.togglePanel(btn), { size: 20 })), body);
+    const quick = cineQuick({ ...base, video: () => this.video?.get() ?? null, toVideo: (on) => void this.video?.to(on ? "video" : "audio"), advanced: () => { panel.show("full"); body.querySelector<HTMLElement>("button")?.focus(); } });
+    const panel: NonNullable<CinematicView["panel"]> = {
+      el, page: "quick", quick: () => { if (panel.page === "quick") quick.draw(); },
+      show: (page) => {
+        panel.page = page;
+        el.classList.toggle("is-full", page === "full");
+        back.hidden = page === "quick";
+        setText(title, t(page === "full" ? "set.sec.advanced" : "nav_cinematic"));
+        setAttr(el, "aria-label", t(page === "full" ? "set.sec.advanced" : "cine.quick"));
+        if (page === "quick") quick.draw();
+        replace(body, page === "full" ? cineEditor(base) : quick.el);
+        body.scrollTop = 0;
+      },
+    };
+    return panel;
+  }
   private togglePanel(btn: HTMLElement): void {
-    const on = !this.panel;
+    const on = this.panelOn = !this.panelOn;
     setAttr(btn, "aria-expanded", String(on));
-    this.root?.classList.toggle("has-panel", on);
-    if (!on) { this.panel?.remove(); this.panel = null; btn.focus(); this.wake(); return; }
-    this.panel = h("aside", { class: "ob-cine-panel", "aria-label": t("cine.editor") }, h("h2", null, t("cine.editor")), cineEditor({ get: () => this.store.get(), save: (p) => { this.store.update(p); } }));
-    this.root?.append(this.panel);
-    this.panel.querySelector<HTMLElement>("button")?.focus();
+    if (!on) { this.panel?.el.classList.remove("is-open"); this.panel?.el.setAttribute("inert", ""); btn.focus(); this.wake(); return; }
+    if (!this.panel) { this.panel = this.makePanel(btn); this.host?.append(this.panel.el); }
+    const { el, show } = this.panel;
+    show("quick");
+    el.removeAttribute("inert");
+    void el.offsetWidth; // the closed state has to be laid out once, or there is nothing to slide from
+    el.classList.add("is-open");
+    this.wake();
+    el.querySelector<HTMLElement>(".ob-cine-panel-body button")?.focus();
   }
 
   private key(e: KeyboardEvent, tune: HTMLElement): void {
@@ -133,11 +184,11 @@ export class CinematicView {
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopImmediatePropagation(); // the app-wide Escape handler must not close something else too
-      if (this.panel) this.togglePanel(tune); else this.close();
-    } else if (e.key === "Tab") trapTab(e, this.root);
+      if (this.panelOn && this.panel?.page === "full") { this.panel.show("quick"); this.panel.el.querySelector<HTMLElement>(".ob-cine-panel-body button")?.focus(); } else if (this.panelOn) this.togglePanel(tune); else this.close();
+    } else if (e.key === "Tab") trapTab(e, this.host!);
     else if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
     else if (e.key === " " && tag !== "BUTTON") { e.preventDefault(); this.platform.togglePlay(); }
-    else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !this.panel) { e.preventDefault(); if (e.shiftKey) { if (e.key === "ArrowRight") this.platform.next(); else this.platform.prev(); } else { const ms = Math.max(0, Math.min(this.duration, this.platform.progress() + (e.key === "ArrowRight" ? 5000 : -5000))); this.platform.seek(ms); this.pos?.jump(ms); } }
+    else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !this.panelOn) { e.preventDefault(); if (e.shiftKey) { if (e.key === "ArrowRight") this.platform.next(); else this.platform.prev(); } else { const ms = Math.max(0, Math.min(this.duration, this.platform.progress() + (e.key === "ArrowRight" ? 5000 : -5000))); this.platform.seek(ms); this.pos?.jump(ms); } }
   }
 
   private async track(snap: PlayerSnapshot): Promise<void> {
@@ -154,6 +205,7 @@ export class CinematicView {
     setText(ui.artist, tr ? artistLine(tr) || t("unknown_artist") : "");
     setText(ui.album, tr?.album ?? "");
     this.upNext();
+    if (this.panelOn) this.panel?.quick();
     this.root.classList.remove("no-lyrics");
     replace(ui.lyrics);
     if (!tr) { this.root.classList.add("no-lyrics"); return; }
@@ -190,6 +242,7 @@ export class CinematicView {
     mark(ui.shuffle, s.shuffle); mark(ui.repeat, s.repeat > 0); mark(ui.like, s.heart === true);
     ui.like.hidden = s.heart === null;
     setAttr(ui.like, "aria-label", t(s.heart ? "dock_favorite_remove" : "dock_favorite_add"));
+    ui.like.classList.add("ob-heart");
     setIcon(ui.like.querySelector("svg")!, "favorite", s.heart === true);
     setIcon(ui.repeat.querySelector("svg")!, s.repeat === 2 ? "repeatOne" : "repeat", s.repeat > 0);
     setAttr(ui.repeat, "aria-label", t(s.repeat === 2 ? "dock_repeat_track" : s.repeat === 1 ? "dock_repeat_context" : "dock_repeat_off"));
@@ -229,18 +282,20 @@ export class CinematicView {
     if (!this.root) return;
     this.root.classList.remove("is-idle");
     clearTimeout(this.idle);
-    if (this.look.idleSec > 0 && !this.panel) this.idle = setTimeout(() => this.root?.classList.add("is-idle"), this.look.idleSec * 1000);
+    if (this.look.idleSec > 0 && !this.panelOn) this.idle = setTimeout(() => this.root?.classList.add("is-idle"), this.look.idleSec * 1000);
   }
 
   close(): void {
     document.documentElement.classList.remove("ob-cine-open");
     clearTimeout(this.idle);
-    if (document.fullscreenElement === this.root && this.root) document.exitFullscreen?.().catch(() => {});
+    if (document.fullscreenElement === this.host && this.host) document.exitFullscreen?.().catch(() => {});
+    this.release?.();
+    this.release = null; this.place = "";
     this.scope?.dispose();
-    this.scope = null; this.pos = null; this.panel = null; this.dragging = false;
+    this.scope = null; this.pos = null; this.panel = null; this.panelOn = false; this.dragging = false;
     this.seq++;
-    this.root?.remove();
-    this.root = null;
+    this.host?.remove();
+    this.host = this.root = null;
     this.prevFocus?.focus?.();
     this.prevFocus = null;
   }

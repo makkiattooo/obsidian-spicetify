@@ -17,8 +17,11 @@ import { mountCollection } from "./collection.ts";
 import { mountArtist } from "./artist.ts";
 import { mountSearch } from "./search.ts";
 import { mountBrowse } from "./browse.ts";
+import { mountProfile } from "./profile.ts";
+import { mountShow } from "./show.ts";
+import type { ClientServices } from "../platform/client.ts";
 
-export interface PageDeps { platform: SpotifyPlatform; store: ConfigStore; history: HistoryService; openSettings: (category?: string) => void }
+export interface PageDeps { platform: SpotifyPlatform; store: ConfigStore; history: HistoryService; client: ClientServices; openSettings: (category?: string) => void; openInsights: () => void }
 export interface PageContext extends PageDeps {
   uri: string;
   scope: Scope;
@@ -43,6 +46,8 @@ export function resolve(path: string): Target | null {
   if (p.length !== 2) return null;
   if (p[0] === "genre" || p[0] === "section") return { view: "browse", uri: `spotify:${p[0] === "genre" ? "page" : "section"}:${p[1]}` };
   if (p[0] === "collection" && p[1] === "tracks") return { view: "liked", uri: LIKED };
+  if (p[0] === "user") return { view: "profile", uri: `spotify:user:${p[1]}` };
+  if (p[0] === "show") return { view: "show", uri: `spotify:show:${p[1]}` };
   return p[0] === "playlist" || p[0] === "album" || p[0] === "artist" ? { view: p[0], uri: `spotify:${p[0]}:${p[1]}` } : null;
 }
 
@@ -97,7 +102,7 @@ export class PageHost {
     scope.timeout(() => { if (navigator.onLine === false && root.querySelector(".ob-page-wait")) this.waitForNetwork(page); }, 1500);
     try {
       if (target.view === "search") page.update = mountSearch(ctx);
-      else (target.view === "browse" ? mountBrowse : target.view === "artist" ? mountArtist : mountCollection)(ctx);
+      else (target.view === "browse" ? mountBrowse : target.view === "profile" ? mountProfile : target.view === "show" ? mountShow : target.view === "artist" ? mountArtist : mountCollection)(ctx);
     } catch (e) { ctx.giveUp(e); }
   }
 

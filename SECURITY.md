@@ -4,7 +4,7 @@ Obsidian runs inside the Spotify Desktop renderer through Spicetify, with the sa
 
 ## Reporting a vulnerability
 
-Please **do not** open a public issue for a security problem. Use GitHub's private vulnerability reporting ("Security" tab → "Report a vulnerability") on this repository. If that is unavailable, open an issue asking for a private contact channel without including details. This is a volunteer-maintained beta: expect a first response within about a week.
+Please **do not** open a public issue for a security problem. Use GitHub's private vulnerability reporting ("Security" tab → "Report a vulnerability") on this repository. If that is unavailable, open an issue asking for a private contact channel without including details. This is a volunteer-maintained project: expect a first response within about a week.
 
 ## Scope
 

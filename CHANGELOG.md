@@ -1,8 +1,43 @@
 # Changelog
 
-## Unreleased
+## 7.0.0 — Complete Interface
 
-### Phase II: product redesign
+First stable release. It covers everything since 6.1.0-beta.5: Obsidian now draws its own pages, panels, menus and settings, and starts and navigates faster. Settings, themes, layouts and history from earlier versions are kept; the configuration moves from schema 7 to 9 and the old copy stays in storage.
+
+### Interface and controls
+
+**Added**
+- **Theme Studio**: every colour of the interface by meaning (55 tokens), with a large live preview you can click, a colour picker (HEX, RGB, HSL, OKLCH), a palette generator with nine schemes, colours from a cover or picture, effects, a contrast check with colour-blindness views, undo, comparison, import and export. Themes can follow the time of day, the system, the cover or the current view.
+- **Shortcuts for everything**: one list of actions behind the palette, buttons, menus and keys. Any action can have several combinations, up to three presses long, with conflict warnings, plus macros made of those actions (no custom code).
+- **Top bar**: choose, order and group its buttons, set size and spacing. Account menu, notifications and friend activity are Obsidian's own panels. A lock shows an active private session and can end it.
+- **Player bar**: move every control between three zones, set position, width, height, cover and buttons, and assign gestures. Add the current track to several playlists at once, and open details that keep Spotify's data and your own listening apart.
+- **Islands**: join the library, main view, right panel, player and top bar in any combination; borders, corners and gaps follow.
+- **Library panel**: sections you can order, limit and collapse, eight looks, saved filters and collections.
+- **Video**: Spotify's own picture is shown in the right panel, Cinematic and a Home module. There is one player, and its restrictions stay in force.
+- **Downloads**: what Spotify keeps offline on this computer, with progress and errors, through Spotify's own mechanism only.
+- **Profile and podcast pages**, interface profiles, and Spotify's own preferences inside Obsidian's settings.
+- Home's header can be shortened, aligned, given its own text or hidden.
+- Horizontal lists have arrows, Shift + scroll and keyboard support.
+
+**Changed**
+- **Settings** have two groups, Obsidian and Spotify, with one search over both.
+- **Cinematic** has a small quick panel on the left: compositions drawn as they really look, background, lyrics, cover, player, audio or video, and hiding the controls while listening. Everything else is in the advanced editor behind one button. The picture does not move when the panel opens.
+- Menus, tooltips and dialogs share one system. They stay inside the window, return focus and close in order with Escape.
+- Resize handles sit in the gap between panels instead of on a panel's edge.
+- Window buttons blend with the top bar in every theme. Obsidian's own set is optional and used in Cinematic.
+
+**Fixed**
+- Videos could not be watched, because Obsidian hid the only surface Spotify draws them on.
+- The state of the private session and of downloads was missed when Spotify offered those services only after the theme had started.
+- Escape in Cinematic closed the whole view instead of the open panel.
+
+**Known limits**
+- Windows draws the native window buttons itself, so their icons are always white. Obsidian's own buttons do not show the Snap Layouts flyout on hover; `Win+Z`, dragging and `Win` + arrows work.
+- Preferences, the full discography, lyrics, concerts, single episodes and the full-page queue are still Spotify's own pages in Obsidian's colours.
+- Not tested on a real device or account: moving playback to a second device (tested with a mock), finishing a download, and a video picture, because Spotify's video servers answered with errors during testing. The fallback for that case works.
+- Verified on Windows 11 with Spotify 1.3.14.3042 and Spicetify 2.46.7 only.
+
+### Product redesign
 
 **New pages and panels**
 - Playlists, liked songs, albums, artists, search results, Browse and its categories are Obsidian's own pages. Track lists have five layouts (Classic, Compact, Detailed, Gallery, Analytics), a choice of columns and density, filters (artist, liked, not played, duplicates, video), sorting and search. Each page can be handed back to Spotify in Settings, and a page that cannot be loaded falls back by itself.
@@ -11,7 +46,7 @@
 - The right panel shows the cover, artist, album and what is next, in the order you choose. Its statistics moved to Insights.
 - The player has presets, an editor and your own saved presets. It lines up with the panels.
 - Cinematic mode is new: Album, Lyrics, Minimal, Ambient, Immersive and Stage, plus custom presets.
-- Insights, the module catalogue and Settings are rebuilt. Modules have their own options and a live preview; there are 57 types.
+- Insights, the module catalogue and Settings are rebuilt. Modules have their own options and a live preview; there are 59 types.
 - Spotify Connect shows a device as active only after Spotify confirms it, with pending, failed and timed-out states. Tested with a mock, not with a second real device.
 - Corner radii, spacing and surfaces come from one set of tokens and can be changed in Settings.
 - All 15 languages are complete.
@@ -22,12 +57,12 @@
 - "Duplicates" no longer treats live versions, remixes and demos as the same track.
 - Collapsed panels can no longer receive keyboard focus.
 
-**Performance** (*live*, Spotify 1.3.14, medians of 3; time until the full content is there, without the theme / `6a8a297` / now)
+**Performance** (*live*, Spotify 1.3.14, medians of 3; time until the full content is there: without the theme / after the first round of work below / after the redesign. Measured before the additions above.)
 - Album 162 / 157 / 86 ms, artist 384 / 403 / 107, playlist 217 / 168 / 189, liked songs 354 / 426 / 136, search 292 / 370 / 130, Home 770 / 327 / 333.
 - After a reload the first Home images appear after 1.38 s (2.65 s without the theme; medians of 4).
 - Over 210 navigations Obsidian's own listeners, timers and observers stay constant; idle use of the main thread is 0.6 %.
 
-### Phase I: performance and stability
+### Performance and stability
 
 Figures come from `npm run bench`: a headless browser with a mocked Spotify client (400 tracks, 600 library items, 3000 listens, 60 ms latency), before → after. They are not measurements of the live client; entries marked *live* were measured in Spotify 1.3.14.
 

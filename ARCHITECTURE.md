@@ -1,4 +1,4 @@
-# Obsidian Architecture (6.0.0-beta.2)
+# Obsidian Architecture
 
 ## Directory Layout
 
@@ -6,13 +6,13 @@
 Obsidian/
 ├── src/
 │   ├── core/          # lifecycle.ts (Scope/Emitter), dom.ts (safe builder), color.ts, format.ts, keys.ts
-│   ├── state/         # config.ts (schema v7 + v3-v6 migrations; new fields default safely), store.ts (ConfigStore + KV)
+│   ├── state/         # config.ts (schema v9, migrations from v3), studio.ts (themes, bars, library, macros, profiles), store.ts (ConfigStore + KV)
 │   ├── platform/      # selectors.ts (fallback registry), track.ts (normalizer), spotify.ts (adapter)
 │   ├── layout/        # engine.ts (authoritative responsive grid, resize handles, collapse, sidebar swap)
 │   ├── design-system/ # theme.ts (diffed CSS token engine + bounded artwork color cache)
 │   ├── icons/         # map.ts, generated.ts (91 build-time Material Symbols SVG paths), index.ts
 │   ├── components/    # ui.ts (Button, Switch, Slider, Custom Dropdown, PopoverMenu, Modal, Confirm)
-│   ├── i18n/          # index.ts, en.ts, pl.ts (100% key parity, Intl plural/date/number)
+│   ├── i18n/          # index.ts, en.ts, pl.ts locales/ (15 languages, full key parity, Intl plural/date/number)
 │   ├── navigation/    # chrome.ts (topbar + workspace lifecycle), palette.ts (Command Palette)
 │   ├── playback/      # dock.ts (single-row dock), lyricsSync.ts, sleepTimer.ts, focusMode.ts
 │   ├── queue/         # center.ts (repaired Playback Center: Now Playing, Lyrics, Queue)
@@ -24,7 +24,7 @@ Obsidian/
 │   ├── performance/   # profiler.ts (opt-in PerformanceObserver, timings, sanitized errors)
 │   ├── diagnostics/   # view.ts (Diagnostics panel + redacted JSON report)
 │   └── main.ts        # ObsidianApp orchestrator + Spicetify bootstrap
-├── styles/            # 00-tokens.css .. 08-workspaces.css (compiled into user.css)
+├── styles/            # 00-tokens.css .. 12-studio.css (compiled into user.css)
 ├── scripts/build.mjs  # Icon extraction + esbuild IIFE bundle + CSS concatenation
 └── tests/             # unit/ + integration/ (Node native test runner)
 ```
@@ -65,3 +65,17 @@ Obsidian/
 - `src/playback/connect.ts` and `devices.ts`: device transfer state machine and list. A device is active only when the client reports it.
 - `src/dashboard/form.ts` (module options and preview), `src/settings/editors.ts` (player and panel editors), `styles/11-pages.css`.
 - Configuration schema 8. Version 7 is migrated and left in storage.
+
+## 7.0.0 additions
+
+- `src/core/actions.ts` and `catalog.ts`: the one list of actions. The palette, top bar, player, menus, shortcuts and macros refer to an action by id; settings never hold code.
+- `src/components/layer.ts`: one stack for menus, panels, dialogs and tooltips. It owns placement, Escape, outside clicks and focus return.
+- `src/design-system/tokens.ts`: colours by meaning, computed from nine base colours. `src/settings/themeStudio.ts` edits a draft; nothing is stored before "Save".
+- `src/layout/islands.ts`: geometry of joined panels (pure). `LayoutEngine.setWide()` lends the right panel's room to a workspace without touching the configuration.
+- `src/navigation/topbar.ts`, `account.ts` and `windowControls.ts`: top bar, account panels and window buttons.
+- `src/platform/client.ts`: private session, offline state, profile and preferences. Spotify adds some of these services after the theme starts, so they are looked for again for 20 s.
+- `src/playback/video.ts`: hands Spotify's single video element to the surface that wants it most. There is never a second player.
+- `src/pages/show.ts`, `src/pages/profile.ts`, `src/downloads/`, `src/playback/details.ts`.
+- `src/cinematic/cinematic.ts`: the panel is a sibling of the picture inside `.ob-cine-host`, so opening it cannot move or restyle the composition. Miniatures are the real markup, scaled.
+- `src/settings/workspace.ts`: `SETTINGS_GROUPS` lists the two groups; one search covers both.
+- Configuration schema 9. Older versions are migrated and left in storage.

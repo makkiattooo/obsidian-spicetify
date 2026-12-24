@@ -19,20 +19,26 @@ html .Root__now-playing-bar.Root__now-playing-bar { position: relative; margin: 
   row-gap: 3px;
   height: var(--ob-dock-height);
   padding: 0 var(--ob-s4);
-  background-color: var(--ob-surface-1);
-  border: 1px solid var(--ob-border);
-  border-radius: var(--ob-dock-r);
+  background-color: var(--ob-dock);
+  border: var(--ob-dock-line, 1px) solid var(--ob-border);
+  border-width: var(--isl-d-w, var(--ob-dock-line, 1px));
+  border-color: var(--isl-d-c, var(--ob-border));
+  border-radius: var(--isl-d-r, var(--ob-dock-r));
+  box-shadow: var(--isl-shadow, none);
   box-sizing: border-box;
   user-select: none;
 }
 .ob-dock-track { grid-area: track; }
 .ob-dock-transport { grid-area: transport; justify-self: center; }
 .ob-dock-timeline { grid-area: timeline; }
-.ob-dock-end { grid-area: tools; justify-self: end; display: flex; align-items: center; gap: var(--ob-s3); }
-/* other arrangements place volume and tools on their own */
-html:is([data-ob-dock="inline"], [data-ob-dock="left"], [data-ob-dock-vol="transport"]) .ob-dock-end { display: contents; }
-.ob-dock-vol { grid-area: volume; }
-.ob-dock-utils { grid-area: tools; justify-self: end; }
+.ob-dock-utils { grid-area: tools; justify-self: end; min-width: 0; max-width: 100%; }
+.ob-dock .is-dropped { display: none; }
+.ob-dock-sep { flex: none; width: 1px; height: 22px; margin-inline: 4px; background: var(--ob-border-strong); }
+.ob-dock-space { flex: 1 1 12px; min-width: 12px; }
+.ob-dock-lbl { display: none; }
+.ob-dock.has-labels .ob-dock-btn:has(.ob-dock-lbl) { width: auto; padding-inline: 10px; gap: 6px; border-radius: var(--ob-r-button); }
+.ob-dock.has-labels .ob-dock-lbl { display: inline; font-size: 12px; white-space: nowrap; }
+.ob-dock-btn.is-busy { opacity: .5; }
 
 .ob-dock button,
 .ob-dock input {
@@ -108,13 +114,14 @@ html:is([data-ob-dock="inline"], [data-ob-dock="left"], [data-ob-dock-vol="trans
 .ob-dock-transport {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ob-dock-gap, 4px);
   flex-shrink: 0;
 }
 
 .ob-dock-btn {
-  width: 34px;
-  height: 34px;
+  width: var(--ob-dock-btn, 36px);
+  height: var(--ob-dock-btn, 36px);
+  flex: none;
   border-radius: 50%;
 }
 
@@ -122,8 +129,9 @@ html:is([data-ob-dock="inline"], [data-ob-dock="left"], [data-ob-dock-vol="trans
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: calc(var(--ob-dock-btn, 36px) + 4px);
+  height: calc(var(--ob-dock-btn, 36px) + 4px);
+  flex: none;
   margin-inline: 4px;
   border-radius: 50%;
   border: 0;
@@ -162,16 +170,16 @@ html:is([data-ob-dock="inline"], [data-ob-dock="left"], [data-ob-dock-vol="trans
   -webkit-appearance: none;
   appearance: none;
   flex: 1;
-  height: 5px;
+  height: var(--ob-dock-bar, 4px);
   border-radius: var(--ob-radius-pill);
-  background: linear-gradient(to right, var(--ob-accent) var(--ob-pct, 0%), var(--ob-surface-3) var(--ob-pct, 0%));
+  background: linear-gradient(to right, var(--ob-progress) var(--ob-pct, 0%), var(--ob-progress-track) var(--ob-pct, 0%));
   cursor: pointer;
 }
 html[data-ob-progress="thick"] .ob-seek {
-  height: 7px;
+  height: calc(var(--ob-dock-bar, 4px) + 3px);
 }
 html[data-ob-progress="pill"] .ob-seek {
-  height: 9px;
+  height: calc(var(--ob-dock-bar, 4px) + 5px);
 }
 .ob-seek::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -205,8 +213,7 @@ html[data-ob-progress="pill"] .ob-seek {
 .ob-dock-utils {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
+  gap: var(--ob-dock-gap, 4px);
 }
 
 .ob-dock-timer-badge {
@@ -224,16 +231,23 @@ html[data-ob-progress="pill"] .ob-seek {
 }
 
 /* ---- arrangements ---- */
-/* one row: track, transport, timeline, volume, tools */
-html[data-ob-dock="inline"] .ob-dock { grid-template-columns: minmax(140px, 1fr) auto minmax(160px, 2fr) auto auto; grid-template-areas: "track transport timeline volume tools"; grid-template-rows: auto; }
+/* one row: track, transport, timeline, tools */
+html[data-ob-dock="inline"] .ob-dock { grid-template-columns: minmax(140px, 1fr) auto minmax(160px, 2fr) auto; grid-template-areas: "track transport timeline tools"; grid-template-rows: auto; }
 /* transport first, the track with its timeline in the middle */
-html[data-ob-dock="left"] .ob-dock { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "transport track volume tools" "transport timeline volume tools"; }
+html[data-ob-dock="left"] .ob-dock { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "transport track tools" "transport timeline tools"; }
 html[data-ob-dock="left"] .ob-dock-track { --ob-dock-art: calc(var(--ob-dock-height) * .5); }
-/* volume next to the playback buttons */
-html[data-ob-dock="stacked"][data-ob-dock-vol="transport"] .ob-dock { grid-template-columns: minmax(0, 1fr) minmax(280px, 38%) auto minmax(0, 1fr); grid-template-areas: "track transport volume tools" "track timeline volume tools"; }
-html[data-ob-dock="inline"][data-ob-dock-vol="transport"] .ob-dock { grid-template-columns: minmax(140px, 1fr) auto auto minmax(160px, 2fr) auto; grid-template-areas: "track transport volume timeline tools"; }
-html[data-ob-dock="left"][data-ob-dock-vol="transport"] .ob-dock { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "transport volume track tools" "transport volume timeline tools"; }
-html[data-ob-dock-vol="hidden"] .ob-dock-vol { display: none; }
+
+/* ---- own look (Player Dock Studio) ---- */
+.ob-dock { width: var(--ob-dock-w, 100%); margin: 0 auto; }
+html[data-ob-dock-mode="floating"] .ob-dock-host { padding: 0 var(--ob-dock-m, 0) var(--ob-dock-m, 0); }
+html[data-ob-dock-mode="floating"][data-ob-dock-pos="top"] .ob-dock-host { padding: var(--ob-dock-m, 0) var(--ob-dock-m, 0) 0; }
+.ob-dock { background-image: var(--ob-dock-gradient, none), var(--ob-dock-img, none); }
+html[data-ob-dock-cover="round"] .ob-dock-art { border-radius: 50%; }
+html[data-ob-dock-cover="vinyl"] .ob-dock-art { border-radius: 50%; box-shadow: inset 0 0 0 3px var(--ob-bg), 0 0 0 1px var(--ob-border-strong); }
+html[data-ob-dock-cover="vinyl"] .ob-dock-art::after { content: ""; position: absolute; width: 18%; height: 18%; border-radius: 50%; background: var(--ob-bg); box-shadow: 0 0 0 2px var(--ob-border-strong); }
+html[data-ob-dock-thumb="always"] .ob-dock .ob-seek::-webkit-slider-thumb { opacity: 1; }
+html[data-ob-dock-thumb="none"] .ob-dock .ob-seek:not(:focus-visible)::-webkit-slider-thumb { opacity: 0; }
+html[data-ob-dock-accent="true"] .ob-dock-play { background-color: var(--ob-play); color: var(--ob-play-icon); }
 
 /* progress along the upper edge of the bar */
 html[data-ob-progress="edge"] .ob-dock-timeline { position: absolute; inset: -1px 0 auto; z-index: 2; height: 4px; gap: 0; }
@@ -249,7 +263,7 @@ html[data-ob-dock-mode="integrated"] .ob-dock { border-width: 1px 0 0; border-co
 html[data-ob-dock-mode="integrated"][data-ob-fullh="none"] .ob-dock-host { margin-inline: calc(var(--ob-gap) * -1); }
 
 /* backgrounds */
-html[data-ob-dock-bg="glass"] .ob-dock { background-color: color-mix(in srgb, var(--ob-surface-2) calc(var(--ob-dock-alpha) * 100%), transparent); border-color: var(--ob-border-subtle); }
+html[data-ob-dock-bg="glass"] .ob-dock { backdrop-filter: blur(var(--ob-dock-blur, 0));  background-color: color-mix(in srgb, var(--ob-surface-2) calc(var(--ob-dock-alpha) * 100%), transparent); border-color: var(--ob-border-subtle); }
 html[data-ob-dock-bg="clear"] .ob-dock { background: none; border-color: transparent; }
 html[data-ob-dock-bg="artwork"] .ob-dock { overflow: hidden; }
 html[data-ob-dock-bg="artwork"] .ob-dock::before { content: ""; position: absolute; inset: -40px; z-index: -1; background: var(--ob-dock-cover, none) center / cover; filter: blur(32px) saturate(1.2) brightness(.45); opacity: var(--ob-dock-alpha); }
@@ -261,7 +275,6 @@ html[data-ob-scheme="light"][data-ob-dock-bg="artwork"] .ob-dock::before { filte
   .ob-dock { column-gap: var(--ob-s3); }
 }
 @container ob-dock (max-width: 760px) {
-  .ob-dock .ob-dock-vol, .ob-dock-secondary { display: none; }
   html:is([data-ob-dock="stacked"], [data-ob-dock="left"]) .ob-dock.ob-dock { grid-template-columns: minmax(0, 1fr) minmax(200px, 44%) auto; grid-template-areas: "track transport tools" "track timeline tools"; }
 }
 

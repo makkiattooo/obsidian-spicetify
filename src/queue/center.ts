@@ -5,6 +5,7 @@
  * - Never renders an empty void: explicit loading, empty, error, or native fallback.
  */
 import { nowPlayingView } from "./nowPlaying.ts";
+import type { VideoService } from "../playback/video.ts";
 import { clear, h } from "../core/dom.ts";
 import { formatClock, formatDuration } from "../core/format.ts";
 import { Scope } from "../core/lifecycle.ts";
@@ -14,6 +15,7 @@ import { q } from "../platform/selectors.ts";
 import type { LyricsResult, SpotifyPlatform, PlayerSnapshot } from "../platform/spotify.ts";
 import { artistLine, type Track } from "../platform/track.ts";
 import { morph } from "../dashboard/morph.ts";
+import type { ClientServices } from "../platform/client.ts";
 import { openEntityMenu } from "../components/entityMenu.ts";
 import { activeLineIndex, isInstrumental, markLines, ProgressClock } from "../playback/lyricsSync.ts";
 import { analyzeQueue } from "../playlists/intelligence.ts";
@@ -57,13 +59,21 @@ export class PlaybackCenter {
   private layout: LayoutEngine;
   private cb: { openCinematic: () => void; openShufflePreview: () => void };
 
+  private video: VideoService | null = null;
+  private client?: ClientServices;
+  private videoOff: (() => void) | null = null;
+
   constructor(
     platform: SpotifyPlatform,
     store: ConfigStore,
     history: HistoryService,
     layout: LayoutEngine,
     cb: { openCinematic: () => void; openShufflePreview: () => void },
+    video: VideoService | null = null,
+    client?: ClientServices,
   ) {
+    this.video = video;
+    this.client = client;
     this.platform = platform;
     this.store = store;
     this.history = history;
@@ -74,9 +84,10 @@ export class PlaybackCenter {
 
   init(): void {
     this.syncMount();
+    if (this.video) this.scope.add(this.video.events.on("change", () => this.paintVideo()));
     this.scope.add(this.store.events.on("change", ({ keys }) => {
       if (keys.includes("centerEnabled")) this.syncMount();
-      if (this.activeTab === "now" && keys.some((k) => k === "centerSections" || k === "centerNextCount")) this.renderActive();
+      if (this.activeTab === "now" && keys.some((k) => k === "centerSections" || k === "centerNextCount" || k === "video")) { if (keys.includes("video")) this.npKey = ""; this.renderActive(); }
     }));
     this.scope.add(this.platform.events.on("song", (snap) => {
       this.lyricsTrackUri = "";
@@ -124,6 +135,7 @@ export class PlaybackCenter {
   openTab(tab?: CenterTab): void {
     if (tab) this.activeTab = tab;
     this.nativeMode = false;
+    this.layout.setWide(false);
     if (this.store.get().rightCollapsed) this.store.update({ rightCollapsed: false });
     this.syncMount();
     this.root?.classList.remove("is-native-mode");
@@ -300,7 +312,7 @@ export class PlaybackCenter {
     this.seq++;
     this.stopLyricsSync();
     if (this.activeTab !== "queue") this.queueList = null;
-    if (this.activeTab !== "now") this.npKey = "";
+    if (this.activeTab !== "now") { this.npKey = ""; this.leaveVideo(); }
     try {
       if (this.activeTab === "now") this.renderNowPlaying(this.platform.snapshot());
       else if (this.activeTab === "lyrics") this.renderLyrics(this.platform.snapshot());
@@ -317,16 +329,27 @@ export class PlaybackCenter {
     const key = JSON.stringify([tr?.uri, tr?.title, tr?.image, c.centerSections]);
     if (key === this.npKey && this.bodyEl.firstChild) { this.paintUpNext(); this.paintHeart(); return; } // same track: nothing to rebuild
     this.npKey = key;
+    this.leaveVideo();
     clear(this.bodyEl);
     this.bodyEl.scrollTop = 0;
     if (!tr) {
       this.bodyEl.append(EmptyState("album", t("no_track_playing"), t("select_track_hint"), Button(t("center_native_fallback"), () => this.toggleNativeMode(true))));
       return;
     }
-    this.bodyEl.append(...nowPlayingView({ platform: this.platform, sections: c.centerSections, openMenu: (e) => openEntityMenu({ platform: this.platform, store: this.store }, tr.uri, e, tr) }, tr));
+    this.bodyEl.append(...nowPlayingView({ platform: this.platform, sections: c.centerSections, openMenu: (e) => openEntityMenu({ platform: this.platform, store: this.store, client: this.client }, tr.uri, e, tr) }, tr));
+    const art = this.video && this.bodyEl.querySelector<HTMLElement>(".ob-np-art");
+    if (art && c.video.panel) this.videoOff = this.video!.offer("panel", art);
+    this.paintVideo();
     this.paintUpNext();
     this.paintHeart();
   }
+
+  /** The picture takes the cover's place while a video plays and no bigger surface has it. */
+  private paintVideo(): void {
+    const v = this.video?.get();
+    this.bodyEl?.querySelector(".ob-np-art")?.classList.toggle("has-video", !!v?.playing && v.surface === "panel");
+  }
+  private leaveVideo(): void { const off = this.videoOff; this.videoOff = null; off?.(); }
 
   private paintHeart(): void {
     const b = this.bodyEl?.querySelector<HTMLButtonElement>(".ob-np-like"), heart = this.platform.snapshot().heart;
@@ -527,7 +550,7 @@ export class PlaybackCenter {
           caps.queueRemove ? IconButton("close", t("center_queue_remove"), () => this.platform.removeFromQueue([tr]), { size: 16 }) : null,
         )
       : null;
-    const row = h("div", { class: `ob-queue-row${editable && caps.queueReorder ? " is-draggable" : ""}`, title: tr.title, "data-key": key, onContextmenu: ((e: MouseEvent) => { e.preventDefault(); openEntityMenu({ platform: this.platform, store: this.store }, tr.uri, e, tr); }) as unknown as EventListener },
+    const row = h("div", { class: `ob-queue-row${editable && caps.queueReorder ? " is-draggable" : ""}`, title: tr.title, "data-key": key, onContextmenu: ((e: MouseEvent) => { e.preventDefault(); openEntityMenu({ platform: this.platform, store: this.store, client: this.client }, tr.uri, e, tr); }) as unknown as EventListener },
       tr.image ? h("img", { src: tr.image, alt: "", loading: "lazy", draggable: "false" }) : h("img", { alt: "", draggable: "false" }),
       h("div", { class: "ob-queue-meta" },
         h("div", { class: "ob-queue-title" }, tr.title || t("unknown_track")),
@@ -576,6 +599,7 @@ export class PlaybackCenter {
   }
 
   dispose(): void {
+    this.leaveVideo();
     this.unmount();
     this.scope.dispose();
   }

@@ -16,18 +16,26 @@ import { artistLine } from "../platform/track.ts";
 import { followProgress, type ProgressFollower } from "./progress.ts";
 import type { SleepTimer } from "../playback/sleepTimer.ts";
 import type { ConfigStore } from "../state/store.ts";
-import { openPopoverMenu } from "../components/ui.ts";
-import type { DockItem } from "../state/config.ts";
+import { menuLine, openContextMenu, openPopoverMenu, type MenuItem } from "../components/ui.ts";
+import type { IconName } from "../icons/map.ts";
+import { MODULE_ACTION } from "../core/catalog.ts";
+import type { ActionRegistry, KeyService } from "../core/actions.ts";
+import type { VideoService } from "./video.ts";
 import { openDevicePanel } from "./devices.ts";
 
 export interface DockCallbacks {
-  openCinematic: () => void;
-  toggleMini: () => void;
-  toggleCenter: (tab?: "now" | "lyrics" | "queue") => void;
-  openShufflePreview: () => void;
+  registry: ActionRegistry;
+  keys: KeyService;
+  video: VideoService;
   openSleepSettings: () => void;
-  toggleFocus: () => void;
+  customize: () => void;
 }
+
+/** What gives way first when the bar gets narrow. Everything that is not listed stays; what leaves is in the "more" menu. */
+const LEAVES = ["share", "radio", "focus", "details", "download", "mini", "cinematic", "sleep", "lyrics", "back15", "fwd15", "volume", "queue", "video", "connect", "add", "repeat", "shuffle", "like"];
+/** Order of the "more" menu; "" is a line. */
+const MORE = ["like", "add", "details", "", "video", "lyrics", "queue", "", "connect", "mini", "cinematic", "download", "", "radio", "share", "focus"];
+const ICONS: Record<string, IconName> = { back15: "rewind", fwd15: "ahead", add: "add", details: "info", lyrics: "lyrics", queue: "queue", cinematic: "cinematic", mini: "mini", focus: "focus", download: "offline", radio: "radio", share: "share", video: "video" };
 
 export class PlaybackDock {
   private scope = new Scope("playback-dock");
@@ -41,7 +49,10 @@ export class PlaybackDock {
   private store: ConfigStore;
   private timer: SleepTimer;
   private wrap: HTMLElement | null = null;
-  private items = new Map<DockItem, HTMLElement[]>();
+  private mods = new Map<string, HTMLElement>();
+  private zones!: { left: HTMLElement; center: HTMLElement; right: HTMLElement };
+  private dropped = new Set<string>();
+  private overflowBtn!: HTMLButtonElement;
   private cb: DockCallbacks;
 
   // Cached element refs (updated in place without rebuilding DOM)
@@ -83,7 +94,7 @@ export class PlaybackDock {
       if (keys.includes("dockEnabled")) this.syncMount();
       else if (this.root) {
         if (keys.includes("shuffleMode")) this.syncShuffleIcon();
-        if (keys.includes("dockItems")) this.syncItems();
+        if (keys.includes("dockSlots") || keys.includes("dockExtra") || keys.includes("dockLayout")) this.arrange();
         if (keys.includes("dockBackground")) this.paintBackdrop();
         if (keys.includes("timeDisplay")) this.pos?.sync();
       }
@@ -117,6 +128,14 @@ export class PlaybackDock {
     this.updateState(this.platform.snapshot());
     this.paintTimer();
     this.viewScope = this.scope.child("playback-dock-view");
+    if (typeof ResizeObserver !== "undefined") {
+      let width = 0;
+      const ro = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== width) { width = w; this.fit(); } });
+      ro.observe(this.wrap);
+      this.viewScope.add(() => ro.disconnect());
+    }
+    this.viewScope.add(this.cb.video.events.on("change", () => this.paintVideo()));
+    this.gestures(this.root!, this.viewScope);
     this.pos = followProgress(this.platform, this.viewScope, (ms, dur) => {
       this.durationMs = dur;
       if (!this.draggingSeek) this.paintProgress(ms);
@@ -146,7 +165,8 @@ export class PlaybackDock {
     this.wrap?.remove();
     this.wrap = null;
     this.root = null;
-    this.items.clear();
+    this.mods.clear();
+    this.dropped.clear();
   }
 
   private build(): void {
@@ -171,14 +191,14 @@ export class PlaybackDock {
 
     // 3. Save track
     this.favIcon = icon("favorite", { size: 20 });
-    this.favBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", "aria-label": t("dock_favorite_add"), onClick: () => {
+    this.favBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-heart", "aria-label": t("dock_favorite_add"), onClick: () => {
       this.platform.toggleHeart();
     } }, this.favIcon);
 
     // 4-8. Transport controls: Shuffle | Prev | Play/Pause | Next | Repeat
     this.shuffleIcon = icon("shuffle", { size: 20 });
     this.shuffleBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_shuffle"), "aria-label": t("dock_shuffle"), onClick: () => {
-      if (this.store.get().shuffleMode !== "native") this.cb.openShufflePreview();
+      if (this.store.get().shuffleMode !== "native") this.run("shuffle.preview", this.shuffleBtn);
       else this.platform.toggleShuffle();
     } }, this.shuffleIcon);
 
@@ -194,7 +214,6 @@ export class PlaybackDock {
       this.platform.cycleRepeat();
     } }, this.repeatIcon);
 
-    const transport = h("div", { class: "ob-dock-transport" }, this.shuffleBtn, prevBtn, this.playBtn, nextBtn, this.repeatBtn);
 
     // 9-11. Elapsed | Seek bar (flex) | Duration
     this.elapsedEl = h("span", { class: "ob-dock-time" }, "0:00");
@@ -235,57 +254,124 @@ export class PlaybackDock {
 
     // 13. Playback Utilities + Responsive Overflow Menu
     this.timerBadge = h("button", { type: "button", class: "ob-dock-timer-badge", style: "display:none", title: t("sleep_title"), onClick: () => this.cb.openSleepSettings() }, icon("timer", { size: 16 }), h("span", null, ""));
-    const lyricsBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_lyrics"), "aria-label": t("dock_lyrics"), onClick: () => this.cb.toggleCenter("lyrics") }, icon("lyrics", { size: 20 }));
-    const cinematicBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_cinematic"), "aria-label": t("dock_cinematic"), onClick: () => this.cb.openCinematic() }, icon("cinematic", { size: 20 }));
-    const miniBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_mini"), "aria-label": t("dock_mini"), onClick: () => this.cb.toggleMini() }, icon("mini", { size: 20 }));
-    const queueBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_queue"), "aria-label": t("dock_queue"), onClick: () => this.cb.toggleCenter("queue") }, icon("queue", { size: 20 }));
-    const connectBtn = this.connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn ob-dock-secondary", title: t("dock_connect"), "aria-label": t("dock_connect"), "aria-haspopup": "dialog", "aria-expanded": "false", onClick: () => openDevicePanel(connectBtn, this.platform.devices) }, icon("connect", { size: 20 }));
-
-    const overflowBtn = h("button", {
-      type: "button",
-      class: "ob-icon-btn ob-dock-btn",
-      title: t("dock_overflow"),
-      "aria-label": t("dock_overflow"),
-      "aria-haspopup": "menu",
-      "aria-expanded": "false",
-    }, icon("more", { size: 20 }));
-    overflowBtn.addEventListener("click", () => {
-      openPopoverMenu(overflowBtn, [
-        { label: t("dock_lyrics"), iconName: "lyrics", onSelect: () => this.cb.toggleCenter("lyrics") },
-        { label: t("dock_queue"), iconName: "queue", onSelect: () => this.cb.toggleCenter("queue") },
-        { label: t("dock_connect"), iconName: "connect", onSelect: () => openDevicePanel(overflowBtn, this.platform.devices) },
-        { label: t("dock_miniplayer"), iconName: "miniplayer", disabled: !this.platform.hasNative("miniplayerButton"), onSelect: () => this.platform.clickNative("miniplayerButton") },
-        { label: t("dock_cinematic"), iconName: "cinematic", onSelect: () => this.cb.openCinematic() },
-        { label: t("dock_fullscreen"), iconName: "fullscreen", onSelect: () => {
-          if (!this.platform.clickNative("fullscreenButton")) {
-            if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-            else document.documentElement.requestFullscreen?.().catch(() => {});
-          }
-        } },
-        { label: t("sleep_title"), iconName: "timer", onSelect: () => this.cb.openSleepSettings() },
-        { label: t("nav_focus"), iconName: "focus", onSelect: () => this.cb.toggleFocus() },
-      ], "right", true);
-    });
-
-    const utils = h("div", { class: "ob-dock-utils" }, this.timerBadge, lyricsBtn, queueBtn, cinematicBtn, miniBtn, connectBtn, overflowBtn);
-    const trackGroup = h("div", { class: "ob-dock-track" }, artBtn, meta, this.favBtn);
-    this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, trackGroup, transport, timeline, h("div", { class: "ob-dock-end" }, volGroup, utils));
-    this.items = new Map<DockItem, HTMLElement[]>([
-      ["shuffle", [this.shuffleBtn]], ["repeat", [this.repeatBtn]], ["time", [this.elapsedEl, this.totalBtn]], ["lyrics", [lyricsBtn]], ["queue", [queueBtn]],
-      ["cinematic", [cinematicBtn]], ["mini", [miniBtn]], ["connect", [connectBtn]], ["more", [overflowBtn]],
-    ]);
-    this.syncItems();
+    const connectBtn = this.connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_connect"), "aria-label": t("dock_connect"), "aria-haspopup": "dialog", "aria-expanded": "false", onClick: () => openDevicePanel(connectBtn, this.platform.devices) }, icon("connect", { size: 20 }));
+    const more = this.overflowBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_overflow"), "aria-label": t("dock_overflow"), "aria-haspopup": "menu", "aria-expanded": "false", onClick: () => openPopoverMenu(more, this.moreItems(), "right", this.store.get().dockExtra.position === "bottom") }, icon("more", { size: 20 }));
+    this.mods = new Map<string, HTMLElement>([["cover", artBtn], ["info", meta], ["like", this.favBtn], ["shuffle", this.shuffleBtn], ["prev", prevBtn], ["play", this.playBtn], ["next", nextBtn], ["repeat", this.repeatBtn], ["volume", volGroup], ["sleep", this.timerBadge], ["connect", connectBtn], ["more", more]]);
+    this.zones = { left: h("div", { class: "ob-dock-track" }), center: h("div", { class: "ob-dock-transport" }), right: h("div", { class: "ob-dock-utils" }) };
+    this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, this.zones.left, this.zones.center, timeline, this.zones.right);
+    this.arrange();
   }
 
-  private syncItems(): void {
-    const on = this.store.get().dockItems;
-    for (const [k, els] of this.items) for (const el of els) el.hidden = !on[k];
+  private run(ref: string, from?: HTMLElement): void { this.cb.registry.run(ref, from); }
+
+  /** Element of a module; the simple ones are made when they are first used. */
+  private module(id: string): HTMLElement | null {
+    const have = this.mods.get(id);
+    if (have) return have;
+    const own = id.startsWith("do:"), ref = own ? id.slice(3) : MODULE_ACTION[id];
+    if (!ref || !this.cb.registry.has(ref)) return null;
+    const label = own ? this.cb.registry.label(ref) : t(`dock.item.${id}`);
+    const b = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: label, "aria-label": label, "data-action": ref, onClick: () => this.run(ref, b) }, icon(own ? this.cb.registry.get(ref)!.icon : ICONS[id] ?? "more", { size: 20 }), h("span", { class: "ob-dock-lbl" }, label));
+    this.mods.set(id, b);
+    return b;
+  }
+
+  /** Puts the modules where the settings say. Elements are moved, never rebuilt, so the focus and a running drag survive. */
+  private arrange(): void {
+    if (!this.root) return;
+    const c = this.store.get(), sl = c.dockSlots, x = c.dockExtra;
+    const fill = (zone: HTMLElement, ids: string[]) => {
+      const els = ids.map((id) => (id === "sep" ? h("i", { class: "ob-dock-sep", "aria-hidden": "true" }) : id === "space" ? h("i", { class: "ob-dock-space", "aria-hidden": "true" }) : this.module(id))).filter((e): e is HTMLElement => !!e);
+      const same = els.length === zone.children.length && els.every((e, i) => zone.children[i] === e);
+      if (!same) zone.replaceChildren(...els);
+    };
+    fill(this.zones.left, sl.left); fill(this.zones.center, sl.center);
+    fill(this.zones.right, [...sl.right, ...([...sl.left, ...sl.center, ...sl.right].includes("more") ? [] : ["more"])]);
+    this.elapsedEl.hidden = this.totalBtn.hidden = !x.time;
+    this.root.classList.toggle("has-labels", x.labels);
     this.syncHeart();
+    this.paintVideo();
+    this.paintTimer();
+    this.fit();
+  }
+
+  /** Moves modules into the "more" menu while the zones do not fit next to each other. */
+  private fit(): void {
+    const root = this.root, c = this.store.get();
+    if (!root) return;
+    for (const id of this.dropped) this.mods.get(id)?.classList.remove("is-dropped");
+    this.dropped.clear();
+    const width = root.clientWidth;
+    if (width) {
+      const need = () => {
+        const wide = (z: HTMLElement) => [...z.children].reduce((n, e) => { const el = e as HTMLElement; return n + (el.hidden || el.classList.contains("is-dropped") || el.classList.contains("ob-dock-space") ? 0 : (el === this.mods.get("info") ? 130 : el.offsetWidth) + c.dockExtra.gap); }, 0);
+        const l = wide(this.zones.left), m = wide(this.zones.center), r = wide(this.zones.right);
+        return c.dockLayout === "stacked" ? 2 * Math.max(l, r) + Math.max(m, 280, root.clientWidth * 0.38) + 76 : l + m + r + 260;
+      };
+      const all = [...c.dockSlots.left, ...c.dockSlots.center, ...c.dockSlots.right];
+      for (const id of [...all.filter((i) => i.startsWith("do:")).reverse(), ...LEAVES]) {
+        if (need() <= width) break;
+        const el = this.mods.get(id);
+        if (!el || !all.includes(id)) continue;
+        el.classList.add("is-dropped");
+        this.dropped.add(id);
+        this.overflowBtn.classList.remove("is-dropped"); // it takes room too
+      }
+    }
+    // an own bar without the button gets one only when something had to leave
+    this.overflowBtn.classList.toggle("is-dropped", !this.dropped.size && ![...c.dockSlots.left, ...c.dockSlots.center, ...c.dockSlots.right].includes("more"));
+  }
+
+  /** Everything the bar does not show right now, with its shortcut. */
+  private moreItems(): MenuItem[] {
+    const c = this.store.get(), reg = this.cb.registry, shown = new Set([...c.dockSlots.left, ...c.dockSlots.center, ...c.dockSlots.right].filter((id) => !this.dropped.has(id)));
+    const item = (ref: string, label = reg.label(ref), ic = reg.get(ref)?.icon): MenuItem => ({ label, iconName: ic, shortcut: this.cb.keys.hint(ref), disabled: !reg.available(ref), active: reg.get(ref)?.on?.(ref.split(":")[1]) || undefined, onSelect: () => this.run(ref, this.overflowBtn) });
+    const out: MenuItem[] = [];
+    for (const id of MORE) {
+      if (!id) { if (out.length && !out[out.length - 1].separator) out.push(menuLine); continue; }
+      if (!shown.has(id)) out.push(item(MODULE_ACTION[id], t(`dock.item.${id}`), ICONS[id]));
+    }
+    for (const id of this.dropped) if (id.startsWith("do:")) out.push(item(id.slice(3)));
+    out.push({ label: t("dock_fullscreen"), iconName: "fullscreen", onSelect: () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else document.documentElement.requestFullscreen?.().catch(() => {}); } },
+      { label: t("sleep_title"), iconName: "timer", children: () => reg.get("sleep.set")!.values!().map((v) => item(`sleep.set:${v.value}`, v.label, undefined)) }, menuLine,
+      { label: t("dock.customize"), iconName: "tune", onSelect: () => this.cb.customize() });
+    return out;
+  }
+
+  /** Optional gestures; without a setting the bar behaves as before. */
+  private gestures(root: HTMLElement, s: Scope): void {
+    const g = () => this.store.get().dockExtra.gestures, part = (e: Event) => { const el = e.target as HTMLElement; return el.closest(".ob-dock-art") ? "cover" : el.closest(".ob-dock-meta") ? "info" : el.closest("button, input") ? "" : "bar"; };
+    s.on(root, "dblclick", (e) => { const p = part(e), ref = p ? g()[`${p}Double`] : ""; if (ref) this.run(ref, e.target as HTMLElement); });
+    s.on(root, "auxclick", (e) => { if (e.button !== 1) return; const p = part(e), ref = p === "cover" ? g().coverMiddle : p === "bar" ? g().barMiddle : ""; if (ref) { e.preventDefault(); this.run(ref, e.target as HTMLElement); } });
+    s.on(root, "contextmenu", (e) => { if (part(e) === "bar") { e.preventDefault(); openContextMenu(e, [{ label: t("dock.customize"), iconName: "tune", onSelect: () => this.cb.customize() }]); } });
+    let last = 0;
+    s.on(root, "wheel", (e) => {
+      const el = e.target as HTMLElement, w = el.closest(".ob-dock-vol") ? "volume" : this.store.get().dockExtra.wheel;
+      if (w === "none" || !e.deltaY) return;
+      e.preventDefault();
+      const up = e.deltaY < 0;
+      if (w === "volume") this.run(up ? "playback.volumeUp" : "playback.volumeDown");
+      else if (Date.now() - last > (w === "track" ? 500 : 80)) { last = Date.now(); this.run(w === "seek" ? `playback.seek:${up ? 5 : -5}` : up ? "playback.next" : "playback.prev"); }
+    }, { passive: false });
+  }
+
+  /** The switch between sound and picture is there only while Spotify offers one for this track. */
+  private paintVideo(): void {
+    const b = this.mods.get("video"), v = this.cb.video.get();
+    if (!b) return;
+    const hide = !v.canVideo && !v.canAudio, was = b.hidden;
+    b.hidden = hide;
+    b.classList.toggle("is-active", v.canAudio);
+    b.classList.toggle("is-busy", v.switching);
+    const label = t(v.canAudio ? "video.toAudio" : "video.toVideo");
+    b.title = label;
+    setAttr(b, "aria-label", label);
+    if (was !== hide) this.fit();
   }
 
   private syncHeart(): void {
     const heart = this.lastSnap?.heart ?? null;
-    this.favBtn.hidden = heart === null || !this.store.get().dockItems.like;
+    this.favBtn.hidden = heart === null;
     if (heart === null) return;
     setIcon(this.favIcon, "favorite", heart);
     this.favBtn.classList.toggle("is-active", heart);
@@ -303,8 +389,8 @@ export class PlaybackDock {
 
   private onArtworkClick(): void {
     const action = this.store.get().artworkClickAction;
-    if (action === "cinematic") this.cb.openCinematic();
-    else if (action === "center") this.cb.toggleCenter("now");
+    if (action === "cinematic") this.run("cinematic.toggle");
+    else if (action === "center") this.run("panel.show");
     else {
       const uri = this.lastSnap?.track?.albumUri;
       const path = uri ? this.platform.uriToPath(uri) : null;
@@ -329,6 +415,7 @@ export class PlaybackDock {
     const tr = s.track;
     this.paintArtwork(tr?.image ?? "");
     this.paintDevice();
+    this.paintVideo();
     if (tr) {
       setText(this.titleBtn, tr.title || t("unknown_track"));
       setText(this.artistBtn, artistLine(tr) || t("unknown_artist"));

@@ -362,8 +362,14 @@ export class SpotifyPlatform {
     const data = safe(() => P?.data, undefined) ?? {};
     const apiState = safe(() => s?.Platform?.PlayerAPI?._state, undefined) ?? {};
     const rawTrack = data.item ?? data.track ?? safe(() => s?.Queue?.track, undefined) ?? apiState.item;
+    let track = normalizeTrack(rawTrack);
+    if (track && (!track.title || !track.image)) {
+      // a video item reaches Player.data without its names; the player's own state has them
+      const full = normalizeTrack(apiState.item);
+      if (full && full.uri === track.uri) track = { ...track, title: track.title || full.title, artists: track.artists.length ? track.artists : full.artists, album: track.album || full.album, albumUri: track.albumUri || full.albumUri, image: track.image || full.image, durationMs: track.durationMs || full.durationMs };
+    }
     return {
-      track: normalizeTrack(rawTrack),
+      track,
       isPaused: data.isPaused ?? safe(() => (P?.isPlaying ? !P.isPlaying() : true), true),
       shuffle: safe(() => !!P?.getShuffle?.(), false),
       repeat: safe(() => (Number(P?.getRepeat?.()) || 0) as RepeatMode, 0 as RepeatMode),

@@ -7,24 +7,38 @@ import { Scope } from "../core/lifecycle.ts";
 import { icon } from "../icons/index.ts";
 import type { IconName } from "../icons/map.ts";
 import { t } from "../i18n/index.ts";
-import { Button, IconButton, confirmDialog, openContextMenu, openPopoverMenu, type MenuItem } from "../components/ui.ts";
+import { Button, IconButton, askText, confirmDialog, menuLine, openContextMenu, openPopoverMenu, type MenuItem } from "../components/ui.ts";
+import { scroller, topLayer } from "../components/layer.ts";
 import { entityMenuItems } from "../components/entityMenu.ts";
 import { q } from "../platform/selectors.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
 import type { ConfigStore } from "../state/store.ts";
 import { change, editDetails } from "../pages/actions.ts";
 import { LIKED } from "../pages/source.ts";
-import { LIB_SORTS, arrange, tabsFor, toLibItem, type LibItem, type LibTab } from "./model.ts";
+import { LIB_SORTS, arrange, sectioned, smart, tabsFor, toLibItem, type LibFacts, type LibItem, type LibRow, type LibTab } from "./model.ts";
+import { fold } from "../pages/model.ts";
+import type { ClientServices } from "../platform/client.ts";
+import type { HistoryService } from "../history/service.ts";
+import { LIB_SMART, type LibCfg } from "../state/studio.ts";
 
 const P = (): any => (globalThis as any).Spicetify?.Platform;
 const FALLBACK: Record<string, IconName> = { artist: "artist", album: "album", playlist: "playlist", folder: "storage", collection: "favorite", show: "audio", "your-episodes": "audio", audiobook: "audio" };
-const OVERSCAN = 300;
+const OVERSCAN = 300, HEAD_H = 34, VIEW_KEY = "obsidian:library-view";
+export interface LibraryDeps { platform: SpotifyPlatform; store: ConfigStore; client: ClientServices; history: HistoryService; /** The panel is shown as a narrow strip (chosen, or because the window is narrow). */ rail: () => boolean }
 
 export class LibraryPanel {
   private el: HTMLElement | null = null;
   private view: Scope | null = null;
   private items: LibItem[] | null = null;
   private shown: LibItem[] = [];
+  /** Rows as drawn: section headings and entries, with their place. */
+  private rows: LibRow[] = [];
+  private tops: { y: number; col: number; h: number }[] = [];
+  private smart = "";
+  private topArtists: string[] = [];
+  /** Opened over the content while the panel itself stays narrow. */
+  private peek = false;
+  private held = false;
   private tab: LibTab = "all";
   private text = "";
   private folders: { uri: string; name: string }[] = [];
@@ -39,23 +53,47 @@ export class LibraryPanel {
   private cancel: (() => void) | null = null;
   private seq = 0;
   private geo = { row: 56, cols: 1, gap: 0 };
-  private deps: { platform: SpotifyPlatform; store: ConfigStore };
+  private deps: LibraryDeps;
 
   // Last field: if building the elements above fails, no scope is left open.
   private scope = new Scope("library");
 
-  constructor(deps: { platform: SpotifyPlatform; store: ConfigStore }) { this.deps = deps; }
+  constructor(deps: LibraryDeps) { this.deps = deps; }
 
   init(): void {
+    this.restoreView();
     this.sync();
     this.scope.add(this.deps.store.events.on("change", ({ keys }) => {
       if (keys.includes("libraryOwn")) this.sync();
       else if (keys.includes("language")) { this.unmount(); this.sync(); }
-      else if (keys.some((k) => ["libraryRail", "libraryMode", "libraryArtwork", "librarySort", "hidePodcasts", "density"].includes(k))) { this.paintHead(); this.arrange(keys.some((k) => k === "librarySort" || k === "hidePodcasts")); }
+      else if (keys.some((k) => ["libraryRail", "libraryMode", "libraryArtwork", "librarySort", "hidePodcasts", "density", "lib"].includes(k))) { if (keys.includes("libraryRail")) this.setPeek(false); this.paintHead(); this.paintTabs(); this.arrange(keys.some((k) => k === "librarySort" || k === "hidePodcasts")); }
     }));
     // the shell can be rebuilt by Spotify; the panel only has to be put back
     this.scope.interval(() => { if (this.deps.store.get().libraryOwn && !this.el?.isConnected) this.sync(); }, 2000);
   }
+
+  private get lib(): LibCfg { return this.deps.store.get().lib; }
+  private get rail(): boolean { return this.deps.rail() && !this.peek; }
+  private restoreView(): void {
+    if (!this.lib.remember) return;
+    try { const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}"); if (typeof v.tab === "string") this.tab = v.tab as LibTab; if ((LIB_SMART as readonly string[]).includes(v.smart)) this.smart = v.smart; if (Number.isFinite(v.y)) this.scrolls.set(this.scrollKey, v.y); } catch { /* nothing kept */ }
+  }
+  private saveView(): void { if (this.lib.remember) try { localStorage.setItem(VIEW_KEY, JSON.stringify({ tab: this.tab, smart: this.smart, y: Math.round(this.folder ? 0 : this.list.scrollTop) })); } catch { /* full */ } }
+  /** Shows the whole library above the content without moving it. */
+  private setPeek(on: boolean, held = false): void {
+    this.held = on && held;
+    if (this.peek === on) return;
+    this.peek = on;
+    document.documentElement.toggleAttribute("data-ob-lib-peek", on);
+    this.paintHead();
+    this.arrange(false);
+  }
+  private toggleRail(): void {
+    const { store } = this.deps, narrow = this.deps.rail();
+    if (narrow && (this.lib.overlay || !store.get().libraryRail)) this.setPeek(!this.peek, true);
+    else { this.setPeek(false); store.update({ libraryRail: !store.get().libraryRail }); }
+  }
+  private facts(): LibFacts { return { downloaded: (u) => this.deps.client.offline(u) === "yes", top: this.topArtists, now: Date.now() }; }
 
   private sync(): void {
     const on = this.deps.store.get().libraryOwn;
@@ -68,6 +106,7 @@ export class LibraryPanel {
   }
 
   private unmount(): void {
+    if (this.el) { this.saveView(); this.setPeek(false); }
     this.view?.dispose();
     this.view = null;
     this.el?.remove();
@@ -78,7 +117,8 @@ export class LibraryPanel {
   private mount(host: HTMLElement): void {
     const s = this.view = new Scope("library-view");
     const { platform } = this.deps;
-    this.el = h("section", { class: "ob-lib", "aria-label": t("lib.title") }, this.head, this.input, this.tabs, this.list);
+    this.el = h("section", { class: "ob-lib", "aria-label": t("lib.title") }, this.head, this.input, scroller(this.tabs, t("lib.kinds")), this.list);
+    this.tabs.parentElement!.className += " is-small ob-lib-chipwrap";
     setAttr(this.input, "placeholder", t("lib.find"));
     setAttr(this.input, "aria-label", t("lib.find"));
     this.input.value = this.text;
@@ -87,9 +127,18 @@ export class LibraryPanel {
     s.on(this.input, "keydown", (e) => {
       if (e.key === "Escape" && this.text) { e.stopPropagation(); this.input.value = this.text = ""; this.arrange(true); }
       else if (e.key === "ArrowDown") { e.preventDefault(); this.focus(0); }
-      else if (e.key === "Enter" && this.shown[0]) this.open(this.shown[0]);
+      else if (e.key === "Enter") { const x = this.shown.find(Boolean); if (x) this.open(x); }
     });
     s.on(this.list, "scroll", () => this.schedule(), { passive: true });
+    let timer = 0, wasRail = this.deps.rail();
+    const later = (fn: () => void, ms: number) => { if (timer) clearTimeout(timer); timer = s.timeout(fn, ms) as unknown as number; };
+    s.on(this.el, "pointerenter", (e) => { if ((e as PointerEvent).pointerType !== "touch" && this.lib.hover && this.deps.rail()) later(() => this.setPeek(true), 180); });
+    s.on(this.el, "pointerleave", () => { if (this.lib.hover && this.peek && !this.held) later(() => { if (!topLayer()) this.setPeek(false); }, 260); else if (timer) { clearTimeout(timer); timer = 0; } });
+    s.on(document, "pointerdown", (e) => { if (this.held && !topLayer() && !(e.target as Element | null)?.closest?.(".ob-lib, [data-item=library]")) this.setPeek(false); });
+    s.on(this.el, "keydown", (e) => { if ((e as KeyboardEvent).key === "Escape" && this.held) { e.stopPropagation(); this.setPeek(false); } });
+    s.on(window, "resize", () => { const now = this.deps.rail(); if (now !== wasRail) { wasRail = now; this.setPeek(false); this.paintHead(); this.arrange(false); } });
+    s.on(window, "pagehide", () => this.saveView());
+    s.add(this.deps.client.events.on("downloads", () => { this.paintStates(); if (this.smart === "downloaded" || this.lib.grouped) this.arrange(false); }));
     s.resize(this.list, (e) => { const w = Math.round(e[0].contentRect.width); if (w !== this.width) { this.width = w; this.arrange(false); } else this.schedule(); });
     this.wire(s);
     s.add(platform.events.on("library", () => void this.load()));
@@ -103,6 +152,7 @@ export class LibraryPanel {
     s.add(platform.events.on("online", (up) => { if (up) void this.load(); }));
     this.paintHead();
     void this.load();
+    if (this.deps.store.get().historyEnabled) void this.deps.history.getRankings("30d", "artist", "listenedMs", 40).then((l) => { this.topArtists = l.map((x) => fold(x.name)); if (this.smart === "top") this.arrange(false); }, () => undefined);
   }
 
   private get folder(): string { return this.folders.at(-1)?.uri ?? ""; }
@@ -121,6 +171,7 @@ export class LibraryPanel {
       this.items = folder || items.some((i) => i.type === "collection") ? items : [{ uri: LIKED, type: "collection", name: t("page.liked"), by: "", image: "", pinned: true, own: true, canAdd: false, rowId: "", added: 0, played: 0 }, ...items];
       this.paintTabs();
       this.arrange(first);
+      if (first) this.list.scrollTop = this.scrolls.get(this.scrollKey) ?? 0;
     } catch (e) {
       if (n !== this.seq || this.items) return; // keep what is there
       console.info("[Obsidian] library not available", e);
@@ -130,8 +181,8 @@ export class LibraryPanel {
 
   /* ---- header and tabs ---- */
   private paintHead(): void {
-    const { store } = this.deps, c = store.get(), rail = c.libraryRail;
-    const toggle = IconButton(rail ? "leftOpen" : "leftClose", t(rail ? "lib.expand" : "lib.collapse"), () => store.update({ libraryRail: !store.get().libraryRail }), { size: 20 });
+    const { store } = this.deps, rail = this.rail, l = store.get().lib;
+    const toggle = IconButton(rail ? "leftOpen" : "leftClose", t(rail ? "lib.expand" : "lib.collapse"), () => this.toggleRail(), { size: 20 });
     const folder = this.folders.at(-1);
     replace(this.head,
       toggle,
@@ -143,7 +194,10 @@ export class LibraryPanel {
       { label: t("page.newPlaylist"), iconName: "playlist", onSelect: () => void this.create(false) },
       { label: t("lib.newFolder"), iconName: "storage", onSelect: () => void this.create(true) },
     ]));
-    this.input.hidden = this.tabs.hidden = rail;
+    this.head.hidden = !rail && !l.header && !folder;
+    if (this.el) { if (l.foot && !rail) this.el.append(this.head); else this.el.prepend(this.head); }
+    this.input.hidden = rail || !l.search;
+    if (this.tabs.parentElement) this.tabs.parentElement.hidden = rail || !l.filters;
   }
   private viewItems(): MenuItem[] {
     const { store } = this.deps, c = store.get();
@@ -152,62 +206,105 @@ export class LibraryPanel {
       ...LIB_SORTS.map((s): MenuItem => ({ label: t(`lib.sort.${s}`), iconName: c.librarySort === s ? "check" : undefined, active: c.librarySort === s, onSelect: () => store.update({ librarySort: s }) } as MenuItem)),
       { label: t("layout.title"), header: true, onSelect: () => {} },
       ...(["expanded", "compact", "artwork"] as const).map((m): MenuItem => ({ label: t(`lib.mode.${m}`), iconName: c.libraryMode === m ? "check" : undefined, active: c.libraryMode === m, onSelect: () => store.update({ libraryMode: m }) } as MenuItem)),
+      menuLine,
+      { label: t("lib.smart"), iconName: "tune", children: () => LIB_SMART.filter((x) => x !== "top" || this.topArtists.length > 0).map((x): MenuItem => ({ label: t(`lib.smart.${x || "all"}`), active: this.smart === x, onSelect: () => this.setFilter({ smart: x }) })) },
+      { label: t("libc.grouped"), iconName: "grid", active: c.lib.grouped, onSelect: () => store.update({ lib: { ...store.get().lib, grouped: !c.lib.grouped, variant: "custom" } }) },
+      ...(this.tab !== "all" || this.text || this.smart ? [{ label: t("lib.saveFilter"), iconName: "add", onSelect: () => askText(t("lib.saveFilter"), "", (name) => store.update({ lib: { ...store.get().lib, saved: [...store.get().lib.saved.filter((x) => x.name !== name), { name, tab: this.tab, text: this.text, smart: this.smart }] } })) } as MenuItem] : []),
+      ...c.lib.saved.map((f): MenuItem => ({ label: `${t("lib.dropFilter")}: ${f.name}`, iconName: "delete", onSelect: () => store.update({ lib: { ...store.get().lib, saved: store.get().lib.saved.filter((x) => x.name !== f.name) } }) })),
+      menuLine,
       { label: t("page.native"), iconName: "swap", onSelect: () => store.update({ libraryOwn: false }) },
     ];
   }
+  private setFilter(f: { tab?: string; text?: string; smart?: string }): void {
+    this.keepScroll();
+    if (f.tab !== undefined) this.tab = f.tab as LibTab;
+    if (f.text !== undefined) this.input.value = this.text = f.text;
+    if (f.smart !== undefined) this.smart = f.smart;
+    this.paintTabs();
+    this.arrange(false);
+    this.list.scrollTop = this.scrolls.get(this.scrollKey) ?? 0;
+    this.saveView();
+  }
   private paintTabs(): void {
     const tabs = tabsFor(this.items ?? []);
-    if (!tabs.includes(this.tab)) this.tab = "all";
-    replace(this.tabs, ...tabs.map((k) => h("button", { type: "button", role: "tab", "aria-selected": String(k === this.tab), class: `ob-lib-chip${k === this.tab ? " is-on" : ""}`, onClick: () => { this.keepScroll(); this.tab = k; this.paintTabs(); this.arrange(false); this.list.scrollTop = this.scrolls.get(this.scrollKey) ?? 0; } }, t(`lib.tab.${k}`))));
+    if (this.items && !tabs.includes(this.tab)) this.tab = "all";
+    const chip = (label: string, on: boolean, act: () => void, cls = "") => h("button", { type: "button", role: "tab", "aria-selected": String(on), class: `ob-lib-chip${on ? " is-on" : ""}${cls}`, onClick: act }, label);
+    replace(this.tabs,
+      this.smart ? h("button", { type: "button", class: "ob-lib-chip is-on is-smart", "aria-label": `${t("lib.smart")}: ${t(`lib.smart.${this.smart}`)}. ${t("remove")}`, onClick: () => this.setFilter({ smart: "" }) }, t(`lib.smart.${this.smart}`), icon("close", { size: 16 })) : null,
+      ...tabs.map((k) => chip(t(`lib.tab.${k}`), k === this.tab, () => this.setFilter({ tab: k }))),
+      ...this.lib.saved.map((f) => chip(f.name, f.tab === this.tab && f.text === this.text && f.smart === this.smart, () => this.setFilter(f), " is-saved")));
   }
-  private get scrollKey(): string { return `${this.folder}|${this.tab}`; }
+  private get scrollKey(): string { return `${this.folder}|${this.tab}|${this.smart}`; }
   private keepScroll(): void { this.scrolls.set(this.scrollKey, this.list.scrollTop); }
 
   /* ---- list ---- */
   private arrange(top: boolean): void {
     if (!this.el || !this.items) return;
-    const c = this.deps.store.get(), rail = c.libraryRail, mode = rail ? "rail" : c.libraryMode;
-    const held = this.shown[Math.round(this.list.scrollTop / this.geo.row) * this.geo.cols]?.uri; // the entry at the top stays at the top
-    this.shown = arrange(this.items, { tab: rail ? "all" : this.tab, text: rail ? "" : this.text, sort: c.librarySort, hidePodcasts: c.hidePodcasts });
-    const w = this.width || 260, art = c.libraryArtwork, pad = c.density === "compact" ? 8 : c.density === "spacious" ? 20 : 14;
+    const c = this.deps.store.get(), l = c.lib, rail = this.rail, mode = rail ? "rail" : c.libraryMode, y0 = this.list.scrollTop;
+    const at = this.rows.findIndex((r, i) => r.kind === "item" && this.tops[i].y + this.tops[i].h / 2 > y0), kept = this.rows[at], held = kept?.kind === "item" ? kept.item.uri : ""; // the entry at the top stays at the top
+    const f = this.facts();
+    let list = arrange(this.items, { tab: rail ? "all" : this.tab, text: rail ? "" : this.text, sort: c.librarySort, hidePodcasts: c.hidePodcasts });
+    if (!rail && this.smart) list = smart(list, this.smart, f);
+    const grouped = l.grouped && !rail && !this.text && !this.smart && this.tab === "all" && !this.folder;
+    this.rows = grouped ? sectioned(list, l.sections, l.collections, f, (id) => t(`lib.sec.${id}`)) : list.map((item) => ({ kind: "item", item }));
+    this.shown = this.rows.map((r) => (r.kind === "item" ? r.item : null)) as LibItem[];
+    const w = this.width || 260, pad = c.density === "compact" ? 8 : c.density === "spacious" ? 20 : 14, art = l.row ? Math.min(c.libraryArtwork, l.row - 6) : c.libraryArtwork;
     if (mode === "artwork") {
-      const cols = Math.max(2, Math.floor((w + 10) / 118)), cw = (w - (cols - 1) * 10) / cols;
-      this.geo = { row: Math.floor(cw) + 52, cols, gap: 10 };
-    } else this.geo = { row: mode === "rail" ? 58 : mode === "compact" ? 34 : art + pad, cols: 1, gap: 0 };
-    this.el.className = `ob-lib is-${mode}`;
+      const cols = Math.max(l.cover > 160 ? 1 : 2, Math.floor((w + 10) / l.cover)), cw = (w - (cols - 1) * 10) / cols;
+      this.geo = { row: Math.floor(cw) + Math.round((l.owner || l.type ? 52 : 34) * Math.max(1, l.font / 100)), cols, gap: 10 };
+    } else this.geo = { row: mode === "rail" ? 58 : l.row || (mode === "compact" ? 34 : art + pad), cols: 1, gap: 0 };
+    let y = 0, col = 0;
+    this.tops = this.rows.map((r) => {
+      if (r.kind === "head") { if (col) { y += this.geo.row; col = 0; } const p = { y, col: -1, h: HEAD_H }; y += HEAD_H; return p; }
+      const p = { y, col, h: this.geo.row };
+      if (++col >= this.geo.cols) { col = 0; y += this.geo.row; }
+      return p;
+    });
+    if (col) y += this.geo.row;
+    this.el.className = `ob-lib is-${mode}${l.play ? "" : " no-play"}${this.peek ? " is-peek" : ""}`;
     this.el.style.setProperty("--lib-art", `${art}px`);
+    this.el.style.setProperty("--lib-font", String(l.font / 100));
     this.el.style.setProperty("--lib-cols", String(this.geo.cols));
     this.nodes.clear();
-    replace(this.body, this.shown.length ? null : h("div", { class: "ob-lib-note" }, t(this.text ? "lib.noMatch" : "lib.empty")));
-    this.body.style.height = `${Math.ceil(this.shown.length / this.geo.cols) * this.geo.row}px`;
-    this.list.scrollTop = top ? 0 : Math.floor(Math.max(0, this.shown.findIndex((x) => x.uri === held)) / this.geo.cols) * this.geo.row;
+    replace(this.body, this.rows.length ? null : h("div", { class: "ob-lib-note" }, t(this.text || this.smart ? "lib.noMatch" : "lib.empty")));
+    this.body.style.height = `${y}px`;
+    const i = held ? this.rows.findIndex((r) => r.kind === "item" && r.item.uri === held) : -1;
+    this.list.scrollTop = top || i < 0 ? 0 : this.tops[i].y;
     this.paint();
   }
   private schedule(): void { if (!this.cancel) this.cancel = nextFrame(() => { this.cancel = null; this.paint(); }); }
   private paint(): void {
     if (!this.el) return;
-    const { row, cols } = this.geo, y = this.list.scrollTop, view = this.list.clientHeight || 900;
-    const from = Math.max(0, Math.floor((y - OVERSCAN) / row)) * cols, to = Math.min(this.shown.length, Math.ceil((y + view + OVERSCAN) / row) * cols);
-    for (const [i, n] of this.nodes) if ((i < from || i >= to) && !n.contains(document.activeElement)) { n.remove(); this.nodes.delete(i); }
+    const y = this.list.scrollTop, view = this.list.clientHeight || 900, lo = y - OVERSCAN, hi = y + view + OVERSCAN;
+    // rows are in order of their place, so the first visible one is found by halving
+    let a = 0, b = this.tops.length;
+    while (a < b) { const m = (a + b) >> 1; if (this.tops[m].y + this.tops[m].h < lo) a = m + 1; else b = m; }
+    let to = a;
+    while (to < this.tops.length && this.tops[to].y < hi) to++;
+    for (const [i, n] of this.nodes) if ((i < a || i >= to) && !n.contains(document.activeElement)) { n.remove(); this.nodes.delete(i); }
     const fresh: HTMLElement[] = [];
-    for (let i = from; i < to; i++) if (!this.nodes.has(i)) { const n = this.entry(this.shown[i], i); this.nodes.set(i, n); fresh.push(n); }
+    for (let i = a; i < to; i++) if (!this.nodes.has(i)) { const row = this.rows[i], n = row.kind === "head" ? this.heading(row, i) : this.entry(row.item, i); this.nodes.set(i, n); fresh.push(n); }
     if (fresh.length) { this.body.append(...fresh); this.paintStates(); }
   }
+  private heading(r: Extract<LibRow, { kind: "head" }>, i: number): HTMLElement {
+    const flip = () => { const l = this.lib, id = r.id.startsWith("c:") ? "collections" : r.id; this.deps.store.update({ lib: { ...l, sections: l.sections.map((s) => (s.id === id ? { ...s, collapsed: !s.collapsed } : s)) } }); };
+    return h("button", { type: "button", class: `ob-lib-sec${r.closed ? " is-closed" : ""}`, "aria-expanded": String(!r.closed), style: `top:${this.tops[i].y}px;height:${HEAD_H}px`, onClick: flip }, icon("chevronRight", { size: 16 }), h("span", null, r.name), h("small", null, String(r.count)));
+  }
   private entry(x: LibItem, i: number): HTMLElement {
-    const { row, cols } = this.geo, col = i % cols;
-    const kind = x.type === "collection" ? t("lib.type.playlist") : t(`lib.type.${x.type}`);
-    const sub = x.type === "artist" || !x.by ? kind : `${kind} · ${x.by}`;
+    const { row, cols } = this.geo, { y, col } = this.tops[i], l = this.lib;
+    const kind = l.type || !x.by ? t(`lib.type.${x.type === "collection" ? "playlist" : x.type}`) : "", by = l.owner && x.type !== "artist" ? x.by : "";
+    const sub = [l.type || l.owner ? kind : "", by].filter(Boolean).join(" · ");
     return h("div", {
-      class: `ob-lib-item is-${x.type}`, role: "listitem", tabindex: i === 0 ? "0" : "-1", "data-i": i, "aria-label": `${x.name}, ${sub}`, title: this.deps.store.get().libraryRail ? x.name : null, draggable: "true",
-      style: `top:${Math.floor(i / cols) * row}px;height:${row - this.geo.gap}px;${cols > 1 ? `left:calc((100% + 10px) / ${cols} * ${col});width:calc((100% - ${(cols - 1) * 10}px) / ${cols})` : "left:0;right:0"}`,
+      class: `ob-lib-item is-${x.type}`, role: "listitem", tabindex: this.rows.findIndex((r) => r.kind === "item") === i ? "0" : "-1", "data-i": i, "aria-label": sub ? `${x.name}, ${sub}` : x.name, title: this.rail ? x.name : null, draggable: "true",
+      style: `top:${y}px;height:${row - this.geo.gap}px;${cols > 1 ? `left:calc((100% + 10px) / ${cols} * ${col});width:calc((100% - ${(cols - 1) * 10}px) / ${cols})` : "left:0;right:0"}`,
     },
       h("span", { class: "ob-lib-art" }, x.image ? h("img", { src: x.image, alt: "", loading: "lazy", decoding: "async", draggable: "false" }) : icon(FALLBACK[x.type] ?? "library", { size: 20, fill: x.type === "collection" })),
-      h("span", { class: "ob-lib-txt" }, h("strong", { title: x.name }, x.name), h("small", null, x.pinned && x.type !== "collection" ? icon("pin", { size: 16, fill: true }) : null, sub)),
+      h("span", { class: "ob-lib-txt" }, h("strong", { title: x.name }, x.name), h("small", null, l.pins && x.pinned && x.type !== "collection" ? icon("pin", { size: 16, fill: true }) : null, l.downloaded ? h("i", { class: "ob-lib-off", hidden: true }) : null, sub)),
       x.type === "folder" ? icon("chevronRight", { size: 20 }) : h("button", { type: "button", class: "ob-lib-play", tabindex: "-1", "aria-label": `${t("home.action.play")}: ${x.name}` }, icon("play", { size: 20, fill: true })));
   }
   private path(x: LibItem): string | null { return x.type === "your-episodes" ? "/collection/your-episodes" : this.deps.platform.uriToPath(x.uri); }
   private paintStates(): void {
-    const { platform } = this.deps, route = platform.route().replace(/^\/intl-[^/]+/, ""), s = platform.snapshot();
+    const { platform, client } = this.deps, route = platform.route().replace(/^\/intl-[^/]+/, ""), s = platform.snapshot();
     for (const [i, n] of this.nodes) {
       const x = this.shown[i];
       if (!x) continue;
@@ -216,12 +313,21 @@ export class LibraryPanel {
       setAttr(n, "aria-current", here ? "page" : null);
       n.classList.toggle("is-playing", on);
       n.classList.toggle("is-paused", on && s.isPaused);
+      const mark = n.querySelector<HTMLElement>(".ob-lib-off");
+      if (mark) {
+        const state = client.canDownload(x.uri) ? client.offline(x.uri) : "no";
+        if (mark.dataset.state !== state) { mark.dataset.state = state; mark.hidden = state === "no"; replace(mark, state === "no" ? null : icon(state === "yes" ? "offline" : "download", { size: 16, fill: state === "yes" })); mark.title = state === "no" ? "" : t(`dl.${state}`); }
+      }
     }
   }
   private focus(i: number): void {
-    const n = Math.max(0, Math.min(this.shown.length - 1, i)), y = Math.floor(n / this.geo.cols) * this.geo.row;
-    if (y < this.list.scrollTop) this.list.scrollTop = y;
-    else if (y + this.geo.row > this.list.scrollTop + this.list.clientHeight) this.list.scrollTop = y + this.geo.row - this.list.clientHeight;
+    const dir = i >= Number((document.activeElement as HTMLElement | null)?.dataset?.i ?? -1) ? 1 : -1;
+    let n = Math.max(0, Math.min(this.rows.length - 1, i));
+    while (this.rows[n]?.kind === "head") n += n + dir < 0 || n + dir >= this.rows.length ? -dir : dir;
+    const p = this.tops[n];
+    if (!p) return;
+    if (p.y < this.list.scrollTop) this.list.scrollTop = p.y;
+    else if (p.y + p.h > this.list.scrollTop + this.list.clientHeight) this.list.scrollTop = p.y + p.h - this.list.clientHeight;
     this.paint();
     this.body.querySelectorAll('[tabindex="0"]').forEach((x) => x.setAttribute("tabindex", "-1"));
     const el = this.nodes.get(n);
@@ -253,10 +359,18 @@ export class LibraryPanel {
   private menu(x: LibItem, e: MouseEvent): void {
     const d = this.deps, collection = x.type === "collection" || x.type === "your-episodes";
     const items: MenuItem[] = x.type === "folder" ? [{ label: t("menu.open"), iconName: "openNew", onSelect: () => this.open(x) }] : entityMenuItems(d, x.uri, undefined, { name: x.name, subtitle: x.by, image: x.image });
-    if (!collection && x.type !== "folder") items.push({ label: t(x.pinned ? "lib.unpin" : "lib.pin"), iconName: "pin", onSelect: () => void change(d, () => P().LibraryAPI[x.pinned ? "unpin" : "pin"](x.uri), "").then(() => { d.platform.remote.invalidate("library:panel"); void this.load(); }) });
+    if (!collection && x.type !== "folder") items.push({ label: t("lib.collections"), iconName: "grid", children: () => this.collections(x) }, { label: t(x.pinned ? "lib.unpin" : "lib.pin"), iconName: "pin", onSelect: () => void change(d, () => P().LibraryAPI[x.pinned ? "unpin" : "pin"](x.uri), "").then(() => { d.platform.remote.invalidate("library:panel"); void this.load(); }) });
     if (x.type === "playlist" && x.own) items.push({ label: t("page.edit"), iconName: "edit", onSelect: () => void P().PlaylistAPI.getMetadata(x.uri).then((m: any) => editDetails(d, x.uri, { name: x.name, description: String(m?.description ?? "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'") }, () => {})) });
     if (!collection) items.push({ label: t(x.own ? (x.type === "folder" ? "lib.deleteFolder" : "page.delete") : "page.unsave"), iconName: "delete", onSelect: () => void this.remove(x) });
     openContextMenu(e, items);
+  }
+  /** Obsidian's own groups of entries; Spotify's library is not changed. */
+  private collections(x: LibItem): MenuItem[] {
+    const { store } = this.deps, all = this.lib.collections, save = (collections: LibCfg["collections"]) => store.update({ lib: { ...store.get().lib, collections, grouped: true, variant: "custom" } });
+    return [
+      ...all.map((c): MenuItem => { const has = c.uris.includes(x.uri); return { label: c.name, active: has, onSelect: () => save(all.map((k) => (k.id === c.id ? { ...k, uris: has ? k.uris.filter((u) => u !== x.uri) : [...k.uris, x.uri] } : k)).filter((k) => k.uris.length)) }; }),
+      { label: t("lib.newCollection"), iconName: "add", onSelect: () => askText(t("lib.newCollection"), "", (name) => save([...all, { id: `c${Date.now().toString(36)}`, name, uris: [x.uri] }])) },
+    ];
   }
   private async remove(x: LibItem): Promise<void> {
     if (!(await confirmDialog(t(x.own ? "page.delete" : "page.unsave"), t("lib.removeAsk", { name: x.name }), true))) return;
@@ -275,7 +389,7 @@ export class LibraryPanel {
       if (!n || (e.target as Element).closest("button")) return;
       const i = Number(n.dataset.i), c = this.geo.cols;
       const step = { ArrowDown: c, ArrowUp: -c, ArrowRight: c > 1 ? 1 : 0, ArrowLeft: c > 1 ? -1 : 0, Home: -1e9, End: 1e9, PageDown: 8 * c, PageUp: -8 * c }[e.key];
-      if (e.key === "ArrowUp" && i < c && !this.input.hidden) this.input.focus();
+      if (e.key === "ArrowUp" && this.tops[i].y <= HEAD_H && !this.input.hidden) this.input.focus();
       else if (step) this.focus(i + step);
       else if (e.key === "Enter") this.open(this.shown[i]);
       else return;
@@ -298,5 +412,5 @@ export class LibraryPanel {
     });
   }
 
-  dispose(): void { this.unmount(); this.scope.dispose(); this.cancel?.(); document.documentElement.removeAttribute("data-ob-lib-own"); }
+  dispose(): void { this.unmount(); this.scope.dispose(); this.cancel?.(); document.documentElement.removeAttribute("data-ob-lib-own"); document.documentElement.removeAttribute("data-ob-lib-peek"); }
 }

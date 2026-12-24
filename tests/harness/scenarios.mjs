@@ -77,7 +77,9 @@ const groups = {
     const f = await b.evaluate(() => ({ foot: document.querySelector(".ob-palette-foot")?.textContent, open: !!document.querySelector(".ob-palette") }));
     check("a failed search says so and keeps local results usable", f.open && /search/i.test(f.foot), f);
     await b.key("Escape"); await b.sleep(80);
-    check("Escape closes it without a command", await b.evaluate(() => !document.querySelector(".ob-palette") && !__mock.commands.length));
+    check("the first Escape clears the query", await b.evaluate(() => document.querySelector(".ob-palette input")?.value === ""));
+    await b.key("Escape"); await b.sleep(80);
+    check("the second Escape closes it without a command", await b.evaluate(() => !document.querySelector(".ob-palette") && !__mock.commands.length));
   },
   async network(b, check) {
     for (const fail of [401, 403, 429, 500, "timeout", "offline"]) {
@@ -94,6 +96,41 @@ const groups = {
         for (let i = 0; i < 8 && r.errs; i++) { await b.evaluate("document.querySelectorAll('.oh-empty.is-error button').forEach((x) => x.click())"); await b.sleep(300); r = await look(); }
         check(`${fail}: Try again recovers`, r.errs === 0 && r.media > 0, r); }
     }
+  },
+  async studio(b, check) {
+    await b.open("?tracks=80&library=60", OPEN); await b.sleep(900);
+    const settings = async (c) => { await b.evaluate((x) => __OBSIDIAN__.openSettings(x), c); await b.sleep(400); };
+    const right = () => b.evaluate("document.documentElement.dataset.obRightCollapsed");
+    await settings("appearance");
+    const nav = () => b.evaluate(() => [...document.querySelectorAll(".ob-ws-nav-btn")].filter((e) => e.offsetParent).length);
+    check("Obsidian settings have eleven entries and fit without scrolling", await nav() === 11 && await b.evaluate(() => { const n = document.querySelector(".ob-ws-nav"); return n.scrollHeight <= n.clientHeight; }));
+    await b.evaluate(() => document.querySelector('.ob-ws-scopes [data-scope="spotify"]').click()); await b.sleep(200);
+    check("Spotify settings are a group of six", await nav() === 6);
+    await b.evaluate(() => { const i = document.querySelector(".ob-ws-sidebar input"); i.value = "o"; i.dispatchEvent(new Event("input", { bubbles: true })); }); await b.sleep(400);
+    check("one search looks through both groups", await b.evaluate(() => new Set([...document.querySelectorAll(".ob-set-place small")].map((e) => e.textContent)).size) === 2);
+    await settings("studio");
+    check("Theme Studio borrows the room of the right panel", await right() === "true");
+    await b.click('.ob-ts-stagebar .ob-segmented button:nth-child(2)');
+    await b.click('.tp-track.on b'); await b.sleep(200);
+    check("a click in the preview opens its colour", await b.evaluate(() => document.querySelector(".ob-ts-tok.is-on")?.dataset.k) === "selectedText");
+    const cut = () => b.evaluate(() => [...document.querySelectorAll(".ob-ts button, .ob-ts h3, .ob-ts-tok span")].filter((e) => !e.closest(".ob-tp") && e.clientWidth && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+    for (const [w, h] of [[1920, 1040], [1440, 900], [1280, 760], [1000, 700]]) { await b.resize(w, h); const c = await cut(); check(`Theme Studio at ${w}: no cut labels, no sideways scrolling`, !c.length && await b.evaluate(() => { const e = document.querySelector(".ob-ws-scroll"); return e.scrollWidth <= e.clientWidth; }), c); }
+    await b.resize(1440, 900);
+    await settings("layout");
+    check("the right panel comes back afterwards", await right() === "false");
+    await b.evaluate(() => __OBSIDIAN__.openCinematic()); await b.sleep(500);
+    const box = () => b.evaluate(() => { const r = document.querySelector(".ob-cine-art").getBoundingClientRect(); return [r.x, r.y, r.width].map(Math.round).join(); }), before = await box();
+    await b.click(".ob-cine-top.is-start button"); await b.sleep(400);
+    const p = await b.evaluate(() => { const e = document.querySelector(".ob-cine-panel"), r = e.getBoundingClientRect(); return { left: r.left, open: e.classList.contains("is-open"), sliders: e.querySelectorAll('input[type="range"]').length, cards: e.querySelectorAll(".ob-cine-thumb").length }; });
+    check("quick settings open on the left, with no detailed controls", p.open && p.left < 60 && p.sliders === 0 && p.cards === 10, p);
+    check("the composition keeps its place under the panel", await box() === before, [before, await box()]);
+    await b.evaluate(() => { window.__line = document.querySelector(".ob-cine-lyrics").firstChild; document.querySelectorAll(".is-cine-quick .ob-cq-row [role=switch], .is-cine-quick .ob-cq-row button")[1].click(); }); await b.sleep(200);
+    check("a change shows at once and rebuilds nothing", await b.evaluate(() => document.querySelector(".ob-cine-host > .ob-cine").dataset.art === "hidden" && window.__line === document.querySelector(".ob-cine-host > .ob-cine .ob-cine-lyrics").firstChild));
+    await b.evaluate(() => document.querySelector(".is-cine-quick > .ob-btn").click()); await b.sleep(200);
+    check("Advanced opens the full editor", await b.evaluate(() => document.querySelectorAll(".ob-cine-panel.is-full [role=tab]").length) === 6);
+    const at = () => b.evaluate(() => [document.querySelector(".ob-cine-panel.is-full") ? "full" : "", document.querySelector(".ob-cine-panel.is-open") ? "open" : "", document.querySelector(".ob-cine-host") ? "view" : ""].filter(Boolean).join());
+    const steps = []; for (let i = 0; i < 3; i++) { await b.key("Escape"); await b.sleep(250); steps.push(await at()); }
+    check("Escape steps back: editor, quick settings, view", steps.join("|") === "open,view|view|", steps);
   },
   async data(b, check) {
     const overflow = () => b.evaluate(() => [...document.querySelectorAll(".oh-card, .ob-dock, .ob-center")].filter((e) => e.clientWidth > 40 && e.scrollWidth > e.clientWidth + 2).map((e) => e.dataset.modType || e.className));

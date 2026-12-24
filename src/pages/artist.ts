@@ -11,7 +11,7 @@ import { gqlCards, gqlRow, pickSource } from "./source.ts";
 import { DEFAULT_SORT, type Row, type Stats } from "./model.ts";
 import { TrackList, type ListOptions } from "./list.ts";
 import { change, openRowMenu, setSaved } from "./actions.ts";
-import { cardGrid, expandable, section } from "./cards.ts";
+import { cardGrid, expandable, navRow, section } from "./cards.ts";
 import type { PageContext } from "./view.ts";
 
 interface Artist {
@@ -139,7 +139,7 @@ export function mountArtist(ctx: PageContext): void {
       h("div", { class: "ob-hero-txt" }, d.verified ? h("span", { class: "ob-hero-kind" }, icon("verified", { size: 20, fill: true }), t("artist.verified")) : h("span", { class: "ob-hero-kind" }, t("artist.artist")),
         h("h1", { class: d.name.length > 24 ? "is-mid" : "" }, d.name), d.listeners ? h("div", { class: "ob-hero-facts" }, h("span", null, t("artist.listeners", { n: formatNumber(d.listeners, loc) }))) : null));
     const moreBtn = IconButton("more", t("dock_overflow"), () => openPopoverMenu(moreBtn, [...entityMenuItems(ctx, uri, undefined, { name: d.name, image: d.image }).filter((i) => i.iconName !== "openNew"), { label: t("page.radio"), iconName: "queueAuto", onSelect: () => platform.play(`spotify:station:artist:${uri.split(":")[2]}`) }, { label: t("page.native"), iconName: "swap", onSelect: () => store.update({ pageViews: { ...store.get().pageViews, artist: false } }) }]), { size: 24, className: "ob-page-ic" });
-    replace(root, hero, h("div", { class: "ob-page-bar" }, playBtn, IconButton("shuffle", t("page.shufflePlay"), () => { platform.setShuffle(true); platform.play(uri); }, { size: 24, className: "ob-page-ic" }), follow, moreBtn, nav), ...secs);
+    replace(root, hero, h("div", { class: "ob-page-bar" }, playBtn, IconButton("shuffle", t("page.shufflePlay"), () => { platform.setShuffle(true); platform.play(uri); }, { size: 24, className: "ob-page-ic" }), follow, moreBtn, navRow(nav)), ...secs);
     list.setOptions(opts());
     list.setRows(d.top.slice(0, 5));
     scope.resize(hero, () => list.invalidateOffset());
