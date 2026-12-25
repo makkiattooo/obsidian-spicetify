@@ -622,6 +622,7 @@ export const zhCN: TranslationDict = {
   update_install_hint: "Marketplace 安装会从 GitHub Pages 加载 theme.js（更新 CSS 请在 Marketplace 中重新安装）。手动安装请下载压缩包并运行 install.ps1。",
   update_open_release: "查看发行说明",
   update_download_zip: "下载压缩包 (.zip)",
+  update_reload: "重新加载 Spotify",
   "home.mod.off": "关闭",
   "home.unit.min": "分钟",
   "home.mod.ready": "就绪",

@@ -279,6 +279,8 @@ html[data-ob-top] .Root__globalNav:not(:has(.main-globalNav-contentRight)) .ob-t
 .ob-top .ob-top-private:is(:hover, [aria-expanded="true"]) { background: var(--ob-hover); color: var(--ob-accent); }
 html[data-ob-top] .main-topBar-topbarContentRight > div:not([class*="main-"]) { display: none !important; }
 html:not([data-ob-top]) .main-topBar-topbarContentRight > div:not([class*="main-"]) button { background-color: var(--ob-accent-soft); color: var(--ob-accent); }
+.ob-top .ob-top-update { width: auto; gap: 6px; padding-inline: 10px; font-size: 12.5px; color: var(--ob-accent); background: var(--ob-accent-soft); }
+.ob-top .ob-top-update:is(:hover, [aria-expanded="true"]) { background: var(--ob-hover); color: var(--ob-accent); }
 .ob-top-sep { width: 1px; height: 20px; margin-inline: 6px; background: var(--ob-border-strong); }
 .ob-top-space { width: 20px; }
 .no-search .ob-search { display: none; }

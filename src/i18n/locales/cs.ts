@@ -622,6 +622,7 @@ export const cs: TranslationDict = {
   update_install_hint: "Instalace z Marketplace načítají theme.js z GitHub Pages (pro CSS přeinstalujte v Marketplace). Ruční instalace: stáhněte archiv a spusťte install.ps1.",
   update_open_release: "Otevřít poznámky k vydání",
   update_download_zip: "Stáhnout archiv (.zip)",
+  update_reload: "Znovu načíst Spotify",
   "home.mod.off": "Vypnuto",
   "home.unit.min": "min",
   "home.mod.ready": "Připraveno",

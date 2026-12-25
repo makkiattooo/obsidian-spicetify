@@ -622,6 +622,7 @@ export const ko: TranslationDict = {
   update_install_hint: "Marketplace 설치는 GitHub Pages에서 theme.js를 불러옵니다(CSS 업데이트는 Marketplace에서 재설치). 수동 설치는 아카이브를 다운로드해 install.ps1을 실행하세요.",
   update_open_release: "릴리스 노트 열기",
   update_download_zip: "아카이브 다운로드 (.zip)",
+  update_reload: "Spotify 새로고침",
   "home.mod.off": "꺼짐",
   "home.unit.min": "분",
   "home.mod.ready": "준비됨",

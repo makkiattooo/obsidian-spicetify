@@ -622,6 +622,7 @@ export const tr: TranslationDict = {
   update_install_hint: "Marketplace kurulumları theme.js dosyasını GitHub Pages üzerinden alır (CSS güncellemesi için Marketplace’te yeniden kurun). Manuel kurulum: arşivi indirip install.ps1 çalıştırın.",
   update_open_release: "Sürüm notlarını aç",
   update_download_zip: "Arşivi indir (.zip)",
+  update_reload: "Spotify’ı yeniden yükle",
   "home.mod.off": "Kapalı",
   "home.unit.min": "dk",
   "home.mod.ready": "Hazır",

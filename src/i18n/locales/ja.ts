@@ -622,6 +622,7 @@ export const ja: TranslationDict = {
   update_install_hint: "Marketplace 版は GitHub Pages から theme.js を読み込みます（CSS 更新には Marketplace で再インストール）。手動版はアーカイブをダウンロードし install.ps1 を実行してください。",
   update_open_release: "リリースノートを開く",
   update_download_zip: "アーカイブをダウンロード (.zip)",
+  update_reload: "Spotify を再読み込み",
   "home.mod.off": "オフ",
   "home.unit.min": "分",
   "home.mod.ready": "準備完了",

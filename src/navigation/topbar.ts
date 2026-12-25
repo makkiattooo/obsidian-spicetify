@@ -14,6 +14,7 @@ import { t } from "../i18n/index.ts";
 import { menuLine, openPopoverMenu, type MenuItem } from "../components/ui.ts";
 import type { ClientServices } from "../platform/client.ts";
 import { q } from "../platform/selectors.ts";
+import type { ReleaseInfo } from "../core/updater.ts";
 import type { ConfigStore } from "../state/store.ts";
 import { TOP_ITEMS } from "../state/studio.ts";
 
@@ -45,6 +46,7 @@ export class Topbar {
   private more: HTMLButtonElement | null = null;
   private dropped: string[] = [];
   private news = false;
+  private update: ReleaseInfo | null = null;
   private ro: ResizeObserver | null = null;
   private d: TopbarDeps;
   constructor(d: TopbarDeps) { this.d = d; }
@@ -65,6 +67,19 @@ export class Topbar {
     this.scope.interval(() => { if (!document.hidden) void this.d.client.hasNews().then((n) => this.setNews(n)); }, 15 * 60_000);
   }
   setNews(on: boolean): void { this.news = on; document.querySelectorAll(".ob-top [data-item='notifications']").forEach((b) => b.classList.toggle("has-news", on)); }
+
+  /** A newer release was found: a button in the bar says so until Spotify is reloaded. */
+  setUpdate(latest: ReleaseInfo): void { this.update = latest; this.paint(); }
+  private newVersion(): HTMLElement | null {
+    const u = this.update;
+    if (!u) return null;
+    const label = t("update_available", { v: u.version });
+    const b = h("button", { type: "button", class: "ob-chrome-btn ob-top-update", title: label, "aria-label": label, "aria-haspopup": "menu", "aria-expanded": "false", onClick: () => openPopoverMenu(b, [
+      { label: t("update_reload"), hint: label, iconName: "refresh", onSelect: () => window.location.reload() },
+      { label: t("update_open_release"), hint: t("update_install_hint"), iconName: "download", onSelect: () => void window.open(u.htmlUrl, "_blank", "noopener,noreferrer") },
+    ], "right") }, icon("refresh", { size: 20 }), h("span", null, u.version));
+    return b;
+  }
 
   /** Mounts the zones into Spotify's bar, or gives the bar back. */
   sync(): void {
@@ -124,7 +139,7 @@ export class Topbar {
     replace(this.before, ...draw(at < 0 ? c.center : c.center.slice(0, at)));
     replace(this.after, ...draw(at < 0 ? [] : c.center.slice(at + 1)));
     this.more = h("button", { type: "button", class: "ob-chrome-btn", "data-item": "more", title: t("top.more"), "aria-label": t("top.more"), "aria-haspopup": "menu", "aria-expanded": "false", onClick: () => openPopoverMenu(this.more!, this.menu(), "right") }, icon("more", { size: 20 }));
-    replace(this.zones.right, this.privacy(), ...draw(c.right), this.more);
+    replace(this.zones.right, this.newVersion(), this.privacy(), ...draw(c.right), this.more);
     const nav = this.zones.left.parentElement!;
     nav.classList.toggle("is-compact", c.compact);
     nav.classList.toggle("no-search", at < 0);

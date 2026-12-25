@@ -4,6 +4,7 @@
  * PlaybackCenter, CinematicView, CommandPalette, HistoryService, and Settings.
  */
 import { nextFrame } from "./core/dom.ts";
+import { checkForUpdates } from "./core/updater.ts";
 import { Scope } from "./core/lifecycle.ts";
 import { ActionRegistry, KeyService, type ActionContext } from "./core/actions.ts";
 import { registerCatalog } from "./core/catalog.ts";
@@ -429,6 +430,11 @@ export class ObsidianApp {
     }
 
     this.watchMarketplaceTeardown();
+
+    // once per start, late enough not to slow it down; a failed check stays silent (Diagnostics shows the reason)
+    this.scope.timeout(() => void checkForUpdates().then((r) => {
+      if (r.status === "update-available" && !this.scope.isDisposed) { this.topbar.setUpdate(r.latest); this.platform.notify(t("update_available", { v: r.latest.version })); }
+    }), 10_000);
 
     this.scope.add(this.store.events.on("change", ({ next, keys }) => {
       if (keys.includes("keys")) this.keys.refresh();

@@ -634,6 +634,7 @@ export const pl: Record<string, string> = {
   update_install_hint: "Instalacje z Marketplace pobierają theme.js z GitHub Pages (przeinstaluj w Marketplace, aby zaktualizować CSS). Instalacje ręczne: pobierz archiwum i uruchom install.ps1.",
   update_open_release: "Otwórz opis wydania",
   update_download_zip: "Pobierz archiwum (.zip)",
+  update_reload: "Przeładuj Spotify",
   "home.mod.off": "Wyłączony",
   "home.unit.min": "min",
   "home.mod.ready": "Gotowe",

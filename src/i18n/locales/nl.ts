@@ -622,6 +622,7 @@ export const nl: TranslationDict = {
   update_install_hint: "Marketplace-installaties laden theme.js via GitHub Pages (installeer opnieuw in Marketplace voor CSS-updates). Handmatig: download het archief en voer install.ps1 uit.",
   update_open_release: "Release-opmerkingen openen",
   update_download_zip: "Archief downloaden (.zip)",
+  update_reload: "Spotify herladen",
   "home.mod.off": "Uit",
   "home.unit.min": "min",
   "home.mod.ready": "Klaar",

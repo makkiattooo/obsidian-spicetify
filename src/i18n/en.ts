@@ -620,6 +620,7 @@ export const en: Record<string, string> = {
   update_install_hint: "Marketplace installs receive theme.js from GitHub Pages (reinstall in Marketplace for CSS updates). Manual installs: download the archive and run install.ps1.",
   update_open_release: "Open release notes",
   update_download_zip: "Download archive (.zip)",
+  update_reload: "Reload Spotify",
   "home.mod.off": "Off",
   "home.unit.min": "min",
   "home.mod.ready": "Ready",

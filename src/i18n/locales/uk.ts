@@ -622,6 +622,7 @@ export const uk: TranslationDict = {
   update_install_hint: "Встановлення з Marketplace завантажують theme.js із GitHub Pages (перевстановіть у Marketplace для оновлення CSS). Ручне встановлення: завантажте архів і запустіть install.ps1.",
   update_open_release: "Відкрити нотатки випуску",
   update_download_zip: "Завантажити архів (.zip)",
+  update_reload: "Перезавантажити Spotify",
   "home.mod.off": "Вимкнено",
   "home.unit.min": "хв",
   "home.mod.ready": "Готово",

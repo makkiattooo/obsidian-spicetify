@@ -622,6 +622,7 @@ export const id: TranslationDict = {
   update_install_hint: "Instalasi Marketplace memuat theme.js dari GitHub Pages (instal ulang di Marketplace untuk pembaruan CSS). Manual: unduh arsip dan jalankan install.ps1.",
   update_open_release: "Buka catatan rilis",
   update_download_zip: "Unduh arsip (.zip)",
+  update_reload: "Muat ulang Spotify",
   "home.mod.off": "Mati",
   "home.unit.min": "mnt",
   "home.mod.ready": "Siap",

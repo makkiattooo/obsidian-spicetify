@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.0.4 — Complete Interface
+
+### Updates
+
+**Added**
+- Obsidian checks GitHub Releases once after each start. A newer version shows a notice and a button in the top bar that reloads Spotify or opens the release.
+
 ## 7.0.3 — Complete Interface
 
 ### Top bar

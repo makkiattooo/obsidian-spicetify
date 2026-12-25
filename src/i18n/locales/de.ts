@@ -622,6 +622,7 @@ export const de: TranslationDict = {
   update_install_hint: "Marketplace-Installationen laden theme.js von GitHub Pages (für CSS im Marketplace neu installieren). Manuelle Installation: Archiv herunterladen und install.ps1 ausführen.",
   update_open_release: "Release-Hinweise öffnen",
   update_download_zip: "Archiv herunterladen (.zip)",
+  update_reload: "Spotify neu laden",
   "home.mod.off": "Aus",
   "home.unit.min": "Min.",
   "home.mod.ready": "Bereit",

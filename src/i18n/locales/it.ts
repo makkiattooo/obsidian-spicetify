@@ -622,6 +622,7 @@ export const it: TranslationDict = {
   update_install_hint: "Le installazioni da Marketplace caricano theme.js da GitHub Pages (reinstalla dal Marketplace per aggiornare il CSS). Manuale: scarica l'archivio ed esegui install.ps1.",
   update_open_release: "Apri note di rilascio",
   update_download_zip: "Scarica archivio (.zip)",
+  update_reload: "Ricarica Spotify",
   "home.mod.off": "Disattivato",
   "home.unit.min": "min",
   "home.mod.ready": "Pronto",
