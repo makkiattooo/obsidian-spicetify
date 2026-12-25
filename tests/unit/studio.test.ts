@@ -45,6 +45,8 @@ describe("stored settings of schema 9", () => {
     for (const f of [S.validateTopbar, S.validateSlots, S.validateDockExtra, S.validateIslands, S.validateLib, S.validateFx]) { const once = f(undefined as never); assert.deepEqual(f(once as never), once, f.name); }
   });
   it("keeps one of each module, the search in the middle and Play in the player", () => {
+    assert.deepEqual(S.validateTopbar({ left: [], center: ["home", "search", "browse"], right: [] }).center, ["home", "search"]); // Browse is inside the search field
+    assert.deepEqual(S.validateTopbar({ left: [], center: ["home", "browse"], right: [] }).center, ["home", "browse"]);
     const top = S.validateTopbar({ left: ["back", "back", "search", "<img>"], center: [], right: ["back", "sep", "sep"] });
     assert.deepEqual([top.left, top.center, top.right], [["back"], ["search"], ["sep", "sep"]]);
     assert.ok(S.validateSlots({ left: ["cover"], center: [], right: [] }).center.includes("play"));

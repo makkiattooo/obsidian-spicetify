@@ -3,11 +3,12 @@ import { t } from "../i18n/index.ts";
 import type { Action, ActionRegistry, ActionValue } from "./actions.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
 import type { ConfigStore } from "../state/store.ts";
+import { sceneLabel } from "../settings/cineStudio.ts";
 import type { VideoService } from "../playback/video.ts";
 import type { LayoutEngine } from "../layout/engine.ts";
 import type { SleepTimer } from "../playback/sleepTimer.ts";
 import type { FocusMode } from "../playback/focusMode.ts";
-import { BUILTIN_PRESETS, CINE_PRESETS, DOCK_PRESETS, ENUMS, applyProfile, type Config } from "../state/config.ts";
+import { BUILTIN_PRESETS, CINE_PRESETS, CINE_SCENES, OLD_CINE, switchScene, type CineScene, DOCK_PRESETS, ENUMS, applyProfile, type Config } from "../state/config.ts";
 import { ISLAND_MODES, islandMode } from "../state/studio.ts";
 import { BUILTIN_DASHBOARD_PRESETS } from "../dashboard/presets.ts";
 import type { IconName } from "../icons/map.ts";
@@ -110,10 +111,10 @@ export function registerCatalog(reg: ActionRegistry, h: Host): void {
     a("insights.playlist", "insights", "playlist", () => h.playlistIntel()),
 
     a("video.toggle", "video", "video", () => void video.toggle(), { available: () => { const s = video.get(); return s.canVideo || s.canAudio; }, on: () => video.get().playing }),
-    a("video.cinematic", "video", "cinematic", () => { if (video.get().canVideo) void video.to("video"); up({ cine: { ...cfg().cine, ...CINE_PRESETS.video } }); if (!h.cinematic.isOpen()) h.cinematic.toggle(); }, { available: () => { const s = video.get(); return s.canVideo || s.playing; } }),
+    a("video.cinematic", "video", "cinematic", () => { if (video.get().canVideo) void video.to("video"); if (cfg().cine.scene !== "video") up(switchScene(cfg(), "video")); if (!h.cinematic.isOpen()) h.cinematic.toggle(); }, { available: () => { const s = video.get(); return s.canVideo || s.playing; } }),
     a("video.fit", "video", "fullscreen", () => up({ video: { ...cfg().video, fit: cfg().video.fit === "contain" ? "cover" : "contain" } }), { on: () => cfg().video.fit === "cover" }),
     a("cinematic.toggle", "cinematic", "cinematic", () => h.cinematic.toggle(), { keys: ["Alt+L"], on: () => h.cinematic.isOpen() }),
-    a("cinematic.preset", "cinematic", "cinematic", (v) => up({ cine: { ...(CINE_PRESETS[v] ?? cfg().cineCustomPresets[v]) } }), { values: () => [...Object.keys(CINE_PRESETS).map((n) => ({ value: n, label: t(`cine.preset.${n}`) })), ...Object.keys(cfg().cineCustomPresets).map((n) => ({ value: n, label: n }))] }),
+    a("cinematic.preset", "cinematic", "cinematic", (v) => { const own = cfg().cineCustomPresets[v], to = OLD_CINE[v] ?? v; if (own) up({ cine: { ...own } }); else if (CINE_PRESETS[to]) up(switchScene(cfg(), to as CineScene)); }, { values: () => [...CINE_SCENES.map((n) => ({ value: n as string, label: sceneLabel(n) })), ...Object.keys(cfg().cineCustomPresets).map((n) => ({ value: n, label: n }))] }),
 
     a("theme.set", "appearance", "presets", (v) => up({ preset: v, appearanceMode: "manual" }), { values: () => themes(cfg()), on: (v) => cfg().preset === v }),
     a("theme.next", "appearance", "presets", () => { const l = themes(cfg()).map((x) => x.value); up({ preset: l[(l.indexOf(cfg().preset) + 1) % l.length], appearanceMode: "manual" }); }),

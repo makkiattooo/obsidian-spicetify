@@ -42,6 +42,8 @@ export function validateTopbar(raw: unknown): TopbarCfg {
   const [left, center, right] = has ? placeOnce([list(o.left, 40), list(o.center, 40), list(o.right, 40)], topItem) : [d.left, d.center, d.right].map((x) => [...x]);
   // the search field is anchored to the middle of the bar
   for (const z of [left, right]) { const i = z.indexOf("search"); if (i >= 0) { z.splice(i, 1); center.push("search"); } }
+  // the search field has a Browse button of its own
+  if (center.includes("search")) for (const z of [left, center, right]) { const i = z.indexOf("browse"); if (i >= 0) z.splice(i, 1); }
   return { own: flag(o.own, d.own), left, center, right, icon: int(o.icon, 16, 24, d.icon), gap: int(o.gap, 0, 12, d.gap), compact: flag(o.compact, d.compact), controls: one(o.controls, ["auto", "native", "own"], d.controls) };
 }
 
@@ -192,7 +194,7 @@ export const PROFILE_PARTS = {
   topbar: ["topbar"],
   library: ["libraryOwn", "libraryRail", "libraryMode", "libraryArtwork", "lib", "leftWidth", "rightWidth", "leftCollapsed", "rightCollapsed", "sidebarSwap"],
   keys: ["keys", "macros"],
-  cinematic: ["cine", "video"],
+  cinematic: ["cine", "cineScenes", "video"],
   performance: ["performanceMode"],
 } as const;
 export type ProfilePart = keyof typeof PROFILE_PARTS;

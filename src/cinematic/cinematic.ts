@@ -11,11 +11,11 @@ import type { LyricsResult, SpotifyPlatform, PlayerSnapshot } from "../platform/
 import { artistLine } from "../platform/track.ts";
 import { followProgress, type ProgressFollower } from "../playback/progress.ts";
 import { activeLineIndex, activeSyllable, markLines } from "../playback/lyricsSync.ts";
-import type { CineLook } from "../state/config.ts";
+import { CINE_PRESETS, CINE_SCENES, cineVideoPlace, isVideoCine, switchScene, type CineLook, type CineScene } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
 import type { VideoService } from "../playback/video.ts";
 import { Button, IconButton, trapTab } from "../components/ui.ts";
-import { cineAttrs, cineEditor, cineQuick, cineVars } from "../settings/editors.ts";
+import { SCENE_ICON, cineAttrs, cineStudio, cineVars, sceneLabel } from "../settings/cineStudio.ts";
 
 function build(p: SpotifyPlatform) {
   const img = (cls: string) => h("img", { class: cls, alt: "", decoding: "async" });
@@ -25,7 +25,7 @@ function build(p: SpotifyPlatform) {
     bg: img("ob-cine-bg-img"), art: img(""), title: h("h1", { class: "ob-cine-title" }), artist: h("p", { class: "ob-cine-artist" }), album: h("p", { class: "ob-cine-album" }), next: h("p", { class: "ob-cine-next" }),
     time: h("span", { class: "ob-cine-clock-time" }), date: h("span", { class: "ob-cine-clock-date" }), lyrics: h("div", { class: "ob-cine-lyrics", tabindex: "-1" }),
     elapsed: h("span", { class: "ob-dock-time" }, "0:00"), total: h("span", { class: "ob-dock-time is-right" }, "0:00"), seek: range(t("dock_seek"), 1000), vol: range(t("dock_volume"), 100, "ob-dock-vol-slider"), edge: h("i", { class: "ob-cine-edge", "aria-hidden": "true" }),
-    playIcon, play: h("button", { type: "button", class: "ob-cine-play", onClick: () => p.togglePlay() }, playIcon),
+    note: h("div", { class: "ob-cine-vnote", role: "status", hidden: true }), playIcon, play: h("button", { type: "button", class: "ob-cine-play", onClick: () => p.togglePlay() }, playIcon),
     shuffle: IconButton("shuffle", t("dock_shuffle"), () => p.toggleShuffle(), { size: 24 }), repeat: IconButton("repeat", t("dock_repeat_off"), () => p.cycleRepeat(), { size: 24 }),
     like: IconButton("favorite", t("dock_favorite_add"), () => p.toggleHeart(), { size: 24 }),
   };
@@ -47,8 +47,9 @@ export class CinematicView {
   private line = -2;
   private duration = 0;
   /** Built on first use and kept, so opening it again only slides it in. */
-  private panel: { el: HTMLElement; show: (page: "quick" | "full") => void; page: "quick" | "full"; quick: () => void } | null = null;
+  private panel: { el: HTMLElement; draw: () => void } | null = null;
   private panelOn = false;
+  private scenes: HTMLElement | null = null;
   private platform: SpotifyPlatform;
   private store: ConfigStore;
   private video: VideoService | null;
@@ -58,7 +59,7 @@ export class CinematicView {
 
   /** Gives the picture the place the composition asks for; without a video the cover stays. */
   private stageVideo(): void {
-    const want = this.root ? this.look.video : "off";
+    const want = this.root ? cineVideoPlace(this.look) : "off";
     if (want !== this.place) {
       this.release?.();
       this.release = null;
@@ -68,10 +69,40 @@ export class CinematicView {
     }
     const s = this.video?.get();
     this.root?.classList.toggle("has-video", !!s?.playing && s.surface === "cinematic");
+    this.wantVideo();
+    if (this.root && this.shown !== this.view) this.style();
+  }
+
+  /** The track video was last asked for: one attempt each, so going back to sound is respected. */
+  private asked = "";
+  private why = "";
+  /** The scene before a change: only choosing the video scene asks for the video again, not every setting in it. */
+  private was: CineScene | "" = "";
+  /** Starts the picture where the composition is made for one (or the setting asks for it), or says why there is none. */
+  private wantVideo(): void {
+    const v = this.video?.get(), root = this.root, { note } = this.ui;
+    if (!root || !v) return;
+    const made = isVideoCine(this.look), { uri } = v, why = !made || !uri || v.playing || v.switching ? "" : v.remote ? "remote" : v.canVideo || v.canAudio ? "" : "none";
+    root.classList.toggle("lacks-video", made && !v.playing);
+    if (this.why !== why) {
+      this.why = why;
+      note.hidden = !why;
+      replace(note, why ? h("span", null, t(`video.${why}`)) : null, why === "remote" ? Button(t("video.here"), () => void this.video?.here()) : null);
+    }
+    if (!uri || v.remote || !v.canVideo || v.switching || this.asked === uri || this.video!.declined === uri || !(made || (this.store.get().video.auto && this.video!.mayAuto))) return;
+    this.asked = uri;
+    void this.video!.to("video");
   }
 
   get isOpen(): boolean { return !!this.root; }
   private get look(): CineLook { return this.store.get().cine; }
+  private shown: CineLook | null = null;
+  /** What is drawn: the video scene shows the cover for a track that has no picture here. The panel always shows the scene itself. */
+  private get view(): CineLook {
+    const l = this.look, v = this.video?.get();
+    if (!isVideoCine(l) || this.panelOn || !v || v.playing || v.switching || (!v.remote && this.video!.declined !== v.uri && (v.canVideo || v.canAudio))) return l;
+    return this.store.get().cineScenes.cover ?? CINE_PRESETS.cover;
+  }
   toggle(): void { if (this.root) this.close(); else this.open(); }
 
   open(): void {
@@ -80,7 +111,8 @@ export class CinematicView {
     const s = this.scope = new Scope("cinematic"), ui = this.ui = build(this.platform);
     const full = IconButton("fullscreen", t("dock_fullscreen"), () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else this.host?.requestFullscreen?.().catch(() => {}); }, { size: 24 });
     const exit = IconButton("close", t("cine_exit"), () => this.close(), { size: 24 });
-    const tune = IconButton("tune", t("cine.editor"), () => this.togglePanel(tune), { size: 24 });
+    const tune = IconButton("tune", t("palette_cat_settings"), () => this.togglePanel(tune), { size: 24, className: "ob-cine-tune" });
+    const scenes = this.scenes = h("nav", { class: "ob-cine-scenes", "aria-label": t("cine.scenes") }, ...CINE_SCENES.map((n, i) => h("button", { type: "button", "data-to": n, title: `${sceneLabel(n)} (${i + 1})`, onClick: () => this.scene(n) }, icon(SCENE_ICON[n], { size: 20 }), h("span", null, sceneLabel(n)))));
     const root = this.root = h("div", { class: "ob-cine" },
       h("div", { class: "ob-cine-bg", "aria-hidden": "true" }, ui.bg),
       h("div", { class: "ob-cine-frame" },
@@ -93,8 +125,8 @@ export class CinematicView {
           h("div", { class: "ob-cine-row" }, h("div", { class: "ob-cine-side" }, ui.like),
             h("div", { class: "ob-cine-controls" }, ui.shuffle, IconButton("prev", t("dock_prev"), () => this.platform.prev(), { size: 28, fill: true }), ui.play, IconButton("next", t("dock_next"), () => this.platform.next(), { size: 28, fill: true }), ui.repeat),
             h("div", { class: "ob-cine-side is-end" }, IconButton("volume", t("dock_mute"), () => this.platform.toggleMute(), { size: 20 }), ui.vol))),
-        ui.edge),
-      h("header", { class: "ob-cine-top is-start" }, tune), h("header", { class: "ob-cine-top" }, full, exit));
+        ui.edge, ui.note),
+      scenes, h("header", { class: "ob-cine-top" }, tune, full, exit));
     const host = this.host = h("section", { class: "ob-cine-host", role: "dialog", "aria-modal": "true", "aria-label": t("nav_cinematic") }, root);
 
     s.on(ui.seek, "change", () => { this.dragging = false; if (this.duration <= 0) return; const ms = (Number(ui.seek.value) / 1000) * this.duration; this.platform.seek(ms); this.pos?.jump(ms); });
@@ -112,16 +144,16 @@ export class CinematicView {
     for (const ev of ["playpause", "state"] as const) s.add(this.platform.events.on(ev, (x) => this.controls(x)));
     s.add(this.store.events.on("change", ({ keys }) => {
       if (keys.includes("language")) { this.close(); this.open(); return; }
-      if (keys.includes("cine")) { this.style(); this.stageVideo(); this.wake(); }
+      if (keys.includes("cine")) { if (this.was !== this.look.scene && isVideoCine(this.look) && this.video?.get().canVideo) this.asked = this.video.declined = ""; this.was = this.look.scene; this.style(); this.stageVideo(); this.wake(); }
     }));
     this.pos = followProgress(this.platform, s, (ms, dur) => this.paint(ms, dur), { everyMs: 200 });
     s.interval(() => this.clock(), 1000);
-    if (this.video) s.add(this.video.events.on("change", () => { this.stageVideo(); if (this.panelOn) this.panel?.quick(); }));
+    if (this.video) s.add(this.video.events.on("change", () => { this.stageVideo(); if (this.panelOn) this.panel?.draw(); }));
+    this.was = this.look.scene;
     this.style();
     document.body.append(host);
     document.documentElement.classList.add("ob-cine-open");
     this.stageVideo();
-    if (this.store.get().video.auto && this.video?.mayAuto && this.video.get().canVideo) void this.video.to("video");
     void this.track(this.platform.snapshot());
     this.wake();
     exit.focus();
@@ -130,8 +162,9 @@ export class CinematicView {
 
   /** Applies the composition to what is already there; nothing is rebuilt, so the lyrics keep their place. */
   private style(): void {
-    const r = this.root, l = this.look;
+    const r = this.root, l = this.shown = this.view;
     if (!r) return;
+    this.scenes?.querySelectorAll("button").forEach((b) => setAttr(b, "aria-pressed", String(b.getAttribute("data-to") === this.look.scene)));
     for (const [k, v] of Object.entries(cineAttrs(l))) setAttr(r, k, v);
     for (const [k, v] of Object.entries(cineVars(l))) r.style.setProperty(k, v);
     r.classList.toggle("keep-cursor", !l.hideCursor);
@@ -144,37 +177,30 @@ export class CinematicView {
 
   private makePanel(btn: HTMLElement): NonNullable<CinematicView["panel"]> {
     const now = () => { const x = this.platform.snapshot().track; return { image: safeImageUrl(x?.image), title: x?.title ?? "", artist: x ? artistLine(x) : "" }; };
-    const base = { get: () => this.store.get(), save: (p: Partial<ReturnType<ConfigStore["get"]>>) => { this.store.update(p); }, now };
-    const title = h("h2"), back = IconButton("back", t("cine.quick"), () => { panel.show("quick"); el.querySelector<HTMLElement>(".ob-cine-panel-body button")?.focus(); }, { size: 20 }), body = h("div", { class: "ob-cine-panel-body" });
-    const el = h("aside", { class: "ob-cine-panel" }, h("header", null, back, title, IconButton("close", t("close"), () => this.togglePanel(btn), { size: 20 })), body);
-    const quick = cineQuick({ ...base, video: () => this.video?.get() ?? null, toVideo: (on) => void this.video?.to(on ? "video" : "audio"), advanced: () => { panel.show("full"); body.querySelector<HTMLElement>("button")?.focus(); } });
-    const panel: NonNullable<CinematicView["panel"]> = {
-      el, page: "quick", quick: () => { if (panel.page === "quick") quick.draw(); },
-      show: (page) => {
-        panel.page = page;
-        el.classList.toggle("is-full", page === "full");
-        back.hidden = page === "quick";
-        setText(title, t(page === "full" ? "set.sec.advanced" : "nav_cinematic"));
-        setAttr(el, "aria-label", t(page === "full" ? "set.sec.advanced" : "cine.quick"));
-        if (page === "quick") quick.draw();
-        replace(body, page === "full" ? cineEditor(base) : quick.el);
-        body.scrollTop = 0;
-      },
-    };
-    return panel;
+    const studio = cineStudio({
+      get: () => this.store.get(), save: (p) => { this.store.update(p); }, now,
+      player: { video: () => this.video?.get() ?? null, toVideo: (on) => void this.video?.to(on ? "video" : "audio"), videoHere: () => void this.video?.here() },
+    });
+    const el = h("aside", { class: "ob-cine-panel", "aria-label": t("nav_cinematic") }, h("header", null, h("h2", null, t("nav_cinematic")), IconButton("close", t("close"), () => this.togglePanel(btn), { size: 20 })), h("div", { class: "ob-cine-panel-body" }, studio.el));
+    return { el, draw: studio.draw };
   }
+  /** The picture steps aside as a whole, so what is being changed stays in full view. */
   private togglePanel(btn: HTMLElement): void {
     const on = this.panelOn = !this.panelOn;
     setAttr(btn, "aria-expanded", String(on));
-    if (!on) { this.panel?.el.classList.remove("is-open"); this.panel?.el.setAttribute("inert", ""); btn.focus(); this.wake(); return; }
-    if (!this.panel) { this.panel = this.makePanel(btn); this.host?.append(this.panel.el); }
-    const { el, show } = this.panel;
-    show("quick");
-    el.removeAttribute("inert");
-    void el.offsetWidth; // the closed state has to be laid out once, or there is nothing to slide from
-    el.classList.add("is-open");
+    if (on && !this.panel) { this.panel = this.makePanel(btn); this.host?.append(this.panel.el); void this.panel.el.offsetWidth; } else if (on) this.panel?.draw();
+    this.host?.classList.toggle("is-editing", on);
+    this.style();
+    this.stageVideo();
     this.wake();
-    el.querySelector<HTMLElement>(".ob-cine-panel-body button")?.focus();
+    const el = this.panel?.el;
+    if (!on) { el?.setAttribute("inert", ""); btn.focus({ preventScroll: true }); return; }
+    el?.removeAttribute("inert");
+    el?.querySelector<HTMLElement>("[data-scene-pick][aria-checked=true]")?.focus({ preventScroll: true });
+  }
+  private scene(to: CineScene): void {
+    if (this.look.scene !== to) this.store.update(switchScene(this.store.get(), to));
+    this.panel?.draw();
   }
 
   private key(e: KeyboardEvent, tune: HTMLElement): void {
@@ -184,10 +210,11 @@ export class CinematicView {
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopImmediatePropagation(); // the app-wide Escape handler must not close something else too
-      if (this.panelOn && this.panel?.page === "full") { this.panel.show("quick"); this.panel.el.querySelector<HTMLElement>(".ob-cine-panel-body button")?.focus(); } else if (this.panelOn) this.togglePanel(tune); else this.close();
+      if (this.panelOn) this.togglePanel(tune); else this.close();
     } else if (e.key === "Tab") trapTab(e, this.host!);
     else if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
     else if (e.key === " " && tag !== "BUTTON") { e.preventDefault(); this.platform.togglePlay(); }
+    else if (CINE_SCENES[Number(e.key) - 1]) { e.preventDefault(); this.scene(CINE_SCENES[Number(e.key) - 1]); }
     else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !this.panelOn) { e.preventDefault(); if (e.shiftKey) { if (e.key === "ArrowRight") this.platform.next(); else this.platform.prev(); } else { const ms = Math.max(0, Math.min(this.duration, this.platform.progress() + (e.key === "ArrowRight" ? 5000 : -5000))); this.platform.seek(ms); this.pos?.jump(ms); } }
   }
 
@@ -205,7 +232,8 @@ export class CinematicView {
     setText(ui.artist, tr ? artistLine(tr) || t("unknown_artist") : "");
     setText(ui.album, tr?.album ?? "");
     this.upNext();
-    if (this.panelOn) this.panel?.quick();
+    this.wantVideo();
+    if (this.panelOn) this.panel?.draw();
     this.root.classList.remove("no-lyrics");
     replace(ui.lyrics);
     if (!tr) { this.root.classList.add("no-lyrics"); return; }
@@ -226,7 +254,7 @@ export class CinematicView {
   }
 
   private upNext(): void {
-    if (!this.look.next || !this.root) return;
+    if (!this.view.next || !this.root) return;
     const next = this.platform.queue().next[0];
     setText(this.ui.next, next ? t("cine.nextUp", { name: `${next.title} — ${artistLine(next)}` }) : "");
   }
@@ -253,24 +281,24 @@ export class CinematicView {
     if (!this.root) return;
     this.duration = dur;
     const pct = dur > 0 ? Math.min(100, (ms / dur) * 100) : 0;
-    if (this.look.progress === "edge") ui.edge.style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
+    if (this.shown?.progress === "edge") ui.edge.style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
     setText(ui.total, formatClock(dur));
     if (!this.dragging) { ui.seek.value = String(Math.round(pct * 10)); ui.seek.style.setProperty("--ob-pct", `${pct.toFixed(1)}%`); setText(ui.elapsed, formatClock(ms)); }
     const ly = this.lyrics;
-    if (ly?.status !== "synced" || !this.lines.length || this.look.lyrics === "hidden") return;
+    if (ly?.status !== "synced" || !this.lines.length || this.shown?.lyrics === "hidden") return;
     const off = this.store.get().cinematicOffsetMs, i = activeLineIndex(ly.lines, ms, off);
     if (i !== this.line) {
       const first = this.line === -2;
       markLines(this.lines, this.line, i, "is-active", "");
       this.line = i;
       const el = this.lines[Math.max(0, i)];
-      if (el && this.look.lyrics !== "line") ui.lyrics.scrollTo({ top: el.offsetTop - ui.lyrics.clientHeight * 0.42 + el.clientHeight / 2, behavior: first ? "auto" : "smooth" });
+      if (el && this.shown?.lyrics !== "line") ui.lyrics.scrollTo({ top: el.offsetTop - ui.lyrics.clientHeight * 0.42 + el.clientHeight / 2, behavior: first ? "auto" : "smooth" });
     }
     if (i >= 0 && ly.lines[i].syllables) { const at = activeSyllable(ly.lines[i], ms + off); [...this.lines[i].children].forEach((x, k) => x.classList.toggle("is-lit", k <= at)); }
   }
 
   private clock(): void {
-    const l = this.look;
+    const l = this.view;
     if (!l.clock || !this.root) return;
     const now = new Date();
     setText(this.ui.time, now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: l.clockSeconds ? "2-digit" : undefined, hour12: l.clock12 }));
@@ -290,9 +318,9 @@ export class CinematicView {
     clearTimeout(this.idle);
     if (document.fullscreenElement === this.host && this.host) document.exitFullscreen?.().catch(() => {});
     this.release?.();
-    this.release = null; this.place = "";
+    this.release = null; this.place = ""; this.asked = this.why = "";
     this.scope?.dispose();
-    this.scope = null; this.pos = null; this.panel = null; this.panelOn = false; this.dragging = false;
+    this.scope = null; this.pos = null; this.panel = this.scenes = this.shown = null; this.panelOn = false; this.dragging = false;
     this.seq++;
     this.host?.remove();
     this.host = this.root = null;

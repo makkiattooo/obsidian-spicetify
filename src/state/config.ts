@@ -5,7 +5,7 @@ import { DEFAULT_PERSONALIZATION, type PersonalizationPrefs } from "../home/cont
 import type { TimeRangePreset } from "../history/analytics.ts";
 import { DEFAULT_DOCK_EXTRA, DEFAULT_ISLANDS, DEFAULT_LIB, DEFAULT_SLOTS, DEFAULT_TOPBAR, DEFAULT_VIDEO, slotsFromItems, validateDockExtra, validateIslands, validateKeys, validateLib, validateMacros, validateProfiles, validateRules, validateSlots, validateThemeExtra, validateTopbar, validateVideo, type DockExtra, type DockSlots, type IslandsCfg, type KeyMap, type LibCfg, type Macro, type ThemeExtra, type ThemeRule, type TopbarCfg, type UiProfile, type VideoCfg, PROFILE_PARTS, type ProfilePart } from "./studio.ts";
 
-export const VERSION = "7.0.0";
+export const VERSION = "7.0.1";
 export const RELEASE_NAME = "Complete Interface";
 export const SCHEMA_VERSION = 9;
 export const STORAGE_KEY = "obsidian:config:v9";
@@ -172,7 +172,10 @@ export function matchingDockPreset(c: DockLook, custom: Record<string, DockLook>
 
 /** Everything a cinematic composition decides. */
 export const CINE_ENUMS = {
+  scene: ["cover", "lyrics", "video", "clock"],
   art: ["left", "center", "right", "corner", "hidden"],
+  shape: ["soft", "sharp", "vinyl"],
+  face: ["theme", "sans", "serif"],
   lyrics: ["side", "center", "line", "hidden"],
   meta: ["art", "corner", "top", "hidden"],
   align: ["left", "center"],
@@ -186,6 +189,7 @@ export const CINE_ENUMS = {
 } as const;
 type CE<K extends keyof typeof CINE_ENUMS> = (typeof CINE_ENUMS)[K][number];
 export interface CineLook {
+  scene: CE<"scene">; shape: CE<"shape">; face: CE<"face">; /** The current line in the colour of the cover. */ tint: boolean; /** Other lines out of focus. */ soft: boolean; saturation: number; grain: boolean;
   art: CE<"art">; artSize: number; lyrics: CE<"lyrics">; meta: CE<"meta">; artist: boolean; album: boolean; next: boolean; align: CE<"align">;
   font: number; weight: number; lineHeight: number; inactive: number;
   controls: CE<"controls">; surface: CE<"surface">; surfaceOpacity: number; progress: CE<"progress">;
@@ -193,27 +197,30 @@ export interface CineLook {
   clock: boolean; clock12: boolean; clockSeconds: boolean; clockDate: boolean; clockSize: number;
   idleSec: number; hideCursor: boolean; aspect: CE<"aspect">; video: CE<"video">;
 }
-const CINE_BASE: CineLook = {
+export const CINE_BASE: CineLook = {
+  scene: "cover", shape: "soft", face: "theme", tint: false, soft: false, saturation: 1, grain: false,
   art: "left", artSize: 420, lyrics: "side", meta: "art", artist: true, album: false, next: false, align: "left", font: 52, weight: 700, lineHeight: 1.35, inactive: 0.32,
   controls: "island", surface: "glass", surfaceOpacity: 0.35, progress: "controls", bg: "amoled", color: "#09090b", brightness: 0.5, blur: 48, contrast: 0.3, motion: "none",
   clock: false, clock12: false, clockSeconds: false, clockDate: true, clockSize: 132, idleSec: 3, hideCursor: true, aspect: "fill", video: "frame",
 };
+export const CINE_SCENES = CINE_ENUMS.scene;
+export type CineScene = CE<"scene">;
+/** The four scenes as they come. What the user changes in one is remembered in `cineScenes`. */
 export const CINE_PRESETS: Record<string, CineLook> = {
-  album: { ...CINE_BASE, art: "center", artSize: 480, lyrics: "line", album: true, align: "center", font: 34, weight: 600, bg: "gradient" },
-  lyrics: { ...CINE_BASE, art: "corner", artSize: 160, lyrics: "center", meta: "corner", font: 64, bg: "ambient" },
-  minimal: { ...CINE_BASE, art: "hidden", lyrics: "line", align: "center", font: 44, weight: 600, controls: "minimal", surface: "transparent", progress: "edge" },
-  ambient: { ...CINE_BASE, art: "corner", artSize: 140, lyrics: "hidden", meta: "corner", controls: "hidden", progress: "hidden", bg: "blurred", blur: 72, motion: "drift", clock: true },
-  immersive: { ...CINE_BASE, art: "hidden", lyrics: "side", meta: "corner", album: true, next: true, controls: "bar", surface: "transparent", bg: "cover", blur: 0, brightness: 0.7, contrast: 0.6, motion: "drift" },
-  stage: { ...CINE_BASE },
-  video: { ...CINE_BASE, art: "hidden", lyrics: "hidden", meta: "corner", controls: "bar", surface: "transparent", bg: "amoled", video: "fill" },
-  videoLyrics: { ...CINE_BASE, art: "left", artSize: 720, lyrics: "side", font: 44, video: "frame" },
-  videoInfo: { ...CINE_BASE, art: "center", artSize: 720, lyrics: "hidden", align: "center", album: true, next: true, bg: "ambient", video: "frame" },
-  videoOnly: { ...CINE_BASE, art: "hidden", lyrics: "hidden", controls: "hidden", progress: "hidden", surface: "transparent", bg: "amoled", video: "fill" },
+  cover: { ...CINE_BASE, art: "center", artSize: 480, lyrics: "line", align: "center", font: 34, weight: 600, bg: "gradient" },
+  lyrics: { ...CINE_BASE, scene: "lyrics", art: "corner", artSize: 140, lyrics: "center", meta: "corner", font: 64, bg: "ambient", soft: true },
+  video: { ...CINE_BASE, scene: "video", art: "hidden", lyrics: "hidden", meta: "corner", controls: "bar", surface: "transparent", bg: "blurred", video: "fill" },
+  clock: { ...CINE_BASE, scene: "clock", art: "corner", artSize: 200, lyrics: "hidden", meta: "corner", controls: "hidden", progress: "hidden", bg: "blurred", blur: 72, motion: "drift", clock: true },
 };
-export function validateCine(raw: unknown, fb: CineLook = CINE_PRESETS.album): CineLook {
+/** Names from before the scenes, still held by shortcuts and macros. */
+export const OLD_CINE: Record<string, CineScene> = { album: "cover", stage: "cover", minimal: "lyrics", immersive: "lyrics", ambient: "clock", videoLyrics: "video", videoInfo: "video", videoOnly: "video" };
+export function validateCine(raw: unknown, fb: CineLook = CINE_PRESETS.cover): CineLook {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const e = <K extends keyof typeof CINE_ENUMS>(k: K): CE<K> => pick(o[k], CINE_ENUMS[k] as readonly CE<K>[], (fb as unknown as Record<string, unknown>)[k] as CE<K>);
+  // looks stored before there were scenes
+  const scene: CineScene = o.scene || !o.art ? e("scene") : o.clock === true && o.lyrics === "hidden" ? "clock" : o.video === "fill" ? "video" : o.lyrics === "center" || (o.lyrics !== "hidden" && (o.art === "hidden" || o.art === "corner")) ? "lyrics" : "cover";
   return {
+    scene, shape: e("shape"), face: e("face"), tint: bool(o.tint, fb.tint), soft: bool(o.soft, o.scene ? fb.soft : false), saturation: clamp(o.saturation, 0, 2, fb.saturation), grain: bool(o.grain, fb.grain),
     art: e("art"), artSize: Math.round(clamp(o.artSize, 120, 720, fb.artSize)), lyrics: e("lyrics"), meta: e("meta"), artist: bool(o.artist, fb.artist), album: bool(o.album, fb.album), next: bool(o.next, fb.next), align: e("align"),
     font: Math.round(clamp(o.font, 20, 110, fb.font)), weight: Math.round(clamp(o.weight, 300, 800, fb.weight) / 100) * 100, lineHeight: clamp(o.lineHeight, 1.1, 1.9, fb.lineHeight), inactive: clamp(o.inactive, 0.05, 0.8, fb.inactive),
     controls: e("controls"), surface: e("surface"), surfaceOpacity: clamp(o.surfaceOpacity, 0.05, 0.95, fb.surfaceOpacity), progress: e("progress"),
@@ -223,18 +230,33 @@ export function validateCine(raw: unknown, fb: CineLook = CINE_PRESETS.album): C
   };
 }
 export const sameCine = (a: CineLook, b: CineLook): boolean => (Object.keys(CINE_BASE) as (keyof CineLook)[]).every((k) => a[k] === b[k]);
+/** Where the picture really goes. A small corner cover, or none, has no room for it, so it takes the whole window. */
+export const cineVideoPlace = (l: CineLook): CineLook["video"] => (l.video === "frame" && (l.art === "corner" || l.art === "hidden") ? "fill" : l.video);
+/** Choosing the video scene also starts the video. */
+export const isVideoCine = (l: CineLook): boolean => l.scene === "video";
+/** Some places exclude each other. The one just chosen stays and the other moves, so no choice gives a broken picture. */
+export function settleCine(l: CineLook, chosen: Partial<CineLook>): CineLook {
+  const big = l.art === "left" || l.art === "center" || l.art === "right", out = { ...l };
+  if (chosen.lyrics) { if (l.lyrics === "center" && big) out.art = "corner"; else if (l.lyrics === "side" && l.art === "center") out.art = "left"; }
+  else if (chosen.art) { if (l.art === "center" && (l.lyrics === "side" || l.lyrics === "center")) out.lyrics = "line"; else if (big && l.lyrics === "center") out.lyrics = "side"; }
+  if (out.art === "corner" && out.meta === "art") out.meta = "corner"; else if ((out.art === "left" || out.art === "center" || out.art === "right") && !big && out.meta === "corner") out.meta = "art";
+  if (chosen.art && big && l.meta === "corner") out.meta = "art";
+  return out;
+}
+/** Another scene, as the user left it; the present one is remembered. */
+export const switchScene = (c: Config, to: CineScene): Partial<Config> => ({ cine: { ...(c.cineScenes[to] ?? CINE_PRESETS[to]) }, cineScenes: { ...c.cineScenes, [c.cine.scene]: { ...c.cine } } });
 /** Name of the composition the configuration matches, or "" for an own one. */
 export const matchingCinePreset = (c: CineLook, custom: Record<string, CineLook> = {}): string => Object.entries({ ...CINE_PRESETS, ...custom }).find(([, l]) => sameCine(l, c))?.[0] ?? "";
 /** Compositions as they were stored before version 8. */
 function cineFromFlat(o: Record<string, any>): CineLook | null {
   if (!Object.keys(o).some((k) => /^cinematic(Mode|Bg|FontSize|ArtSize|Align|Blur|Brightness|IdleSec|IslandStyle)$/.test(k))) return null;
-  const base = { tv: CINE_PRESETS.stage, lyrics: CINE_PRESETS.lyrics, artwork: { ...CINE_PRESETS.album, lyrics: "hidden" }, nowplaying: { ...CINE_PRESETS.album, lyrics: "hidden" }, ambient: CINE_PRESETS.album, clock: { ...CINE_PRESETS.ambient, bg: "amoled" } }[String(o.cinematicMode ?? "tv")] ?? CINE_PRESETS.stage;
+  const base = { tv: CINE_BASE, lyrics: CINE_PRESETS.lyrics, artwork: { ...CINE_PRESETS.cover, lyrics: "hidden" }, nowplaying: { ...CINE_PRESETS.cover, lyrics: "hidden" }, ambient: CINE_PRESETS.cover, clock: { ...CINE_PRESETS.clock, bg: "amoled" } }[String(o.cinematicMode ?? "tv")] ?? CINE_BASE;
   const defined = Object.fromEntries(Object.entries({
     bg: o.cinematicBg === "mono" ? "gradient" : o.cinematicBg, color: o.cinematicStaticColor, align: o.cinematicMode === "lyrics" || o.cinematicMode === "tv" || !o.cinematicMode ? o.cinematicAlign : undefined, font: o.cinematicFontSize, lineHeight: o.cinematicLineHeight,
     inactive: o.cinematicInactiveOpacity, idleSec: o.cinematicIdleSec, brightness: o.cinematicBrightness, blur: o.cinematicBlur, artSize: o.cinematicMode === "clock" || o.cinematicMode === "lyrics" ? undefined : o.cinematicArtSize, artist: o.cinematicShowArtist,
     surface: o.cinematicIslandStyle, surfaceOpacity: o.cinematicIslandOpacity, clock12: o.cinematicClockFormat === undefined ? undefined : o.cinematicClockFormat === "12h", clockSeconds: o.cinematicClockSeconds, clockDate: o.cinematicClockDate, clockSize: o.cinematicClockSize,
   }).filter(([, v]) => v !== undefined));
-  return validateCine({ ...base, ...defined }, CINE_PRESETS.stage);
+  return validateCine({ ...base, ...defined }, CINE_BASE);
 }
 
 export interface Pin { uri: string; name: string; subtitle: string; image: string }
@@ -323,6 +345,8 @@ export interface Config {
   // cinematic
   cine: CineLook;
   cineCustomPresets: Record<string, CineLook>;
+  /** Each scene as the user left it. */
+  cineScenes: Partial<Record<CineScene, CineLook>>;
   cinematicOffsetMs: number;
   cinematicFullscreen: boolean;
   sidebarFullHeight: E<"sidebarFullHeight">;
@@ -466,8 +490,9 @@ export const DEFAULT_CONFIG: Config = {
   centerEnabled: true,
   centerDefaultTab: "now",
   centerLyricsSize: 19,
-  cine: CINE_PRESETS.album,
+  cine: CINE_PRESETS.cover,
   cineCustomPresets: {},
+  cineScenes: {},
   cinematicOffsetMs: 0,
   cinematicFullscreen: false,
   sidebarFullHeight: "none",
@@ -820,6 +845,7 @@ export function validateConfig(raw: unknown): Config {
     centerDefaultTab: pick(s.centerDefaultTab, ENUMS.centerTab, d.centerDefaultTab),
     centerLyricsSize: clamp(s.centerLyricsSize, 14, 30, d.centerLyricsSize),
     cine: validateCine(s.cine, d.cine),
+    cineScenes: Object.fromEntries(CINE_SCENES.filter((n) => s.cineScenes && typeof s.cineScenes === "object" && (s.cineScenes as Record<string, unknown>)[n]).map((n) => [n, { ...validateCine((s.cineScenes as Record<string, unknown>)[n], CINE_PRESETS[n]), scene: n }])),
     cineCustomPresets: Object.fromEntries(Object.entries((s.cineCustomPresets && typeof s.cineCustomPresets === "object" ? s.cineCustomPresets : {}) as Record<string, unknown>).slice(0, 24).map(([n, v]) => [sanitizePresetName(n), validateCine(v)] as const).filter(([n]) => n && !CINE_PRESETS[n])),
     cinematicOffsetMs: Math.round(clamp(s.cinematicOffsetMs, -3000, 3000, d.cinematicOffsetMs)),
     cinematicFullscreen: bool(s.cinematicFullscreen, d.cinematicFullscreen),
@@ -929,7 +955,7 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   dock: ["dockEnabled", ...DOCK_LOOK_KEYS, "timeDisplay", "artworkClickAction"],
   shuffle: ["shuffleMode", "shuffleWeights"],
   center: ["centerEnabled", "centerDefaultTab", "centerLyricsSize", "centerSections", "centerNextCount", "centerArtMax"],
-  cinematic: ["cine", "cinematicOffsetMs", "cinematicFullscreen"],
+  cinematic: ["cine", "cineScenes", "cinematicOffsetMs", "cinematicFullscreen"],
   home: ["gridGap", "homeMode", "activeLayoutId", "dashboardDensity", "dashboardBorders", "dashboardFont"],
   greeting: ["dashboardHeader", "homePersonalization"],
   history: ["historyEnabled", "historyRetentionDays", "insightsDefaultPeriod"],

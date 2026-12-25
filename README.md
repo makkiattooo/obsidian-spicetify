@@ -2,7 +2,7 @@
 <p align="center"><strong>Spotify Desktop, engineered for control, clarity, and focus.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/makkiattooo/obsidian-spicetify/releases"><img src="https://img.shields.io/badge/release-7.0.0-8ab4ff?style=flat-square" alt="Release 7.0.0"></a>
+  <a href="https://github.com/makkiattooo/obsidian-spicetify/releases"><img src="https://img.shields.io/badge/release-7.0.1-8ab4ff?style=flat-square" alt="Release 7.0.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-52525b?style=flat-square" alt="MIT License"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/telemetry-none-22c55e?style=flat-square" alt="No Telemetry"></a>
   <a href="docs/TRANSLATING.md"><img src="https://img.shields.io/badge/languages-15-52525b?style=flat-square" alt="15 Languages"></a>
@@ -26,7 +26,7 @@ Most Spicetify themes stop at colors and spacing. Obsidian is a complete interfa
 - **Modular Home (59 modules):** A 12-column grid you can drag, resize, lock and undo, with presets and JSON export. Switch live between Obsidian, Hybrid and Spotify's own Home.
 - **Theme Studio:** 55 colors by meaning, a live preview you can click, HEX/RGB/HSL/OKLCH, a palette generator, a contrast check, undo, comparison, import and export. Eight built-in themes.
 - **Layout and player:** Choose and order the buttons of the top bar and the player, join panels into one surface, and save the whole interface as a profile.
-- **Cinematic mode:** Ten compositions with lyrics, cover or Spotify's own video, a quick panel for the basics and an advanced editor for the rest.
+- **Cinematic mode:** Four scenes (Cover, Lyrics, Video, Clock) that remember their own settings, with one panel beside the live picture for everything from the background to fine details.
 - **Command palette and shortcuts:** `Ctrl+K` searches Spotify, your library, settings and commands. Every action can get its own shortcut, and macros combine them.
 - **Obsidian Insights:** Listening time, streaks, rankings and trends from a history kept only on your computer. Imports Spotify's own history export.
 - **Synchronized lyrics:** From Spotify, with LRCLIB and lrc.red as fallback.
@@ -41,7 +41,7 @@ Most Spicetify themes stop at colors and spacing. Obsidian is a complete interfa
 Full-screen listening with controls that hide by themselves. The button at the top left opens the quick panel.
 
 <p align="center">
-  <img src="docs/screenshots/cinematic-panel.png" alt="Cinematic mode with the quick panel open" width="100%">
+  <img src="docs/screenshots/cinematic-panel.png" alt="Cinematic mode with the 7.0.0 quick panel open" width="100%">
 </p>
 
 ### Theme Studio
@@ -87,7 +87,7 @@ In Spotify:
 Marketplace delivers `user.css` and `color.ini` and loads the hosted `theme.js` from GitHub Pages. Details: [docs/MARKETPLACE.md](docs/MARKETPLACE.md).
 
 ### Option 2: Manual Installation (Windows PowerShell)
-1. Download `obsidian-7.0.0.zip` from [GitHub Releases](https://github.com/makkiattooo/obsidian-spicetify/releases) and extract it.
+1. Download `obsidian-7.0.1.zip` from [GitHub Releases](https://github.com/makkiattooo/obsidian-spicetify/releases) and extract it.
 2. Run in PowerShell from the extracted folder:
 
 ```powershell

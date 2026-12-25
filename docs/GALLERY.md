@@ -11,7 +11,7 @@ Captured in Spotify Desktop with **Obsidian 7.0.0**, the *Obsidian* theme, the b
 ### Settings: player and docks
 ![Settings](screenshots/settings-center.png)
 
-### Cinematic mode with the quick panel
+### Cinematic mode with the quick panel (7.0.0, replaced in 7.0.1)
 ![Cinematic quick panel](screenshots/cinematic-panel.png)
 
 ---

@@ -168,6 +168,7 @@ export class SpotifyPlatform {
       const song = () => {
         const snap = this.snapshot();
         const uri = snap.track?.uri ?? "";
+        if (!this.named(snap)) { this.songSeen = uri; return; }
         const repeated = uri !== "" && uri === this.songAnnounced;
         this.songAnnounced = "";
         if (!repeated) this.announceSong(snap);
@@ -209,9 +210,24 @@ export class SpotifyPlatform {
     }
   }
 
+  private songSeen = "";
+  private unnamed = "";
+  private unnamedTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Switching to a video first reports the new item without title and artist; they follow a moment later. Waits for them, at most 1.5 s. */
+  private named(snap: PlayerSnapshot): boolean {
+    const tr = snap.track, uri = tr?.uri ?? "";
+    if (!tr || tr.title) { clearTimeout(this.unnamedTimer); this.unnamed = ""; return true; }
+    if (this.unnamed === uri) return false;
+    clearTimeout(this.unnamedTimer);
+    this.unnamed = uri;
+    this.unnamedTimer = setTimeout(() => { this.unnamed = ""; this.resync(); }, 1500);
+    return false;
+  }
+
   /** Announces a track change once, whichever Spotify event reported it first. */
   private announceSong(snap: PlayerSnapshot): void {
     this.lastTrackUri = snap.track?.uri ?? "";
+    this.songSeen = "";
     this.lastPaused = snap.isPaused;
     this.lastQueueSig = "";
     this.remote.invalidate("recent");
@@ -316,8 +332,10 @@ export class SpotifyPlatform {
         const snap = this.snapshot();
         const uri = snap.track?.uri ?? "";
         if (uri && uri !== this.lastTrackUri) {
-          this.songAnnounced = uri;
-          this.announceSong(snap);
+          if (this.named(snap)) {
+            this.songAnnounced = this.songSeen === uri ? "" : uri; // its "songchange" may already have passed
+            this.announceSong(snap);
+          }
         } else if (snap.isPaused !== this.lastPaused) {
           this.lastPaused = snap.isPaused;
           this.pauseAnnounced = true;
@@ -342,6 +360,7 @@ export class SpotifyPlatform {
   }
 
   disconnect(): void {
+    clearTimeout(this.unnamedTimer);
     this.devices.dispose();
     this.historyHooked = false;
     this.queueHooked = false;

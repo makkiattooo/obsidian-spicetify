@@ -25,7 +25,8 @@ import { dockModules, headerEditor, islandsEditor, libraryEditor, profilesEditor
 import { rulesEditor, themeStudio } from "./themeStudio.ts";
 import { spotifyExtras, spotifyRows } from "./spotify.ts";
 import type { ClientServices } from "../platform/client.ts";
-import { cornersEditor, cineEditor, dockEditor, sectionsEditor } from "./editors.ts";
+import { cineStudio } from "./cineStudio.ts";
+import { cornersEditor, dockEditor, sectionsEditor } from "./editors.ts";
 import { PERIODS, VariantPicker, buildGreeting, type PersonalizationPrefs } from "../home/context.ts";
 import { Button, ColorControl, FontSelect, confirmDialog, IconButton, PresetThumb, Segmented, Select, Slider, Switch, TextField } from "../components/ui.ts";
 
@@ -373,7 +374,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
       { cat: "center", label: t("s_centerDefaultTab"), render: () => Segmented(c.centerDefaultTab, [["now", t("center_tab_now")], ["lyrics", t("center_tab_lyrics")], ["queue", t("center_tab_queue")]], (v) => u({ centerDefaultTab: v })) },
       { cat: "center", label: t("s_centerLyricsSize"), render: () => Slider(c.centerLyricsSize, 14, 30, 1, "px", t("s_centerLyricsSize"), (v) => u({ centerLyricsSize: v })) },
       // Cinematic
-      { cat: "cinematic", label: t("cine.editor"), desc: t("cine.editor.desc"), wide: true, render: () => cineEditor({ get: () => deps.store.get(), save: u, now: () => { const x = deps.platform.snapshot().track; return { image: safeImageUrl(x?.image), title: x?.title ?? "", artist: x ? artistLine(x) : "" }; } }) },
+      { cat: "cinematic", label: t("cine.scenes"), wide: true, render: () => cineStudio({ get: () => deps.store.get(), save: u, now: () => { const x = deps.platform.snapshot().track; return { image: safeImageUrl(x?.image), title: x?.title ?? "", artist: x ? artistLine(x) : "" }; } }).el },
       { cat: "cinematic", label: t("s_cineOffset"), render: () => Slider(c.cinematicOffsetMs, -3000, 3000, 100, "ms", t("s_cineOffset"), (v) => u({ cinematicOffsetMs: v })) },
       { cat: "cinematic", label: t("s_cineFullscreen"), render: () => Switch(c.cinematicFullscreen, t("s_cineFullscreen"), (v) => u({ cinematicFullscreen: v })) },
       // Intelligent Shuffle

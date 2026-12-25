@@ -76,6 +76,6 @@ Obsidian/
 - `src/platform/client.ts`: private session, offline state, profile and preferences. Spotify adds some of these services after the theme starts, so they are looked for again for 20 s.
 - `src/playback/video.ts`: hands Spotify's single video element to the surface that wants it most. There is never a second player.
 - `src/pages/show.ts`, `src/pages/profile.ts`, `src/downloads/`, `src/playback/details.ts`.
-- `src/cinematic/cinematic.ts`: the panel is a sibling of the picture inside `.ob-cine-host`, so opening it cannot move or restyle the composition. Miniatures are the real markup, scaled.
+- `src/cinematic/cinematic.ts`: the panel is a sibling of the picture inside `.ob-cine-host`, so opening it scales the picture as a whole and never restyles the composition. `src/settings/cineStudio.ts` draws the panel, and Settings uses the same one. Miniatures are the real markup, scaled.
 - `src/settings/workspace.ts`: `SETTINGS_GROUPS` lists the two groups; one search covers both.
 - Configuration schema 9. Older versions are migrated and left in storage.

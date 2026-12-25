@@ -90,7 +90,7 @@ export class ObsidianApp {
   readonly windowControls: WindowControls;
   readonly toasts = new ToastDock();
   readonly actions = new ActionRegistry();
-  readonly video = new VideoService();
+  readonly video = new VideoService(() => this.platform?.devices ?? null);
   readonly tips = new Tooltips();
   readonly keys: KeyService;
   readonly client: ClientServices;
@@ -366,7 +366,10 @@ export class ObsidianApp {
     setRoute(this.platform.route());
     this.scope.add(this.platform.events.on("route", setRoute));
     this.bootModule("chrome", () => this.chrome.init());
-    this.bootModule("video", () => { this.video.init(); this.scope.add(this.video.events.on("failed", () => this.platform.notify(t("video.failed"), true))); });
+    this.bootModule("video", () => { this.video.init(); this.scope.add(this.video.events.on("failed", () => this.platform.notify(t("video.failed"), true)));
+      this.scope.add(this.video.events.on("remote", () => this.platform.notify(t("video.remote"))));
+      this.scope.add(this.video.events.on("shown", () => { if (this.store.get().video.openCinematic && !this.cinematic.isOpen) this.cinematic.open(); }));
+    });
     this.bootModule("dock", () => this.dock.init());
     this.bootModule("keys", () => this.keys.init());
 
@@ -459,7 +462,11 @@ export class ObsidianApp {
     this.scope.add(this.platform.events.on("route", () => this.themeContext()));
     if (typeof MutationObserver !== "undefined") { const mo = new MutationObserver(() => this.themeContext()); mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); this.scope.add(() => mo.disconnect()); }
     this.themeContext();
-    syncColor(this.platform.snapshot().track?.image);
+    // right after a start Spotify names the track a second or two late, and not always with an event
+    let looks = 0, wait: ReturnType<typeof setTimeout> | undefined;
+    const first = () => { const img = this.platform.snapshot().track?.image; if (img) syncColor(img); else if (++looks < 60) wait = setTimeout(first, 500); };
+    this.scope.add(() => clearTimeout(wait));
+    first();
 
     this.scope.interval(() => {
       if (this.store.get().appearanceMode === "daynight" || this.store.get().themeRules.some((r) => r.on && r.when === "hours")) this.theme.apply(this.store.get());

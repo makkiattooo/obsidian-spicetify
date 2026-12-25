@@ -119,18 +119,99 @@ const groups = {
     await settings("layout");
     check("the right panel comes back afterwards", await right() === "false");
     await b.evaluate(() => __OBSIDIAN__.openCinematic()); await b.sleep(500);
-    const box = () => b.evaluate(() => { const r = document.querySelector(".ob-cine-art").getBoundingClientRect(); return [r.x, r.y, r.width].map(Math.round).join(); }), before = await box();
-    await b.click(".ob-cine-top.is-start button"); await b.sleep(400);
-    const p = await b.evaluate(() => { const e = document.querySelector(".ob-cine-panel"), r = e.getBoundingClientRect(); return { left: r.left, open: e.classList.contains("is-open"), sliders: e.querySelectorAll('input[type="range"]').length, cards: e.querySelectorAll(".ob-cine-thumb").length }; });
-    check("quick settings open on the left, with no detailed controls", p.open && p.left < 60 && p.sliders === 0 && p.cards === 10, p);
-    check("the composition keeps its place under the panel", await box() === before, [before, await box()]);
-    await b.evaluate(() => { window.__line = document.querySelector(".ob-cine-lyrics").firstChild; document.querySelectorAll(".is-cine-quick .ob-cq-row [role=switch], .is-cine-quick .ob-cq-row button")[1].click(); }); await b.sleep(200);
-    check("a change shows at once and rebuilds nothing", await b.evaluate(() => document.querySelector(".ob-cine-host > .ob-cine").dataset.art === "hidden" && window.__line === document.querySelector(".ob-cine-host > .ob-cine .ob-cine-lyrics").firstChild));
-    await b.evaluate(() => document.querySelector(".is-cine-quick > .ob-btn").click()); await b.sleep(200);
-    check("Advanced opens the full editor", await b.evaluate(() => document.querySelectorAll(".ob-cine-panel.is-full [role=tab]").length) === 6);
-    const at = () => b.evaluate(() => [document.querySelector(".ob-cine-panel.is-full") ? "full" : "", document.querySelector(".ob-cine-panel.is-open") ? "open" : "", document.querySelector(".ob-cine-host") ? "view" : ""].filter(Boolean).join());
-    const steps = []; for (let i = 0; i < 3; i++) { await b.key("Escape"); await b.sleep(250); steps.push(await at()); }
-    check("Escape steps back: editor, quick settings, view", steps.join("|") === "open,view|view|", steps);
+    const cv = ".ob-cine-host > .ob-cine", data = (k) => b.evaluate((q, n) => document.querySelector(q).dataset[n], cv, k);
+    // the cover never meets the scenes above it or the line and player below it, at any size of the window
+    for (const [w, h] of [[1920, 1040], [1440, 900], [1280, 720], [1000, 640]]) {
+      await b.resize(w, h); await b.sleep(350);
+      const hit = await b.evaluate((q) => { const r = (s) => document.querySelector(s)?.getBoundingClientRect(), art = r(`${q} .ob-cine-art`), nav = r(".ob-cine-scenes"), line = r(`${q} .ob-cine-line.is-active`), foot = r(`${q} .ob-cine-foot`); return { under: art.top < nav.bottom, line: !!line && (line.top < art.bottom || line.bottom > foot.top), size: Math.round(art.width) }; }, cv);
+      check(`cover scene at ${w}x${h}: nothing overlaps`, !hit.under && !hit.line, hit);
+    }
+    await b.evaluate(() => document.querySelector("[data-to=lyrics]").click());
+    for (const [w, h] of [[1920, 1040], [1280, 720]]) {
+      await b.resize(w, h); await b.sleep(350);
+      const hit = await b.evaluate((q) => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return r(`${q} .ob-cine-lyrics`).bottom > r(`${q} .ob-cine-art`).top; }, cv);
+      check(`lyrics scene at ${w}x${h}: no line runs behind the cover`, !hit);
+    }
+    await b.resize(1440, 900); await b.sleep(200);
+    await b.click(".ob-cine-tune"); await b.sleep(600);
+    const p = await b.evaluate((q) => { const e = document.querySelector(".ob-cine-panel").getBoundingClientRect(), v = document.querySelector(q).getBoundingClientRect(); return { free: v.right <= e.left, whole: Math.abs(v.width / v.height - innerWidth / innerHeight) < 0.02, scenes: document.querySelectorAll(".ob-cs-scenes > button").length, on: document.querySelector(".ob-cs-scenes [aria-checked=true]").dataset.scenePick, sliders: document.querySelectorAll(".ob-cine-panel input[type=range]").length }; }, cv);
+    check("settings: the whole picture stays in view beside four scenes, no sliders at first", p.free && p.whole && p.scenes === 4 && p.on === "lyrics" && p.sliders === 0, p);
+    await b.evaluate(() => { window.__line = document.querySelector(".ob-cine-lyrics").firstChild; document.querySelector('.ob-cs-bgs [data-bg="amoled"]').click(); }); await b.sleep(200);
+    check("a change shows at once and rebuilds nothing", await data("bg") === "amoled" && await b.evaluate((q) => window.__line === document.querySelector(`${q} .ob-cine-lyrics`).firstChild, cv));
+    const cutCine = () => b.evaluate(() => [...document.querySelectorAll(".ob-cine-panel :is(button, span, h3, em)")].filter((e) => !e.closest(".ob-cine-thumb") && e.clientWidth && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+    for (const s of ["layout", "lyrics", "background", "controls", "clock", "behave"]) {
+      await b.evaluate((k) => document.querySelector(`[data-section=${k}]`).click(), s); await b.sleep(120);
+      const open = await b.evaluate(() => [...document.querySelectorAll(".ob-cs-head[aria-expanded=true]")].map((e) => e.dataset.section).join()), c = await cutCine();
+      check(`details, ${s}: opens alone, no cut labels`, open === s && !c.length, [open, c]);
+    }
+    await b.evaluate(() => { document.querySelector("[data-section=layout]").click(); document.querySelector(".ob-cs-spots button").click(); }); await b.sleep(200);
+    check("a cover on the left moves the lyrics beside it", await data("art") === "left" && await data("lyrics") === "side", [await data("art"), await data("lyrics")]);
+    await b.evaluate(() => document.querySelector("[data-scene-pick=clock]").click()); await b.sleep(150);
+    await b.evaluate(() => document.querySelector("[data-scene-pick=lyrics]").click()); await b.sleep(150);
+    check("a scene comes back as it was left", await data("art") === "left" && await data("bg") === "amoled");
+    const at = () => b.evaluate(() => [document.querySelector(".ob-cine-host.is-editing") ? "open" : "", document.querySelector(".ob-cine-host") ? "view" : ""].filter(Boolean).join());
+    const steps = []; for (let i = 0; i < 2; i++) { await b.key("Escape"); await b.sleep(250); steps.push(await at()); }
+    check("Escape steps back: settings, view", steps.join("|") === "view|", steps);
+    // the sides are the sides of the window, and the clock takes its size everywhere
+    await b.evaluate(() => { __OBSIDIAN__.openCinematic(); document.querySelector("[data-to=cover]").click(); document.querySelector(".ob-cine-tune").click(); }); await b.sleep(500);
+    const press = (s, sel) => b.evaluate((k, q) => { const e = document.querySelector(`[data-section=${k}]`); if (e.getAttribute("aria-expanded") !== "true") e.click(); document.querySelector(`.ob-cs-page ${q}`).click(); }, s, sel);
+    const rect = (s) => b.evaluate((q, x) => { const f = document.querySelector(q).getBoundingClientRect(), r = document.querySelector(`${q} ${x}`).getBoundingClientRect(); return { l: (r.left - f.left) / f.width, r: (f.right - r.right) / f.width, t: r.top, b: r.bottom, h: r.height }; }, cv, s);
+    await press("layout", ".ob-cs-spots button:nth-child(1)"); await b.sleep(200); const onLeft = await rect(".ob-cine-art");
+    await press("layout", ".ob-cs-spots button:nth-child(3)"); await b.sleep(200); const onRight = await rect(".ob-cine-art");
+    check("a cover with one line stands at the side of the window", onLeft.l < 0.08 && onRight.r < 0.08, [onLeft, onRight]);
+    await press("clock", "[role=switch]"); await b.sleep(200);
+    const sizes = []; for (const v of [40, 132, 220, 280]) { await b.evaluate((n) => { const e = document.querySelector(".ob-cs-page input[type=range]"); e.value = n; e.dispatchEvent(new Event("input", { bubbles: true })); }, v); await b.sleep(400); const c = await rect(".ob-cine-clock"), art = await rect(".ob-cine-art"); sizes.push([Math.round(c.h), c.b <= art.t]); }
+    await b.resize(1280, 720); await b.sleep(400); const low = [await rect(".ob-cine-clock"), await rect(".ob-cine-art"), await rect(".ob-cine-foot")]; check("in a low window the side cover fits between the clock and the player", low[0].b <= low[1].t && low[1].b <= low[2].t, low); await b.resize(1440, 900); await b.sleep(200);
+    check("the clock grows over the whole range and never meets the cover", sizes.every((x, i) => x[1] && (!i || x[0] > sizes[i - 1][0])), sizes);
+    await b.key("Escape"); await b.key("Escape"); await b.sleep(200);
+    const saved = await b.evaluate(() => { const k = "obsidian:config:v9", o = JSON.parse(localStorage[k]), c = o.config ?? o.data ?? o; c.performanceMode = "maximum"; localStorage[k] = JSON.stringify(o); return c.performanceMode; });
+    await b.open("?tracks=80&library=60", OPEN); await b.sleep(900);
+    const rgb = await b.evaluate(() => { const v = (k) => getComputedStyle(document.documentElement).getPropertyValue(k); return [JSON.parse(localStorage["obsidian:config:v9"]).performanceMode ?? "nested", v("--ob-cover-rgb"), v("--ob-accent-rgb")]; });
+    const blur = async (bg) => { await b.evaluate((x) => { document.querySelector(".ob-cine-host") ?? __OBSIDIAN__.openCinematic(); if (!document.querySelector(".is-editing")) document.querySelector(".ob-cine-tune").click(); document.querySelector("[data-scene-pick=lyrics]").click(); document.querySelector(`.ob-cs-bgs [data-bg="${x}"]`).click(); }, bg); await b.sleep(200); return b.evaluate(() => getComputedStyle(document.querySelector(".ob-cine-host > .ob-cine .ob-cine-bg-img")).filter); };
+    const sharp = await blur("cover"), soft = await blur("blurred"); check("the whole cover is sharp, the blurred one is not", !/blur/.test(sharp) && /blur/.test(soft), [sharp, soft]);
+    check("at maximum performance too, the cover gives its own colour", saved === "maximum" && !!rgb[1] && rgb[1] !== rgb[2], rgb);
+  },
+  async video(b, check) {
+    await b.open("?tracks=80&library=60", OPEN); await b.sleep(900);
+    await b.evaluate(() => {
+      const api = Spicetify.Platform.PlayerAPI, base = Spicetify.Player.data.item, box = document.createElement("div"), lot = document.createElement("div");
+      box.className = "VideoPlayer__container"; lot.id = "video-player-parking-surface"; lot.style.display = "none"; lot.append(box); document.body.append(lot);
+      window.__sent = []; window.__active = "pc";
+      const put = (item, signals) => { api._state = { item, signals }; Object.defineProperty(Spicetify.Player, "data", { configurable: true, get: () => ({ item, isPaused: false, duration: 200000 }) }); api._events.emit("update", {}); };
+      const audio = { ...base, mediaType: "audio" }, uri = "spotify:track:video0000000000000000";
+      window.__audio = () => { box.replaceChildren(); put(audio, ["switch-to-video"]); };
+      window.__none = () => { box.replaceChildren(); put({ ...audio, uri: "spotify:track:novideo000000000000000", name: "No video" }, []); };
+      api.sendSignal = async (s) => { __sent.push(s); if (s === "switch-to-audio") { __audio(); return; } put({ uri, mediaType: "video", metadata: {} }, ["switch-to-audio"]); setTimeout(() => { box.append(document.createElement("video")); put({ ...audio, uri, name: "Named later", mediaType: "video" }, ["switch-to-audio"]); }, 200); };
+      Object.defineProperty(Spicetify.Platform.ConnectAPI.state, "devices", { get: () => [{ id: "pc", name: "PC", type: "computer", isLocal: true, isActive: __active === "pc" }, { id: "phone", name: "Phone", type: "smartphone", isActive: __active === "phone" }] });
+      __audio(); __OBSIDIAN__.openCinematic();
+    }); await b.sleep(400);
+    const cine = ".ob-cine-host > .ob-cine", card = (n) => b.evaluate((k) => document.querySelector(`[data-to=${k}]`).click(), n);
+    const where = () => b.evaluate((s) => { const e = document.querySelector(s), r = e.querySelector("video")?.getBoundingClientRect(); return { on: e.classList.contains("has-video"), w: Math.round(r?.width ?? 0), title: e.querySelector(".ob-cine-title").textContent, note: e.querySelector(".ob-cine-vnote:not([hidden])")?.textContent ?? "", sent: __sent.length }; }, cine);
+    check("opening an ordinary composition leaves the sound alone", (await where()).sent === 0);
+    await card("video"); await b.sleep(700);
+    let s = await where();
+    check("choosing the video composition starts the video over the whole window", s.on && s.w === 1440 && s.sent === 1, s);
+    check("the title waits for the name of the video", s.title === "Named later", s);
+    await card("lyrics"); await b.sleep(250); s = await where(); check("lyrics scene: a playing video is large, not hidden or in the corner", s.on && s.w === 1440, s);
+    await card("cover"); await b.click(".ob-cine-tune"); await b.sleep(500);
+    await b.evaluate(() => [...document.querySelectorAll(".ob-cs-quick .ob-segmented")].at(-1).children[2].click()); await b.key("Escape"); await b.sleep(600); s = await where();
+    check("cover scene with all lyrics: the video is framed beside them", s.on && s.w > 400 && s.w < 900, s);
+    await card("video"); await b.sleep(300);
+    await b.evaluate(() => Spicetify.Platform.PlayerAPI.sendSignal("switch-to-audio")); await b.sleep(500);
+    check("going back to sound is respected", (await where()).sent === 2 && !(await where()).on, await where());
+    await b.evaluate(() => __none()); await b.sleep(200);
+    await b.evaluate(() => { const api = Spicetify.Platform.PlayerAPI; api._state = { item: { ...Spicetify.Player.data.item, uri: "spotify:track:video1111111111111111", name: "Started as video", mediaType: "video" }, signals: ["switch-to-audio"] }; api._events.emit("update", {}); }); await b.sleep(200);
+    await b.evaluate(() => { __sent.length = 0; const api = Spicetify.Platform.PlayerAPI; api._state = { item: { ...api._state.item, uri: "spotify:track:audio1111111111111111", mediaType: "audio" }, signals: ["switch-to-video"] }; api._events.emit("update", {}); }); await b.sleep(400);
+    check("a track that started as a video can be switched back to sound", (await where()).sent === 0, await where());
+    await b.evaluate(() => __audio()); await b.sleep(300);
+    await card("cover"); await b.sleep(200); await card("video"); await b.sleep(700);
+    check("choosing the video scene again brings the video back", (await where()).on, await where());
+    await b.evaluate(() => __OBSIDIAN__.app?.video?.to("audio") ?? Spicetify.Platform.PlayerAPI.sendSignal("switch-to-audio")); await b.sleep(500);
+    await b.evaluate(() => __none()); await b.sleep(300);
+    check("a track without a video says so", (await where()).note !== "", await where());
+    await b.evaluate(() => { __sent.length = 0; __active = "phone"; __audio(); }); await b.sleep(300);
+    await card("cover"); await card("video"); await b.sleep(400); s = await where();
+    check("while a phone plays: an explanation with a button, and no command", s.sent === 0 && !s.on && await b.evaluate(() => !!document.querySelector(".ob-cine-vnote button")), s);
   },
   async data(b, check) {
     const overflow = () => b.evaluate(() => [...document.querySelectorAll(".oh-card, .ob-dock, .ob-center")].filter((e) => e.clientWidth > 40 && e.scrollWidth > e.clientWidth + 2).map((e) => e.dataset.modType || e.className));

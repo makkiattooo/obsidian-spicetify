@@ -83,8 +83,7 @@ export class ThemeEngine {
   }
 
   extractArtworkColor(url: string, cfg: Config, onDone: (hex: string | null) => void): void {
-    const needed = cfg.preset === "Dynamic" || cfg.dynamicAccent || cfg.ambientArtwork || cfg.cine.bg === "ambient" || cfg.cine.bg === "gradient" || cfg.themeRules.some((r) => r.on && r.when === "cover") || (cfg.themeExtras[cfg.preset]?.fx.cover ?? 0) > 0;
-    if (!url || !needed || cfg.performanceMode === "maximum") {
+    if (!url) {
       this.dynamicHex = null;
       onDone(null);
       return;
@@ -157,6 +156,9 @@ export class ThemeEngine {
     const ambientHex = !perfMax && cfg.ambientArtwork && this.dynamicHex ? this.dynamicHex : accent;
     const ambientRgb = hexToRgb(ambientHex);
 
+    // Cinematic says "from the cover" and means it, whatever the accent of the theme is
+    const coverRgb = hexToRgb(this.dynamicHex ?? accent);
+
     const text = cfg.textContrast === "high" ? (p.bg === "#f4f6f9" ? "#000000" : "#ffffff") : cfg.textContrast === "soft" ? mix(p.text, p.subtext, 0.25) : p.text;
     const subtext = cfg.textContrast === "high" ? mix(p.subtext, text, 0.35) : p.subtext;
 
@@ -174,6 +176,7 @@ export class ThemeEngine {
       ...fxVars(fx, tk, perfMax),
       "--ob-accent-rgb": `${rgb.r}, ${rgb.g}, ${rgb.b}`,
       "--ob-ambient-rgb": `${ambientRgb.r}, ${ambientRgb.g}, ${ambientRgb.b}`,
+      "--ob-cover-rgb": `${coverRgb.r}, ${coverRgb.g}, ${coverRgb.b}`,
       "--ob-border": cfg.borders ? tv["--ob-panel-border"] : "transparent",
       "--ob-r-panel": `${cfg.radii.panel}px`,
       "--ob-r-card": `${cfg.radii.card}px`,

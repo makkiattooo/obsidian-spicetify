@@ -1,5 +1,32 @@
 # Changelog
 
+## 7.0.1 — Complete Interface
+
+### Cinematic
+
+**Added**
+- **Four scenes**: Cover, Lyrics, Video and Clock. Switch them at the top of the view or with the keys 1 to 4. Each scene remembers its own settings, can be restored on its own, and any look can be saved as your own scene.
+- **New options**: a rounded, sharp or vinyl cover, a plain or serif typeface, the current line in the cover's colour, other lines out of focus, colour intensity and film grain.
+- When a track has no video, or plays on another device, the Video scene shows the cover and says why. On another device it also offers a button that moves playback to this computer.
+
+**Changed**
+- **One settings panel, rebuilt.** It replaces the ten presets, the quick panel and the six-tab editor. The whole picture stays in view beside it, the common choices are on top, and the details open one topic at a time with only the options that have an effect.
+- Choices that exclude each other settle themselves: the one just made stays and the other moves.
+- A composition from 7.0.0 is kept and becomes the scene it resembles.
+
+**Fixed**
+- Videos: a chosen video scene did not start the video, going back to sound was not respected, and titles were missing right after a switch.
+- Backgrounds from the cover used the accent of the theme instead of the cover's colour, always at maximum performance and sometimes right after Spotify started.
+- "Whole cover" was blurred like "Blurred cover".
+- The size of the clock had no effect outside the clock composition.
+- A cover on the left or right stood in the middle when one line or no lyrics were shown.
+- The cover could cover lyrics, the clock, the player or the buttons in small windows.
+
+### Top bar
+
+**Fixed**
+- Browse appeared twice when the search field, which has its own Browse button, was in the centre.
+
 ## 7.0.0 — Complete Interface
 
 First stable release. It covers everything since 6.1.0-beta.5: Obsidian now draws its own pages, panels, menus and settings, and starts and navigates faster. Settings, themes, layouts and history from earlier versions are kept; the configuration moves from schema 7 to 9 and the old copy stays in storage.
@@ -256,6 +283,33 @@ Implemented and unit-tested (NOT yet runtime-verified in Spotify 1.3.14.3042; no
 Not done yet (see task list in the session report): Playback Center redesign, settings workspace redesign, dock rebalance, playlist/artist/album/home pages, Cinematic refinements, lyrics scroll controls, panel docking preview polish, perf profiling.
 
 # Changelog
+
+## 7.0.1 — Complete Interface
+
+### Cinematic
+
+**Added**
+- **Four scenes**: Cover, Lyrics, Video and Clock. Switch them at the top of the view or with the keys 1 to 4. Each scene remembers its own settings, can be restored on its own, and any look can be saved as your own scene.
+- **New options**: a rounded, sharp or vinyl cover, a plain or serif typeface, the current line in the cover's colour, other lines out of focus, colour intensity and film grain.
+- When a track has no video, or plays on another device, the Video scene shows the cover and says why. On another device it also offers a button that moves playback to this computer.
+
+**Changed**
+- **One settings panel, rebuilt.** It replaces the ten presets, the quick panel and the six-tab editor. The whole picture stays in view beside it, the common choices are on top, and the details open one topic at a time with only the options that have an effect.
+- Choices that exclude each other settle themselves: the one just made stays and the other moves.
+- A composition from 7.0.0 is kept and becomes the scene it resembles.
+
+**Fixed**
+- Videos: a chosen video scene did not start the video, going back to sound was not respected, and titles were missing right after a switch.
+- Backgrounds from the cover used the accent of the theme instead of the cover's colour, always at maximum performance and sometimes right after Spotify started.
+- "Whole cover" was blurred like "Blurred cover".
+- The size of the clock had no effect outside the clock composition.
+- A cover on the left or right stood in the middle when one line or no lyrics were shown.
+- The cover could cover lyrics, the clock, the player or the buttons in small windows.
+
+### Top bar
+
+**Fixed**
+- Browse appeared twice when the search field, which has its own Browse button, was in the centre.
 
 ## 5.1.1 — Layout Engine Recovery (2026-12-18)
 

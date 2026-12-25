@@ -138,7 +138,7 @@ export class Topbar {
   private menu(): MenuItem[] {
     const c = this.d.store.get().topbar, reg = this.d.registry, there = new Set([...c.left, ...c.center, ...c.right].filter((i) => !this.dropped.includes(i)));
     const entry = (id: string): MenuItem => ({ label: this.label(id), iconName: this.icon(id), shortcut: this.d.keys.hint(this.ref(id)), disabled: !reg.available(this.ref(id)), onSelect: () => reg.run(this.ref(id), this.more!) });
-    const rest = [...this.dropped.filter((i) => i.startsWith("do:")), ...TOP_ITEMS.filter((i) => i !== "search" && !there.has(i))];
+    const rest = [...this.dropped.filter((i) => i.startsWith("do:")), ...TOP_ITEMS.filter((i) => i !== "search" && !there.has(i) && (i !== "browse" || !there.has("search")))];
     return [...rest.map(entry), ...(rest.length ? [menuLine] : []), { label: t("top.customize"), iconName: "tune", onSelect: () => this.d.customize() }];
   }
   dispose(): void { this.unmount(); document.documentElement.removeAttribute("data-ob-top"); this.scope.dispose(); }

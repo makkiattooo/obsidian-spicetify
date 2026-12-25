@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DEFAULT_SORT, duplicateIndexes, filterRows, NO_FILTER, sortRows, summarize, type Row, type RowStats } from "../../src/pages/model.ts";
 import { arrange, tabsFor, toLibItem } from "../../src/library/model.ts";
 import { homeFeed, parseSearch, SEARCH_PAGE, searchKind } from "../../src/pages/find.ts";
-import { CATEGORY_KEYS, CINE_PRESETS, DEFAULT_CONFIG, matchingCinePreset, validateCine, validateConfig, type Config } from "../../src/state/config.ts";
+import { CATEGORY_KEYS, CINE_BASE, CINE_PRESETS, DEFAULT_CONFIG, matchingCinePreset, settleCine, switchScene, validateCine, validateConfig, type Config } from "../../src/state/config.ts";
 
 const DAY = 86_400_000;
 const row = (index: number, title: string, artist: string, o: Partial<Row> = {}): Row => ({
@@ -111,13 +111,32 @@ describe("Search and home answers", () => {
 describe("Cinematic compositions and setting groups", () => {
   it("recognises every preset and repairs broken values", () => {
     for (const [name, look] of Object.entries(CINE_PRESETS)) assert.equal(matchingCinePreset(validateCine(look)), name);
-    const bad = validateCine({ art: "nowhere", font: 9999, brightness: "x", color: "javascript:" }, CINE_PRESETS.stage);
+    const bad = validateCine({ art: "nowhere", font: 9999, brightness: "x", color: "javascript:" }, CINE_BASE);
     assert.deepEqual([bad.art, bad.font, bad.brightness, bad.color], ["left", 110, 0.5, "#09090b"]);
   });
   it("carries an old composition over when upgrading", () => {
     const c = validateConfig({ schemaVersion: 7, cinematicMode: "lyrics", cinematicFontSize: 60, cinematicBg: "mono", cinematicClockFormat: "12h" });
     assert.deepEqual([c.cine.lyrics, c.cine.font, c.cine.bg, c.cine.clock12], ["center", 60, "gradient", true]);
     assert.ok(!Object.keys(c).some((k) => /^cinematicMode|^cinematicBg/.test(k)));
+  });
+  it("gives a look from before the scenes the scene it resembles, and changes nothing else", () => {
+    const { scene: _s, soft: _f, ...old } = { ...CINE_PRESETS.lyrics, font: 70, controls: "hidden" as const };
+    const now = validateCine(old, CINE_PRESETS.cover);
+    assert.deepEqual([now.scene, now.font, now.controls, now.soft, now.art], ["lyrics", 70, "hidden", false, "corner"]);
+    const of = (p: object) => validateCine({ ...CINE_BASE, scene: undefined, ...p }).scene;
+    assert.deepEqual([of({ lyrics: "hidden", clock: true }), of({ video: "fill" }), of({ lyrics: "side", art: "left" })], ["clock", "video", "cover"]);
+  });
+  it("remembers each scene as it was left", () => {
+    let c = validateConfig({});
+    const go = (p: Partial<Config>) => { c = validateConfig({ ...c, ...p }); };
+    go({ cine: { ...c.cine, artSize: 300 } });
+    go(switchScene(c, "lyrics")); go({ cine: { ...c.cine, font: 88 } });
+    go(switchScene(c, "cover")); assert.equal(c.cine.artSize, 300);
+    go(switchScene(c, "lyrics")); assert.equal(c.cine.font, 88);
+  });
+  it("moves whatever is in the way of a choice, never the choice", () => {
+    const a = settleCine({ ...CINE_PRESETS.cover, lyrics: "center" }, { lyrics: "center" }), b = settleCine({ ...CINE_PRESETS.lyrics, art: "left" }, { art: "left" }), c = settleCine({ ...CINE_PRESETS.cover, lyrics: "side" }, { lyrics: "side" });
+    assert.deepEqual([[a.lyrics, a.art, a.meta], [b.art, b.lyrics, b.meta], [c.lyrics, c.art]], [["center", "corner", "corner"], ["left", "side", "art"], ["side", "left"]]);
   });
   it("lets every option be reset from one group only", () => {
     const grouped = Object.values(CATEGORY_KEYS).flat();

@@ -30,8 +30,8 @@ Automated tests use mocked Spicetify APIs and do **not** replace live verificati
    - Verify all player presets look distinct and respond to Play/Pause, Next/Prev, Seek, Volume, Mute, Shuffle, Repeat, Favorite.
    - Verify Playback Center tabs (`Now Playing`, `Lyrics`, `Queue`) show real live track, lyrics, and queue data, and the native fallback toggle works.
 4. **Cinematic**:
-   - Open Cinematic (`Alt+L`): the button at the top left opens the quick panel without moving the picture, window buttons stay at the top right, lyrics follow seeking and track changes, and controls hide while playing.
-   - Escape goes back one step at a time: advanced editor, quick panel, Cinematic.
+   - Open Cinematic (`Alt+L`): the settings button at the top right opens the panel on the right and scales the whole picture beside it, scenes switch at the top or with keys 1 to 4, window buttons stay at the top right, lyrics follow seeking and track changes, and controls hide while playing.
+   - Escape goes back one step at a time: settings panel, Cinematic.
 5. **Context Menus & Card Grids**:
    - Right-click tracks/playlists — verify zero horizontal scrollbars.
    - Inspect Home, Artist, Album, and Playlist pages — verify cards do not touch or overlap and hover states are not clipped.

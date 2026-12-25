@@ -77,7 +77,7 @@ export function topbarEditor(d: StudioDeps): HTMLElement {
   const set = (p: Partial<Config["topbar"]>) => d.save({ topbar: { ...d.get().topbar, ...p } });
   const { el } = live(() => { const c = d.get().topbar; return [
     field(t("top.own"), Switch(c.own, t("top.own"), (v) => set({ own: v })), t("top.own_desc")),
-    slotsEditor({ registry: d.registry, all: TOP_ITEMS, label: (id) => t(`top.item.${id}`), icon: (id) => TOP_ICON[id] ?? d.registry.get(TOPBAR_ACTION[id] ?? "")?.icon ?? "more", get: () => { const x = d.get().topbar; return { left: x.left, center: x.center, right: x.right }; }, save: (s) => set(s), fixed: { search: "center" } }),
+    slotsEditor({ registry: d.registry, all: TOP_ITEMS.filter((i) => i !== "browse" || !c.center.includes("search")), label: (id) => t(`top.item.${id}`), icon: (id) => TOP_ICON[id] ?? d.registry.get(TOPBAR_ACTION[id] ?? "")?.icon ?? "more", get: () => { const x = d.get().topbar; return { left: x.left, center: x.center, right: x.right }; }, save: (s) => set(s), fixed: { search: "center" } }),
     field(t("top.icon"), Slider(c.icon, 16, 24, 1, "px", t("top.icon"), (v) => set({ icon: v }))),
     field(t("top.gap"), Slider(c.gap, 0, 12, 1, "px", t("top.gap"), (v) => set({ gap: v }))),
     field(t("top.compact"), Switch(c.compact, t("top.compact"), (v) => set({ compact: v }))),
