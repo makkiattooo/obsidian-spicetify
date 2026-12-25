@@ -1,5 +1,13 @@
 # Changelog
 
+## 7.0.2 — Complete Interface
+
+### Top bar
+
+**Fixed**
+- Buttons could stay hidden although there was room: the search field was not centred right after a start, mostly on a smaller screen, until the window was moved to another one.
+- Hidden buttons left their separators behind.
+
 ## 7.0.1 — Complete Interface
 
 ### Cinematic

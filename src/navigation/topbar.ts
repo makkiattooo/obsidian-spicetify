@@ -22,6 +22,21 @@ const ICON: Record<string, IconName> = { library: "leftClose", panel: "rightClos
 /** Goes first into the menu when the window gets narrow. */
 const LEAVES = ["theme", "profiles", "history", "insights", "downloads", "marketplace", "cinematic", "friends", "panel", "library", "palette", "browse", "forward", "notifications", "settings"];
 
+/** A separator stays only when a visible button is left on both of its sides. */
+function trimSeparators(zone: HTMLElement): void {
+  let seen = false, pending: Element | null = null;
+  for (const el of zone.children) {
+    if (el.classList.contains("ob-top-sep")) {
+      el.classList.add("is-dropped");
+      if (seen) { pending = el; seen = false; }
+    } else if (el.tagName === "BUTTON" && !el.classList.contains("is-dropped")) {
+      pending?.classList.remove("is-dropped");
+      pending = null;
+      seen = true;
+    }
+  }
+}
+
 export class Topbar {
   private scope = new Scope("topbar");
   private zones: Record<"left" | "center" | "right", HTMLElement> | null = null;
@@ -38,7 +53,11 @@ export class Topbar {
     this.before = h("div", { class: "ob-top-side is-before" });
     this.after = h("div", { class: "ob-top-side is-after" });
     this.sync();
-    this.scope.interval(() => { if (this.d.store.get().topbar.own && (!this.zones?.left.isConnected || !this.before.isConnected)) this.sync(); }, 1500);
+    this.scope.interval(() => {
+      if (this.d.store.get().topbar.own && (!this.zones?.left.isConnected || !this.before.isConnected)) this.sync();
+      // a measurement taken while Spotify's bar was still settling must not hide buttons for good
+      else if (this.dropped.length) this.fit();
+    }, 1500);
     this.scope.add(this.d.store.events.on("change", ({ keys }) => { if (keys.includes("topbar") || keys.includes("language") || keys.includes("searchOwn")) this.sync(); else if (keys.includes("keys")) this.paint(); }));
     this.scope.on(window, "resize", () => this.fit());
     this.scope.add(this.d.client.events.on("private", () => this.paint()));
@@ -121,7 +140,7 @@ export class Topbar {
     const nav = this.zones.left.parentElement as HTMLElement | null;
     if (!nav?.clientWidth) return;
     const all = [...nav.querySelectorAll<HTMLElement>("[data-item]")];
-    for (const b of all) b.classList.remove("is-dropped");
+    for (const b of nav.querySelectorAll(".is-dropped")) b.classList.remove("is-dropped");
     this.dropped = [];
     const crowded = () => {
       const z = this.zones!, mid = z.center.getBoundingClientRect(), l = z.left.getBoundingClientRect(), r = z.right.getBoundingClientRect();
@@ -133,6 +152,7 @@ export class Topbar {
       const b = all.find((x) => x.dataset.item === id);
       if (b) { b.classList.add("is-dropped"); this.dropped.push(id); }
     }
+    if (this.dropped.length) for (const zone of [this.zones.left, this.before, this.after, this.zones.right]) trimSeparators(zone);
   }
 
   private menu(): MenuItem[] {

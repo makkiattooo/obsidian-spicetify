@@ -255,6 +255,8 @@ html[data-ob-ambient="true"] .Root__main-view { background-image: linear-gradien
 /* ---- Obsidian's own top bar (src/navigation/topbar.ts) ---- */
 html[data-ob-top] :is(.main-globalNav-historyButtonsContainer, .main-globalNav-searchContainer > button, .main-globalNav-contentRight .main-actionButtons, .main-globalNav-contentRight [data-testid="user-widget-link"], .main-globalNav-contentRight > :not(.main-topBar-topbarContentRight)) { display: none !important; }
 html[data-ob-top] .Root__globalNav { display: flex; align-items: center; }
+/* Centred by us: at startup Spotify can leave this section in the flow, right after the left buttons, where the bar never fits */
+html[data-ob-top] .main-globalNav-searchSection { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 html[data-ob-top] .main-globalNav-searchContainer { display: flex; align-items: center; gap: var(--ob-s2); width: auto; max-width: none; }
 html[data-ob-top] .main-globalNav-contentRight { order: 2; margin-inline-start: auto; }
 .ob-top, .ob-top-side { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--ob-top-gap, 2px); -webkit-app-region: no-drag; }
@@ -268,7 +270,7 @@ html[data-ob-top] .Root__globalNav:not(:has(.main-globalNav-contentRight)) .ob-t
 .ob-top .ob-chrome-btn svg, .ob-top-side .ob-chrome-btn svg { width: var(--ob-top-icon, 20px); height: var(--ob-top-icon, 20px); }
 .ob-chrome-btn:focus-visible { outline: 2px solid var(--ob-focus, var(--ob-accent)); outline-offset: -2px; }
 .ob-chrome-btn[aria-expanded="true"] { background-color: var(--ob-surface-2); color: var(--ob-text); }
-.ob-chrome-btn.is-dropped { display: none; }
+.ob-chrome-btn.is-dropped, .ob-top-sep.is-dropped { display: none; }
 .ob-chrome-btn.is-face img { width: calc(var(--ob-top-icon, 20px) + 8px); height: calc(var(--ob-top-icon, 20px) + 8px); border-radius: 50%; object-fit: cover; }
 .ob-chrome-btn.has-news::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--ob-accent); box-shadow: 0 0 0 2px var(--ob-bg); }
 /* Private session: our own mark in Obsidian's bar; in Spotify's own bar its button takes the theme's colours */

@@ -1,8 +1,8 @@
 {
   "name": "obsidian-spicetify",
-  "version": "7.0.1",
+  "version": "7.0.2",
   "private": true,
-  "description": "Obsidian \u2014 Spotify, reimagined. A Spicetify theme for Spotify Desktop.",
+  "description": "Obsidian — Spotify, reimagined. A Spicetify theme for Spotify Desktop.",
   "license": "MIT",
   "type": "module",
   "scripts": {
