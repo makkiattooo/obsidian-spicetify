@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.0.3 — Complete Interface
+
+### Top bar
+
+**Fixed**
+- The window could not be dragged by the top bar (broken in 7.0.2).
+
 ## 7.0.2 — Complete Interface
 
 ### Top bar

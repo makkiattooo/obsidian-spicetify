@@ -5,7 +5,7 @@ import { DEFAULT_PERSONALIZATION, type PersonalizationPrefs } from "../home/cont
 import type { TimeRangePreset } from "../history/analytics.ts";
 import { DEFAULT_DOCK_EXTRA, DEFAULT_ISLANDS, DEFAULT_LIB, DEFAULT_SLOTS, DEFAULT_TOPBAR, DEFAULT_VIDEO, slotsFromItems, validateDockExtra, validateIslands, validateKeys, validateLib, validateMacros, validateProfiles, validateRules, validateSlots, validateThemeExtra, validateTopbar, validateVideo, type DockExtra, type DockSlots, type IslandsCfg, type KeyMap, type LibCfg, type Macro, type ThemeExtra, type ThemeRule, type TopbarCfg, type UiProfile, type VideoCfg, PROFILE_PARTS, type ProfilePart } from "./studio.ts";
 
-export const VERSION = "7.0.2";
+export const VERSION = "7.0.3";
 export const RELEASE_NAME = "Complete Interface";
 export const SCHEMA_VERSION = 9;
 export const STORAGE_KEY = "obsidian:config:v9";

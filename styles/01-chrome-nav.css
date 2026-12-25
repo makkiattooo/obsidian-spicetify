@@ -256,7 +256,8 @@ html[data-ob-ambient="true"] .Root__main-view { background-image: linear-gradien
 html[data-ob-top] :is(.main-globalNav-historyButtonsContainer, .main-globalNav-searchContainer > button, .main-globalNav-contentRight .main-actionButtons, .main-globalNav-contentRight [data-testid="user-widget-link"], .main-globalNav-contentRight > :not(.main-topBar-topbarContentRight)) { display: none !important; }
 html[data-ob-top] .Root__globalNav { display: flex; align-items: center; }
 /* Centred by us: at startup Spotify can leave this section in the flow, right after the left buttons, where the bar never fits */
-html[data-ob-top] .main-globalNav-searchSection { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+/* Only as wide as its content: the section is no-drag, so stretched over the bar it stops the window from being dragged */
+html[data-ob-top] .main-globalNav-searchSection { position: absolute; inset: 0; width: fit-content; margin-inline: auto; display: flex; align-items: center; }
 html[data-ob-top] .main-globalNav-searchContainer { display: flex; align-items: center; gap: var(--ob-s2); width: auto; max-width: none; }
 html[data-ob-top] .main-globalNav-contentRight { order: 2; margin-inline-start: auto; }
 .ob-top, .ob-top-side { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--ob-top-gap, 2px); -webkit-app-region: no-drag; }
