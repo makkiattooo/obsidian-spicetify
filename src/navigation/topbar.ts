@@ -4,6 +4,7 @@
  * The three-dot menu on the left and the window buttons on the right are drawn by Windows and Spotify's shell outside the page: the bar
  * only leaves room for them.
  */
+import { openUpdateDialog } from "../components/updateDialog.ts";
 import { h, replace, setAttr } from "../core/dom.ts";
 import { Scope } from "../core/lifecycle.ts";
 import type { ActionRegistry, KeyService } from "../core/actions.ts";
@@ -20,7 +21,7 @@ import type { ConfigStore } from "../state/store.ts";
 import type { Config } from "../state/config.ts";
 import { TOP_FIXED, TOP_ITEMS, topPriority, type TopPriority } from "../state/studio.ts";
 
-export interface TopbarDeps { store: ConfigStore; registry: ActionRegistry; keys: KeyService; client: ClientServices; customize: () => void }
+export interface TopbarDeps { store: ConfigStore; registry: ActionRegistry; keys: KeyService; client: ClientServices; customize: () => void; notify: (message: string, error?: boolean) => void }
 const ICON: Record<string, IconName> = { library: "leftClose", panel: "rightClose", palette: "palette", account: "account", theme: "colors", home: "home", browse: "grid", marketplace: "store" };
 /** The narrowest search field (with its padding) that is still usable. */
 const SEARCH_MIN = 200;
@@ -125,8 +126,8 @@ export class Topbar {
     if (!u) return null;
     const label = t("update_available", { v: u.version });
     const b = h("button", { type: "button", class: "ob-chrome-btn ob-top-update", title: label, "aria-label": label, "aria-haspopup": "menu", "aria-expanded": "false", onClick: () => openPopoverMenu(b, [
-      { label: t("update_reload"), hint: label, iconName: "refresh", onSelect: () => window.location.reload() },
-      { label: t("update_open_release"), hint: t("update_install_hint"), iconName: "download", onSelect: () => void window.open(u.htmlUrl, "_blank", "noopener,noreferrer") },
+      { label: t("update_how"), hint: label, iconName: "download", onSelect: () => openUpdateDialog(u, this.d.notify) },
+      { label: t("update_open_release"), hint: t("update_install_hint"), iconName: "store", onSelect: () => void window.open(u.htmlUrl, "_blank", "noopener,noreferrer") },
     ], "right") }, icon("refresh", { size: 20 }), h("span", null, u.version));
     return b;
   }

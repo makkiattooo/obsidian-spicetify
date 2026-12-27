@@ -4,7 +4,7 @@
  * PlaybackCenter, CinematicView, CommandPalette, HistoryService, and Settings.
  */
 import { nextFrame } from "./core/dom.ts";
-import { checkForUpdates } from "./core/updater.ts";
+import { checkForUpdates, stylesheetVersion, updatePending } from "./core/updater.ts";
 import { Scope } from "./core/lifecycle.ts";
 import { ActionRegistry, KeyService, type ActionContext } from "./core/actions.ts";
 import { registerCatalog } from "./core/catalog.ts";
@@ -160,7 +160,7 @@ export class ObsidianApp {
     this.keys = new KeyService({ registry: this.actions, keys: () => this.store.get().keys, contexts: () => this.contexts(), blocked: () => !!topLayer() || (!!document.querySelector('[aria-modal="true"]') && !this.palette.isOpen && !this.cinematic.isOpen), pending: () => undefined });
     this.windowControls = new WindowControls(this.store, () => this.titlebar.measureCaption());
     this.titlebar.caption = () => this.windowControls.width;
-    this.topbar = new Topbar({ store: this.store, registry: this.actions, keys: this.keys, client: this.client, customize: () => this.openWorkspace("settings", "topbar") });
+    this.topbar = new Topbar({ store: this.store, registry: this.actions, keys: this.keys, client: this.client, customize: () => this.openWorkspace("settings", "topbar"), notify: (m, e) => this.platform.notify(m, e) });
 
     this.sidebar = new ObsidianSidebar({
       platform: this.platform, history: this.history, store: this.store,
@@ -445,9 +445,13 @@ export class ObsidianApp {
     this.watchMarketplaceTeardown();
 
     // once per start, late enough not to slow it down; a failed check stays silent (Diagnostics shows the reason)
-    this.scope.timeout(() => void checkForUpdates().then((r) => {
-      if (r.status === "update-available" && !this.scope.isDisposed) { this.topbar.setUpdate(r.latest); this.platform.notify(t("update_available", { v: r.latest.version })); }
-    }), 10_000);
+    this.scope.timeout(() => {
+      this.confirmUpdate();
+      void checkForUpdates().then((r) => {
+        if (r.status === "error" || !r.latest || this.scope.isDisposed || !updatePending(r.latest.version, VERSION, stylesheetVersion())) return;
+        this.topbar.setUpdate(r.latest); this.platform.notify(t("update_available", { v: r.latest.version }));
+      });
+    }, 10_000);
 
     this.scope.add(this.store.events.on("change", ({ next, keys }) => {
       if (keys.includes("keys")) this.keys.refresh();
@@ -508,6 +512,17 @@ export class ObsidianApp {
    * When running inside Spicetify Marketplace, watch for Marketplace removing or replacing
    * style.marketplaceCSS.marketplaceUserCSS (theme switch or uninstall) and cleanly dispose Obsidian.
    */
+  /** Says that an update took effect only once both the running code and the stylesheet are the new version. */
+  private confirmUpdate(): void {
+    const css = stylesheetVersion();
+    if (css !== null && css !== VERSION) return;
+    try {
+      const before = localStorage.getItem("obsidian:installed-version");
+      if (before && before !== VERSION) this.platform.notify(t("update_done", { v: VERSION }));
+      localStorage.setItem("obsidian:installed-version", VERSION);
+    } catch { /* storage unavailable: nothing to confirm */ }
+  }
+
   private watchMarketplaceTeardown(): void {
     if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;
     const mpStyle = document.querySelector("style.marketplaceCSS.marketplaceUserCSS");

@@ -9,7 +9,8 @@ import type { ThemeEngine } from "../design-system/theme.ts";
 import type { Profiler } from "../performance/profiler.ts";
 import { SCHEMA_VERSION, VERSION, type Config } from "../state/config.ts";
 import { Button } from "../components/ui.ts";
-import { checkForUpdates, defaultChannelFor, type UpdateChannel } from "../core/updater.ts";
+import { openUpdateDialog } from "../components/updateDialog.ts";
+import { checkForUpdates, defaultChannelFor, stylesheetVersion, updatePending, type UpdateChannel } from "../core/updater.ts";
 
 export interface DiagnosticsDeps {
   cfg: Config;
@@ -90,15 +91,16 @@ export function renderDiagnosticsPanel(d: DiagnosticsDeps): HTMLElement {
       updateStatus.textContent = `${t("update_error")} (${res.message})`;
       return;
     }
-    if (res.status === "up-to-date") {
+    if (res.status === "up-to-date" && !(res.latest && updatePending(res.latest.version, VERSION, stylesheetVersion()))) {
       updateStatus.textContent = t("update_up_to_date", { v: VERSION });
       return;
     }
-    const { latest } = res;
+    const latest = res.latest!;
     const notes = latest.notes ? `\n\n${latest.notes.slice(0, 600)}${latest.notes.length > 600 ? "…" : ""}` : "";
     updateStatus.textContent = `${t("update_available", { v: latest.version })}\n${t("update_install_hint")}${notes}`;
     updateActions.append(
-      Button(t("update_open_release"), () => { window.open(latest.htmlUrl, "_blank", "noopener,noreferrer"); }, { variant: "primary", iconName: "refresh" }),
+      Button(t("update_how"), () => openUpdateDialog(latest, (m, e) => d.platform.notify(m, e)), { variant: "primary", iconName: "download" }),
+      Button(t("update_open_release"), () => { window.open(latest.htmlUrl, "_blank", "noopener,noreferrer"); }, { variant: "ghost" }),
       ...(latest.downloadUrl ? [Button(t("update_download_zip"), () => { window.open(latest.downloadUrl!, "_blank", "noopener,noreferrer"); }, { variant: "ghost" })] : []),
     );
   }, { variant: "ghost", iconName: "refresh" });

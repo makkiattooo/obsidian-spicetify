@@ -27,6 +27,7 @@ export interface ReleaseInfo {
   publishedAt: string;
   htmlUrl: string;
   downloadUrl: string | null;
+  updaterUrl: string | null;
   notes: string;
 }
 
@@ -105,6 +106,7 @@ export function pickLatestRelease(releases: any[], channel: UpdateChannel): Rele
       publishedAt: String(r.published_at || ""),
       htmlUrl: String(r.html_url || RELEASES_PAGE_URL),
       downloadUrl: zipAsset?.browser_download_url ? String(zipAsset.browser_download_url) : null,
+      updaterUrl: String((Array.isArray(r.assets) ? r.assets.find((a: any) => a?.name === "update.ps1") : null)?.browser_download_url ?? "") || null,
       notes: String(r.body || "").trim(),
     };
     if (!best || compareSemver(info.version, best.version) > 0) best = info;
@@ -144,3 +146,17 @@ export async function checkForUpdates(
     if (timer) clearTimeout(timer);
   }
 }
+
+export type InstallMode = "manual" | "marketplace";
+export const installMode = (doc: Document = document): InstallMode => (doc.querySelector('script.marketplaceScript[src*="obsidian-spicetify"]') ? "marketplace" : "manual");
+/** The version the loaded stylesheet declares: "" for one older than 7.1.1, null where it cannot be read. */
+export function stylesheetVersion(doc: Document = document): string | null {
+  const read = doc.defaultView?.getComputedStyle;
+  return read ? read.call(doc.defaultView, doc.documentElement).getPropertyValue("--ob-build").replace(/["'\s]/g, "") : null;
+}
+/** An update is pending until the running code is at least the latest release and the stylesheet is of the same version. */
+export const updatePending = (latest: string | null, running: string, css: string | null): boolean =>
+  (!!latest && compareSemver(latest, running) > 0) || (css !== null && css !== running);
+/** One PowerShell line: fetch the update script of that release and run it. */
+export const updateCommand = (url: string, rollback = false): string =>
+  `$f="$env:TEMP\\obsidian-update.ps1"; iwr -UseBasicParsing "${url}" -OutFile $f; powershell -ExecutionPolicy Bypass -File $f${rollback ? " -Rollback" : ""}`;

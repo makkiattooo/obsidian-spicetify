@@ -85,5 +85,5 @@ const transformedCss = isDev
   ? rawCss
   : (await esbuild.transform(rawCss, { loader: "css", minify: true, target: "chrome120", legalComments: "none" })).code;
 const css = (fontFaces ? `/* ---- bundled fonts (Cascadia Code, OFL 1.1) ---- */\n${fontFaces}\n` : "") + transformedCss;
-writeFileSync(join(root, "user.css"), `/* Obsidian ${pkg.version} — compiled from styles/ (do not edit; run npm run build). */\n${css}`);
+writeFileSync(join(root, "user.css"), `/* Obsidian ${pkg.version} — compiled from styles/ (do not edit; run npm run build). */\n${css}\n:root{--ob-build:"${pkg.version}"}\n`);
 console.log(`theme.js + user.css (${files.length} style modules, CSS ${(transformedCss.length / 1024).toFixed(1)} KB + font ${(fontFaces.length / 1024).toFixed(1)} KB) written`);

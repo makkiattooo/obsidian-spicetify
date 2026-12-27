@@ -6,7 +6,7 @@ import {
   defaultChannelFor,
   pickLatestRelease,
   checkForUpdates,
-} from "../../src/core/updater.ts";
+  updatePending } from "../../src/core/updater.ts";
 
 describe("Obsidian SemVer & GitHub Releases updater", () => {
   it("compares semantic versions including prerelease tags accurately", () => {
@@ -49,4 +49,13 @@ describe("Obsidian SemVer & GitHub Releases updater", () => {
     const r2 = await checkForUpdates("beta", "6.1.0-beta.3", mockFetch);
     assert.equal(r2.status, "up-to-date");
   });
+});
+
+it("an update stays pending until the code and the stylesheet are the new version", () => {
+  assert.equal(updatePending("7.1.1", "7.1.0", "7.1.0"), true);
+  assert.equal(updatePending("7.1.1", "7.1.1", "7.1.0"), true);
+  assert.equal(updatePending("7.1.1", "7.1.1", ""), true);
+  assert.equal(updatePending("7.1.1", "7.1.1", "7.1.1"), false);
+  assert.equal(updatePending("7.1.0", "7.1.1", "7.1.1"), false);
+  assert.equal(updatePending(null, "7.1.1", null), false);
 });

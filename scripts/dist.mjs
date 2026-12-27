@@ -17,12 +17,13 @@ rmSync(join(root, "dist"), { recursive: true, force: true });
 mkdirSync(join(out, "fonts"), { recursive: true });
 for (const f of ["user.css", "theme.js", "color.ini", "manifest.json", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "PRIVACY.md", "CHANGELOG.md"]) cpSync(join(root, f), join(out, f));
 for (const f of ["CascadiaCode.woff2", "OFL.txt", "README.md"]) cpSync(join(root, "fonts", f), join(out, "fonts", f));
-for (const f of ["install.ps1", "uninstall.ps1"]) cpSync(join(root, "install", f), join(out, f));
+for (const f of ["install.ps1", "uninstall.ps1", "update.ps1"]) cpSync(join(root, "install", f), join(out, f));
 
 const zip = join(root, "dist", `${name}.zip`);
 // On Windows use the bundled bsdtar (a GNU tar earlier on PATH, e.g. from Git Bash, cannot write zip files).
 const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
 execFileSync(tar, ["-a", "-c", "-f", zip, "-C", join(root, "dist"), name], { stdio: "inherit" });
+cpSync(join(root, "install", "update.ps1"), join(root, "dist", "update.ps1")); // also a release asset of its own
 const sha = createHash("sha256").update(readFileSync(zip)).digest("hex");
 console.log(`\n${zip}\n  size ${statSync(zip).size} bytes\n  sha256 ${sha}`);
 for (const f of ["user.css", "theme.js"]) console.log(`  ${f}: ${statSync(join(out, f)).size} bytes`);

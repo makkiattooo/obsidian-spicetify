@@ -594,3 +594,6 @@ html[data-ob-perf="maximum"] .ob-workspace, html[data-ob-perf="maximum"] .ob-ws-
 .ob-panel-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
 .ob-panel-head [aria-busy="true"] svg { animation: ob-spin 1s linear infinite; }
 .ob-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ob-update p { margin: 0 0 10px; }
+.ob-update ol { margin: 0 0 10px; padding-inline-start: 20px; }
+.ob-update-cmd { margin: 0 0 10px; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-size: 12px; border: 1px solid var(--ob-border-strong); border-radius: 8px; }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 7.1.1 — Update Hotfix
+
+### Updating from inside the app
+**Fixed**
+- The update button of a manual install only reloaded Spotify, which installs nothing, and the notice stayed. It now opens **How to update** with the steps that really install the release.
+- The notice goes away only when the running code and the stylesheet are both the new version; Obsidian then says which version is running.
+
+**Added**
+- `update.ps1`: downloads the release, checks its SHA-256, backs up the installed version, applies it, confirms Spotify's own copy and restores the backup if anything fails. `-Rollback` returns to the previous version.
+
 ## 7.1.0 — Complete Interface
 
 ### Home widgets

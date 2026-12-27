@@ -268,6 +268,23 @@ const groups = {
     if (process.env.SHOTS) { await run(() => document.querySelector(".ob-tbp").scrollIntoView()); await b.sleep(300); await b.shot(`${process.env.SHOTS}/ed-sim560.png`); }
     check("no console errors", !b.errors.length, b.errors.slice(0, 4));
   },
+  async update(b, check) {
+    const release = [{ tag_name: "v99.0.0", name: "Obsidian 99.0.0", html_url: "https://github.com/makkiattooo/obsidian-spicetify/releases/tag/v99.0.0", assets: ["obsidian-99.0.0.zip", "update.ps1"].map((name) => ({ name, browser_download_url: "https://github.com/makkiattooo/obsidian-spicetify/releases/download/v99.0.0/" + name })) }];
+    await b.send("Page.addScriptToEvaluateOnNewDocument", { source: `{ const real = window.fetch.bind(window); window.fetch = (u, o) => String(u).includes("api.github.com/repos/makkiattooo") ? Promise.resolve(new Response(${JSON.stringify(JSON.stringify(release))})) : real(u, o); localStorage.setItem("obsidian:installed-version", "7.0.0"); }` });
+    await b.open("", "document.querySelector('.ob-top-update')"); // the check runs ten seconds after start
+    const css = await b.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ob-build"));
+    check("update: the stylesheet declares its version", /\d+\.\d+\.\d+/.test(css), css);
+    check("update: confirmed version is remembered", await b.evaluate(() => localStorage.getItem("obsidian:installed-version") !== "7.0.0"));
+    await b.evaluate(() => { window.__same = true; document.querySelector(".ob-top-update").click(); });
+    await b.sleep(300);
+    const items = await b.evaluate(() => [...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent));
+    check("update: the menu offers no reload for a manual install", items.length === 2 && !items.some((x) => /reload spotify/i.test(x.split("Reloading")[0])), JSON.stringify(items));
+    await b.evaluate(() => document.querySelector("[role=menuitem]").click());
+    await b.sleep(400);
+    const d = await b.evaluate(() => ({ cmd: document.querySelector(".ob-update-cmd")?.textContent ?? "", same: window.__same === true }));
+    check("update: dialog shows the command of that release", d.cmd.includes("/v99.0.0/update.ps1") && d.cmd.includes("-ExecutionPolicy Bypass") && d.same, JSON.stringify(d));
+    if (process.env.SHOTS) await b.shot(`${process.env.SHOTS}/update.png`);
+  },
   async layout(b, check) {
     const mod = (id, type, x, y, w, h, config = {}) => ({ id, type, x, y, w, h, config });
     const cfg = (modules) => ({ dashboardLayouts: { t: { schemaVersion: 1, id: "t", name: "t", columns: 12, autoCompact: true, modules, updatedAt: 1 } }, activeLayoutId: "t", homeUiRev: 99 });
