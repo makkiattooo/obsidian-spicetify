@@ -50,7 +50,24 @@ export interface LayerOptions extends PlaceOptions {
   restoreFocus?: boolean;
 }
 
+/**
+ * Calls back when the client goes to another view: whatever floats over the old one is stale then. A replaced entry on the same
+ * path (the page updating its own query) is not a move. Actions that do not navigate (play, menus) never get here.
+ */
+export function onNavigate(fn: () => void): () => void {
+  const history = (window as unknown as { Spicetify?: { Platform?: { History?: { location?: { pathname?: string }; listen?: (f: (to: { pathname?: string }, action?: string) => void) => () => void } } } }).Spicetify?.Platform?.History;
+  if (!history?.listen) return () => undefined;
+  let path = history.location?.pathname;
+  const off = history.listen((to, action) => {
+    const moved = action === "PUSH" || action === "POP" || to?.pathname !== path;
+    path = to?.pathname;
+    if (moved) fn();
+  });
+  return () => off?.();
+}
+
 const stack: Layer[] = [];
+let leave: (() => void) | null = null;
 let listening = false;
 
 export class Layer {
@@ -82,14 +99,22 @@ export class Layer {
     if (this.opts.modal || this.closed) return;
     const { point, anchor } = this.opts, s = this.el.style;
     const r: Box = point ? { left: point.x, right: point.x, top: point.y, bottom: point.y } : anchor?.getBoundingClientRect?.() ?? { left: 12, right: 200, top: 40, bottom: 76 };
-    const vw = window.innerWidth || 1280, vh = window.innerHeight || 800;
+    const vw = window.innerWidth || 1280;
+    let vh = window.innerHeight || 800;
+    // Keep page menus and panels from covering the bottom player dock unless opened from inside the dock itself.
+    const dock = typeof document !== "undefined" ? document.querySelector<HTMLElement>(".ob-dock") : null;
+    if (dock) {
+      const dr = dock.getBoundingClientRect();
+      const fromDock = anchor ? dock.contains(anchor) : !!point && point.y >= dr.top && point.y <= dr.bottom;
+      if (!fromDock && dr.height > 0 && dr.top > vh * 0.5) vh = Math.max(200, Math.floor(dr.top - 4));
+    }
     // natural height: what the content wants, not what an earlier limit left
     const natural = Math.max(this.el.scrollHeight || 0, this.el.offsetHeight || 0) || 240;
     const p = place(r, { w: this.el.offsetWidth || 240, h: natural }, vw, vh, point ? { gap: 2, ...this.opts } : this.opts);
     s.maxHeight = `${p.maxHeight}px`;
     s.left = `${p.left}px`;
     // Anchored by the edge next to the anchor, so a list that grows upwards does not cover it.
-    if (p.side === "top") { s.top = "auto"; s.bottom = `${Math.round(vh - r.top + (this.opts.gap ?? 6))}px`; } else { s.bottom = "auto"; s.top = `${p.top}px`; }
+    if (p.side === "top") { s.top = "auto"; s.bottom = `${Math.round((window.innerHeight || 800) - r.top + (this.opts.gap ?? 6))}px`; } else { s.bottom = "auto"; s.top = `${p.top}px`; }
     this.el.setAttribute("data-side", p.side);
   }
 
@@ -109,6 +134,10 @@ export class Layer {
   };
 }
 
+/** The open surface this control owns. A control redrawn while its surface was open is still the same control (data-item). */
+export const layerOf = (anchor: HTMLElement): Layer | undefined =>
+  stack.find((l) => { const a = l.opts.anchor; return !l.opts.point && !!a && (a === anchor || (!a.isConnected && !!a.dataset.item && a.dataset.item === anchor.dataset.item)); });
+
 /** Closes what was opened after `keep`; without it, everything. */
 function closeAbove(keep?: Layer): void {
   const from = keep ? stack.indexOf(keep) : -1;
@@ -124,6 +153,10 @@ function listen(on: boolean): void {
   document[f]("pointerdown", onDown, true);
   document[f]("keydown", onKey as EventListener, true);
   window[f]("resize", onResize);
+  // the window's drag areas swallow clicks before the page sees them: while something is open the whole bar is ordinary page
+  document.documentElement.toggleAttribute("data-ob-layer", on);
+  if (on) leave = onNavigate(closeLayers);
+  else { leave?.(); leave = null; }
 }
 const onResize = () => { for (const l of stack) l.place(); };
 function onDown(e: Event): void {
@@ -131,7 +164,7 @@ function onDown(e: Event): void {
   if (!n) return;
   // Every layer above the one that was clicked goes; a dialog closes itself through its backdrop.
   for (const l of [...stack].reverse()) {
-    if (l.el.contains(n) || l.opts.modal || (!l.opts.point && l.opts.anchor?.contains(n))) return;
+    if (l.el.contains(n) || l.opts.modal || (!l.opts.point && (l.opts.anchor?.contains(n) || layerOf((n as Element).closest?.("[data-item]") as HTMLElement ?? document.body) === l))) return;
     l.close();
   }
 }
@@ -178,7 +211,7 @@ export class Tooltips {
   }
   private show(el: HTMLElement): void {
     const text = el.dataset.obTip;
-    if (!text || !el.isConnected || el.getAttribute("aria-expanded") === "true") return;
+    if (!text || !el.isConnected || el.getAttribute("aria-expanded") === "true" || el.classList.contains("is-peek")) return;
     const keys = el.dataset.action ? shortcutOf(el.dataset.action) : "";
     // A label that is fully readable already needs no tooltip.
     if (!keys && (el.innerText ?? el.textContent)?.trim() === text && el.scrollWidth <= el.clientWidth) return;

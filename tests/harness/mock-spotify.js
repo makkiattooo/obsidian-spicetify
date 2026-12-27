@@ -123,7 +123,50 @@
   document.getElementById("native-page").innerHTML = "<div class='native-row'>Native Spotify page (mock)</div>";
   document.querySelector("[data-testid=home-button]").addEventListener("click", () => History.push("/"));
 
+  // ?member=1: playlists that really hold different tracks and accept changes
+  if (qs.get("member") === "1") {
+    const own = library.filter((x) => x.type === "playlist"), held = new Map([[own[0].uri, [...all]], [own[1].uri, all.slice(0, 3)]]), liked = new Set([all[1].uri]);
+    own.forEach((x, i) => { x.canAdd = i !== 2; x.isPinned = i === 1; });
+    // ?size=N: every other playlist holds N tracks (benchmarks)
+    const of = (u) => held.get(u) ?? held.set(u, all.slice(100, 100 + num("size", 0))).get(u);
+    const done = (u) => pl.emit("operation_complete", { data: { uri: u } });
+    Object.assign(S.Platform.PlaylistAPI, {
+      getContents: (u) => answer("playlist.getContents", u, () => ({ items: of(u).map((t, i) => ({ ...t, uid: t.uid + "-" + i })) })),
+      async add(u, uris) { cmd("PlaylistAPI.add", u, uris); of(u).push(...uris.map((x) => all.find((t) => t.uri === x))); done(u); },
+      async remove(u, rows) { cmd("PlaylistAPI.remove", u, rows); held.set(u, of(u).filter((t) => !rows.some((r) => r.uri === t.uri))); done(u); },
+    });
+    Object.assign(S.Platform.LibraryAPI, {
+      contains: (...u) => answer("library.contains", u.length, () => u.map((x) => liked.has(x))),
+      async add({ uris }) { cmd("LibraryAPI.add", uris); uris.forEach((u) => liked.add(u)); },
+      async remove({ uris }) { cmd("LibraryAPI.remove", uris); uris.forEach((u) => liked.delete(u)); },
+    });
+    globalThis.__held = held;
+    // the client's own saved-state service (?curation=0 = a build without it)
+    if (qs.get("curation") !== "0") {
+      const cur = em();
+      const holds = (x) => own.filter((p) => p.canAdd && of(p.uri).some((t) => t.uri === x));
+      S.Platform.CurationAPI = {
+        getEvents: () => cur,
+        isCurated: (...u) => answer("curation.isCurated", u.length, () => u.map((x) => liked.has(x) || holds(x).length > 0)),
+        getCurationContexts: ({ curatedItemUri: a, additionalCuratedItemUris: more = [], offset = 0, limit = 50 }) => answer("curation.contexts", offset, () => ({ items: own.filter((p) => [a, ...more].some((x) => holds(x).includes(p))).slice(offset, offset + limit).map((p) => ({ uri: p.uri, name: p.name, type: "playlist", hasCuratedItems: true })) })),
+      };
+    }
+    const members = [{ isOwner: true, permissionLevel: "CONTRIBUTOR", songsAdded: 9, user: { username: "harness", displayName: "Tester" } }, { isOwner: false, permissionLevel: "CONTRIBUTOR", songsAdded: 3, user: { username: "friend", displayName: "Friend" } }];
+    let base = "BLOCKED", published = false;
+    Object.assign(S.Platform.PlaylistAPI, {
+      getMetadata: async () => ({ name: "Playlist 1", description: "", owner: { displayName: "Test user" }, totalLength: all.length, isOwnedBySelf: true, canEditItems: true, canEditMetadata: true, isPublished: published, permissions: { canEditMetadata: true }, images: [] }),
+      async uploadImage(blob) { cmd("PlaylistAPI.uploadImage", blob.type, blob.size); return "token-1"; },
+      async updateDetails(u, d) { cmd("PlaylistAPI.updateDetails", u, d); },
+      async setPublishedState(u, v) { cmd("PlaylistAPI.setPublishedState", u, v); published = v; },
+    });
+    S.Platform.PlaylistPermissionsAPI = { getMembers: async () => ({ basePermissionLevel: base, capabilities: { canAdministratePermissions: true }, members }), async setBasePermission(u, v) { cmd("setBasePermission", u, v); base = v; }, async removeMember(u, n) { cmd("removeMember", u, n); members.splice(members.findIndex((m) => m.user.username === n), 1); }, getPermissionGrant: async () => ({ token: "abc" }) };
+  }
+
+  const offline = em();
+  S.Platform.OfflineAPI = { getEvents: () => offline, getDownloads: async () => [], getAvailabilitySync: () => 0 };
+
   globalThis.__mock = {
+    downloading: (percentage) => offline.emit("update_total_progress", { data: { progress: { syncing: percentage !== null, percentage: percentage ?? 0, currentItem: 3, totalItems: 9 } } }),
     commands, requests, notices, net, state, all,
     listeners: () => ({ player: player.count(), playerApi: papi.count(), library: lib.count(), playlist: pl.count(), rootlist: root.count(), route: locHooks.size }),
     /** Remote-side changes (as if made on the phone): events only, no command is recorded. */

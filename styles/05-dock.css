@@ -310,15 +310,57 @@ html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-nowPlayingBar-now
   z-index: -1;
 }
 
-/* Spotify Connect "listening on <device>" bar.
-   Native layout: absolutely positioned inside a 0-px wrapper that sits on the window's bottom edge, so the 112-px dock
-   covered it. Anchor it to the top edge of the whole playback bar instead (the bar is the positioned ancestor). */
-html .Root__now-playing-bar .main-nowPlayingBar-container { position: static !important; }
-.Root__now-playing-bar .main-connectBar-connectBar {
-  top: auto !important;
-  bottom: 100% !important;
-  left: 0 !important;
-  right: 0 !important;
-  z-index: var(--ob-z-dock, 40);
-  pointer-events: none;
+/* Native Spotify Connect bar ("Listening on <device>") at the bottom of the app:
+   Obsidian integrates the active remote device directly into .ob-dock-device and .ob-dock-btn[connect].
+   Hide the native duplicate visually without removing it from the DOM or leaving empty layout space,
+   across all views including Marketplace, playlists, albums, search, settings and Home. */
+html:not([data-ob-dock="native"]) .Root__now-playing-bar .main-connectBar-connectBar,
+html:not([data-ob-dock="native"]) .Root__now-playing-bar [class*="connectBar-connectBar"],
+html:not([data-ob-dock="native"]) .Root__now-playing-bar [data-testid="connect-bar"],
+html:not([data-ob-dock="native"]) .main-nowPlayingBar-container > .main-connectBar-connectBar {
+  position: fixed !important;
+  inset: auto 0 -200px 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
 }
+
+/* Capsule selector for the 3 native shuffle modes (playback/shuffleMenu.ts). The control keeps the size of one button in the
+   layout; the capsule unfolds to the right above its neighbours. */
+.ob-shuf-pill { --shuf-s: 36px; --shuf-t: 200ms cubic-bezier(0.22, 1, 0.36, 1); position: relative; flex: none; width: var(--shuf-s); height: var(--shuf-s); -webkit-app-region: no-drag; }
+.ob-page-bar .ob-shuf-pill { --shuf-s: 40px; }
+.ob-shuf-pill.is-open { z-index: 40; }
+.ob-shuf-track { position: absolute; left: -1px; top: 0; width: var(--shuf-s); height: var(--shuf-s); box-sizing: content-box; overflow: hidden; border: 1px solid transparent; border-radius: 999px; background: transparent; transition: width var(--shuf-t), padding var(--shuf-t), background-color 180ms ease, border-color 180ms ease; }
+.ob-shuf-pill.is-open .ob-shuf-track { width: calc(var(--shuf-s) * 3 + 6px); background: var(--ob-surface-2); border-color: var(--ob-border-strong); }
+.ob-shuf-thumb, .ob-shuf-opt { position: absolute; top: 3px; left: 0; width: var(--shuf-s); height: calc(var(--shuf-s) - 6px); border-radius: 999px; }
+.ob-shuf-thumb { opacity: 0; background: var(--ob-surface-3); transform: translateX(calc(var(--shuf-i, 0) * var(--shuf-s))); transition: transform var(--shuf-t), opacity 180ms ease; }
+.ob-shuf-pill.is-open .ob-shuf-thumb { opacity: 1; transform: translateX(calc(var(--shuf-i, 0) * var(--shuf-s) + 3px)); }
+.ob-shuf-pill.is-open.is-active .ob-shuf-thumb { background: var(--ob-accent-soft); }
+.ob-shuf-opt { display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: var(--ob-subtext); cursor: pointer; opacity: 0; pointer-events: none; transform: translateX(calc(var(--slot, 0) * var(--shuf-s))); transition: transform var(--shuf-t), opacity 180ms ease, color 160ms ease; }
+.ob-shuf-pill.is-open .ob-shuf-opt { opacity: 1; pointer-events: auto; transform: translateX(calc(var(--slot, 0) * var(--shuf-s) + 3px)); }
+.ob-shuf-opt.is-active { opacity: 1; pointer-events: auto; color: var(--ob-text); }
+.ob-shuf-opt.is-active:is([data-mode="shuffle"], [data-mode="smart"]) { color: var(--ob-accent); }
+.ob-shuf-pill.is-open .ob-shuf-opt:hover:not(:disabled, .is-active) { background: var(--ob-hover); color: var(--ob-text); }
+.ob-shuf-opt:focus-visible { outline: 2px solid var(--ob-focus, var(--ob-accent)); outline-offset: -2px; }
+.ob-shuf-pill.is-open .ob-shuf-opt:disabled { opacity: .34; cursor: not-allowed; }
+.ob-shuf-opt[data-mode="smart"].is-active::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  translate: -50% 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob-shuf-track, .ob-shuf-thumb, .ob-shuf-opt { transition: none !important; }
+}
+html[data-ob-motion="off"] :is(.ob-shuf-track, .ob-shuf-thumb, .ob-shuf-opt) { transition: none !important; }

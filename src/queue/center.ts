@@ -17,6 +17,8 @@ import { artistLine, type Track } from "../platform/track.ts";
 import { morph } from "../dashboard/morph.ts";
 import type { ClientServices } from "../platform/client.ts";
 import { openEntityMenu } from "../components/entityMenu.ts";
+import { membership } from "../playlists/membership.ts";
+import { pickPlaylist } from "../pages/actions.ts";
 import { activeLineIndex, isInstrumental, markLines, ProgressClock } from "../playback/lyricsSync.ts";
 import { analyzeQueue } from "../playlists/intelligence.ts";
 import type { HistoryService } from "../history/service.ts";
@@ -550,13 +552,14 @@ export class PlaybackCenter {
           caps.queueRemove ? IconButton("close", t("center_queue_remove"), () => this.platform.removeFromQueue([tr]), { size: 16 }) : null,
         )
       : null;
-    const row = h("div", { class: `ob-queue-row${editable && caps.queueReorder ? " is-draggable" : ""}`, title: tr.title, "data-key": key, onContextmenu: ((e: MouseEvent) => { e.preventDefault(); openEntityMenu({ platform: this.platform, store: this.store, client: this.client }, tr.uri, e, tr); }) as unknown as EventListener },
+    const row = h("div", { class: `ob-queue-row${editable && caps.queueReorder ? " is-draggable" : ""}`, title: tr.title, "data-key": key, tabindex: "0", onContextmenu: ((e: MouseEvent) => { e.preventDefault(); openEntityMenu({ platform: this.platform, store: this.store, client: this.client }, tr.uri, e, tr); }) as unknown as EventListener },
       tr.image ? h("img", { src: tr.image, alt: "", loading: "lazy", draggable: "false" }) : h("img", { alt: "", draggable: "false" }),
       h("div", { class: "ob-queue-meta" },
         h("div", { class: "ob-queue-title" }, tr.title || t("unknown_track")),
         h("div", { class: "ob-queue-artist" }, artistLine(tr) || t("unknown_artist")),
       ),
       tr.durationMs ? h("span", { class: "ob-queue-dur" }, formatClock(tr.durationMs)) : null,
+      /^spotify:(track|episode):/.test(tr.uri) ? membership(this.platform).button(tr.uri, "ob-queue-member", (el) => pickPlaylist(el, { platform: this.platform, store: this.store }, [tr.uri])) : null,
       actions,
     );
     if (editable && caps.queueReorder) {

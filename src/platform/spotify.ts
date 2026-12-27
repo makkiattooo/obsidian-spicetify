@@ -25,11 +25,17 @@ const safe = <T>(fn: () => T, fallback: T): T => {
 };
 
 export type RepeatMode = 0 | 1 | 2;
+export type NativeShuffleMode = "off" | "shuffle" | "smart";
+const SHUFFLE_TO_NUM: Record<NativeShuffleMode, number> = { off: 0, shuffle: 1, smart: 2 };
+const NUM_TO_SHUFFLE = (n: unknown): NativeShuffleMode => (n === 2 || n === "SMART_SHUFFLE" ? "smart" : n === 1 || n === "ON" || n === true ? "shuffle" : "off");
 
 export interface PlayerSnapshot {
   track: Track | null;
   isPaused: boolean;
   shuffle: boolean;
+  smartShuffle: boolean;
+  shuffleMode: NativeShuffleMode;
+  canSmartShuffle: boolean;
   repeat: RepeatMode;
   volume: number;
   muted: boolean;
@@ -85,6 +91,8 @@ type PlatformEvents = {
   playpause: PlayerSnapshot;
   /** Shuffle, repeat, volume, mute, like or the active device changed (here or on another device). */
   state: PlayerSnapshot;
+  /** Native contextual shuffle / Smart Shuffle state or availability changed for a context. */
+  shuffle: { contextUri: string; mode?: NativeShuffleMode } | null;
   progress: number;
   route: string;
   queue: QueueSnapshot;
@@ -236,7 +244,7 @@ export class SpotifyPlatform {
   }
 
   private stateSig(s: PlayerSnapshot): string {
-    return `${s.shuffle}|${s.repeat}|${Math.round(s.volume * 100)}|${s.muted}|${s.heart}|${this.connectDevice()?.id ?? ""}`;
+    return `${s.shuffleMode}|${s.canSmartShuffle}|${s.repeat}|${Math.round(s.volume * 100)}|${s.muted}|${s.heart}|${this.connectDevice()?.id ?? ""}`;
   }
 
   /** Emits "state" when shuffle/repeat/volume/like/device differ from what listeners last saw. Read-only: never sends a command. */
@@ -281,6 +289,7 @@ export class SpotifyPlatform {
   private historyHooked = false;
   private queueHooked = false;
   private libHooked = false;
+  private shuffleHooked = false;
   private hookLibrary(): void {
     const P = S()?.Platform;
     if (this.libHooked || !P?.LibraryAPI?.getEvents) return;
@@ -357,6 +366,25 @@ export class SpotifyPlatform {
         /* not supported in this client build */
       }
     }
+    const shEv = this.shuffleApi()?.getEvents?.();
+    if (!this.shuffleHooked && typeof shEv?.addListener === "function") {
+      this.shuffleHooked = true;
+      const onSh = (e: any) => {
+        const d = e?.data ?? e;
+        const contextUri = String(d?.contextURI ?? d?.contextUri ?? "");
+        const mode = d?.shuffleMode !== undefined ? NUM_TO_SHUFFLE(d.shuffleMode) : undefined;
+        this.events.emit("shuffle", contextUri ? { contextUri, mode } : null);
+        this.syncState();
+      };
+      try {
+        for (const name of ["update", "update_complete", "availability_update"]) {
+          shEv.addListener(name, onSh);
+          this.unsubs.push(() => { try { shEv.removeListener?.(name, onSh); } catch { /* gone */ } });
+        }
+      } catch {
+        /* not supported in this client build */
+      }
+    }
   }
 
   disconnect(): void {
@@ -365,6 +393,7 @@ export class SpotifyPlatform {
     this.historyHooked = false;
     this.queueHooked = false;
     this.libHooked = false;
+    this.shuffleHooked = false;
     for (const u of this.unsubs.splice(0)) {
       try {
         u();
@@ -379,7 +408,7 @@ export class SpotifyPlatform {
     const s = S();
     const P = s?.Player;
     const data = safe(() => P?.data, undefined) ?? {};
-    const apiState = safe(() => s?.Platform?.PlayerAPI?._state, undefined) ?? {};
+    const apiState = safe(() => s?.Platform?.PlayerAPI?.getState?.() ?? s?.Platform?.PlayerAPI?._state, undefined) ?? {};
     const rawTrack = data.item ?? data.track ?? safe(() => s?.Queue?.track, undefined) ?? apiState.item;
     let track = normalizeTrack(rawTrack);
     if (track && (!track.title || !track.image)) {
@@ -387,10 +416,21 @@ export class SpotifyPlatform {
       const full = normalizeTrack(apiState.item);
       if (full && full.uri === track.uri) track = { ...track, title: track.title || full.title, artists: track.artists.length ? track.artists : full.artists, album: track.album || full.album, albumUri: track.albumUri || full.albumUri, image: track.image || full.image, durationMs: track.durationMs || full.durationMs };
     }
+    const shuffle = safe(() => !!(apiState.shuffle ?? P?.getShuffle?.()), false);
+    const smartShuffle = safe(() => !!(
+      apiState.smartShuffle
+      || apiState.context?.metadata?.enhanced_context === "true"
+      || (shuffle && (apiState.options?.modes?.context_enhancement === "RECOMMENDATION" || apiState.contextMetadata?.enhanced_context === "true"))
+    ), false);
+    const shuffleMode: NativeShuffleMode = smartShuffle ? "smart" : shuffle ? "shuffle" : "off";
+    const canSmartShuffle = safe(() => !!this.shuffleApi()?.setShuffle && apiState.restrictions?.canToggleSmartShuffle !== false, false);
     return {
       track,
       isPaused: data.isPaused ?? safe(() => (P?.isPlaying ? !P.isPlaying() : true), true),
-      shuffle: safe(() => !!P?.getShuffle?.(), false),
+      shuffle,
+      smartShuffle,
+      shuffleMode,
+      canSmartShuffle,
       repeat: safe(() => (Number(P?.getRepeat?.()) || 0) as RepeatMode, 0 as RepeatMode),
       volume: safe(() => Number(P?.getVolume?.() ?? 1), 1),
       muted: safe(() => !!P?.getMute?.(), false),
@@ -462,12 +502,99 @@ export class SpotifyPlatform {
     this.events.emit("progress", clamped);
   }
   setShuffle(v: boolean): void {
-    safe(() => S()?.Player?.setShuffle?.(v), undefined);
-    this.syncStateSoon();
+    void this.setShuffleMode(v ? "shuffle" : "off");
   }
   toggleShuffle(): void {
-    safe(() => S()?.Player?.toggleShuffle?.(), undefined);
+    void this.cycleShuffleMode();
+  }
+  /** Resolves Spotify's native ShuffleAPI either directly on Platform or lazily from Platform.Registry. */
+  private shuffleApi(): any {
+    const plat = S()?.Platform;
+    if (!plat) return null;
+    if (typeof plat.ShuffleAPI?.setShuffle === "function") return plat.ShuffleAPI;
+    try {
+      const reg = plat.Registry;
+      if (reg?._map && typeof reg.resolve === "function") {
+        for (const [sym] of reg._map.entries()) {
+          if (sym?.description === "ShuffleAPI") {
+            const api = reg.resolve(sym);
+            if (api) return api;
+          }
+        }
+      }
+    } catch { /* unavailable */ }
+    return null;
+  }
+
+  /** Normalizes Liked Songs / Obsidian synthetic contexts to the real URI Spotify's ShuffleAPI expects. */
+  private resolveShuffleContext(contextUri?: string): string {
+    const raw = contextUri || this.snapshot().contextUri;
+    if (!raw) return "";
+    if (raw === "spotify:collection:tracks") {
+      const user = String(S()?.Platform?.username ?? S()?.Platform?.Session?.username ?? "");
+      if (user) return `spotify:user:${user}:collection`;
+      const active = this.snapshot().contextUri;
+      if (/:collection(:tracks)?$/.test(active)) return active;
+    }
+    return fromOwnContext(raw);
+  }
+
+  /** Native Spotify shuffle mode (off / shuffle / smart) for the given or active context. */
+  async getShuffleMode(contextUri?: string): Promise<NativeShuffleMode> {
+    const snap = this.snapshot();
+    const target = this.resolveShuffleContext(contextUri);
+    const active = this.resolveShuffleContext(snap.contextUri);
+    if (!target || target === active) return snap.shuffleMode;
+    const api = this.shuffleApi();
+    if (typeof api?.getShuffle === "function") {
+      try { return NUM_TO_SHUFFLE(await api.getShuffle(target)); } catch { /* fall through */ }
+    }
+    return snap.shuffleMode;
+  }
+  /** Native Spotify available shuffle modes for the given or active context. */
+  async getAvailableShuffleModes(contextUri?: string): Promise<NativeShuffleMode[]> {
+    const snap = this.snapshot();
+    const target = this.resolveShuffleContext(contextUri);
+    const api = this.shuffleApi();
+    if (target && typeof api?.getAvailableShuffleModes === "function") {
+      try {
+        const list = await api.getAvailableShuffleModes(target);
+        if (Array.isArray(list) && list.length) {
+          const out: NativeShuffleMode[] = [];
+          for (const v of list) { const m = NUM_TO_SHUFFLE(v); if (!out.includes(m)) out.push(m); }
+          return out;
+        }
+      } catch { /* fall through */ }
+    }
+    return snap.canSmartShuffle ? ["off", "shuffle", "smart"] : ["off", "shuffle"];
+  }
+  /** Sets Spotify's native shuffle mode directly. Never simulates Smart Shuffle or modifies the queue. */
+  async setShuffleMode(mode: NativeShuffleMode, contextUri?: string): Promise<boolean> {
+    const target = this.resolveShuffleContext(contextUri);
+    const api = this.shuffleApi();
+    if (target && typeof api?.setShuffle === "function") {
+      try {
+        await api.setShuffle(target, SHUFFLE_TO_NUM[mode]);
+        this.events.emit("shuffle", { contextUri: target, mode });
+        this.syncStateSoon();
+        return true;
+      } catch (e) {
+        console.warn("[Obsidian] native ShuffleAPI.setShuffle failed", e);
+        if (mode === "smart") return false;
+      }
+    }
+    if (mode === "smart") return false;
+    safe(() => S()?.Player?.setShuffle?.(mode === "shuffle"), undefined);
     this.syncStateSoon();
+    return true;
+  }
+  /** Cycles through Spotify's natively available shuffle modes for the given or active context. */
+  async cycleShuffleMode(contextUri?: string): Promise<NativeShuffleMode> {
+    const [cur, avail] = await Promise.all([this.getShuffleMode(contextUri), this.getAvailableShuffleModes(contextUri)]);
+    const order: NativeShuffleMode[] = (["off", "shuffle", "smart"] as const).filter((m) => avail.includes(m));
+    const next = order.length ? order[(order.indexOf(cur) + 1) % order.length] : cur === "off" ? "shuffle" : "off";
+    const ok = await this.setShuffleMode(next, contextUri);
+    return ok ? next : cur;
   }
   cycleRepeat(): void {
     const cur = safe(() => Number(S()?.Player?.getRepeat?.()) || 0, 0) as RepeatMode;

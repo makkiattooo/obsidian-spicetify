@@ -6,6 +6,7 @@
 import { h } from "../core/dom.ts";
 import { icon } from "../icons/index.ts";
 import { t } from "../i18n/index.ts";
+import { onNavigate } from "../components/layer.ts";
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
@@ -23,6 +24,7 @@ export function openHomeDialog(o: { title: string; subtitle?: string; wide?: boo
   const close = () => {
     if (closed) return;
     closed = true;
+    leave();
     document.removeEventListener("keydown", onKey, true);
     root.remove();
     prev?.focus?.();
@@ -49,6 +51,7 @@ export function openHomeDialog(o: { title: string; subtitle?: string; wide?: boo
     else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
   };
   document.addEventListener("keydown", onKey, true);
+  const leave = onNavigate(close);
   o.build(body, close);
   document.body.append(root);
   (dialog.querySelector<HTMLElement>("[data-autofocus]") ?? dialog.querySelector<HTMLElement>(FOCUSABLE))?.focus();

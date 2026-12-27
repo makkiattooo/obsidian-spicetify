@@ -1,5 +1,42 @@
 # Changelog
 
+## 7.1.0 — Complete Interface
+
+### Home widgets
+**Changed**
+- A widget stays where you drop it. The grid no longer pulls widgets upwards or moves their neighbours; **Tidy up** does that only when you ask.
+- Lists and grids show the items that fit completely, with **Show all** for the rest. Scroll and carousel are available as options.
+- Card format (automatic, square, horizontal, compact) and cover size, spacing and accent tint, chosen beside a larger live preview.
+
+**Fixed**
+- Recommendation widgets could stay empty or show an error when Spotify was still starting.
+- Listening Overview cut off its content.
+
+### Playlists and tracks
+**Added**
+- Playlist editor: name, description, cover with crop, public and profile visibility.
+- Collaborator list with roles and removal, and a copyable invitation link.
+- Blend invitation, folder rename and moving, taste profile exclusion, track credits.
+- Shuffle selector with Spotify's three modes: play in order, Shuffle and Smart Shuffle.
+- Keyboard actions for the focused track.
+
+**Changed**
+- Playlist membership is asked for only for what is on screen, in one batch, through Spotify's curation API. Playlists are no longer read at start-up.
+- Column widths can be resized and reset; selection and context menus gained more actions.
+
+### Top bar
+**Added**
+- A rebuilt editor: live preview with simulated window widths, three drag-and-drop zones, a priority on every button, and a list of the buttons that are not on the bar.
+- The download button unfolds to the left on hover and shows the real progress.
+
+**Changed**
+- In a narrow window buttons hide by priority. Back, Forward and Home stay.
+- The library-width and right-panel buttons are no longer in the default bar. A bar you arranged yourself is kept.
+
+**Fixed**
+- At some display scalings every button was moved into the "…" menu although there was room.
+- A second click on a button now closes its menu or panel, another button switches with one click, and navigation closes open menus and dialogs.
+
 ## 7.0.4 — Complete Interface
 
 ### Updates

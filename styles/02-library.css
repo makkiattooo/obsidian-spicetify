@@ -182,7 +182,7 @@ button.ob-lib-name { cursor: pointer; }
 .ob-lib-sec small { color: var(--ob-muted); }
 .ob-lib-sec svg { transform: rotate(90deg); } .ob-lib-sec.is-closed svg { transform: none; }
 .ob-lib-chip.is-smart { display: inline-flex; align-items: center; gap: 4px; }
-.ob-lib-off { font-style: normal; } .ob-lib-off svg { color: var(--ob-downloaded) !important; } .ob-lib-off[data-state="waiting"] svg, .ob-lib-off[data-state="downloading"] svg { color: var(--ob-muted) !important; }
+.ob-lib-off { font-style: normal; display: inline-flex; align-items: center; } .ob-lib-off svg { color: var(--ob-downloaded) !important; } .ob-lib-off[data-state="waiting"] svg, .ob-lib-off[data-state="downloading"] svg { color: var(--ob-accent) !important; } .ob-lib-off[data-state="failed"] svg { color: var(--ob-danger, #e5484d) !important; }
 .ob-lib.no-play .ob-lib-play { display: none; }
 .ob-lib-list + .ob-lib-head { border-top: 1px solid var(--ob-border); }
 /* the library opened over the page while its column stays narrow */

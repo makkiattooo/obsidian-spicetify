@@ -5,6 +5,7 @@
  */
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { sweep } from "./sweep.mjs";
 
 const OPEN = "document.querySelectorAll('.oh-card').length > 3";
 const groups = {
@@ -39,6 +40,313 @@ const groups = {
     check("dragging the progress bar sends one seek, on release", seeks.length === 1, seeks);
     const bar = await b.evaluate(() => document.querySelector(".oh-hero .oh-prog").getAttribute("aria-valuenow"));
     check("the bar shows the new position", Math.abs(Number(bar) - 144) <= 4, bar);
+  },
+  async playlists(b, check) {
+    const pl = "/playlist/" + ("pl0000Aa0Bb1Cc2Dd3Ee4Ff5Gg6Hh7").slice(0, 22);
+    await b.open(`?tracks=12&library=9&member=1&route=${pl}`, "document.querySelector('.ob-tl-row .ob-member[data-state=yes]')"); await b.sleep(900);
+    const s = await b.evaluate(() => { const rows = [...document.querySelectorAll(".ob-tl-row")]; return { states: rows.slice(0, 4).map((r) => r.querySelector(".ob-member").getAttribute("data-state")), tip: rows[0].querySelector(".ob-member").title, dock: document.querySelector(".ob-dock .ob-member:not([hidden])")?.getAttribute("data-state"), queue: document.querySelectorAll(".ob-queue-member").length }; });
+    check("rows and player show where a track is saved", s.states.every((x) => x === "yes") && !!s.tip && s.dock === "yes", s);
+    if (process.env.SHOTS) await b.shot(`${process.env.SHOTS}/playlist.png`);
+    await b.evaluate(() => document.querySelector(".ob-tl-row .ob-member").click()); await b.sleep(500);
+    const panel = await b.evaluate(() => [...document.querySelectorAll(".ob-pick[data-uri]")].map((e) => ({ uri: e.dataset.uri, on: e.getAttribute("aria-checked"), off: e.disabled })));
+    check("the panel lists Liked Songs and playlists, read-only ones locked", panel.length === 4 && panel.filter((x) => x.on === "true").length === 2 && panel.filter((x) => x.off).length === 1, panel);
+    if (process.env.SHOTS) await b.shot(`${process.env.SHOTS}/panel.png`);
+    await b.evaluate(() => { __mock.commands.length = 0; for (const e of document.querySelectorAll(".ob-pick[data-uri]:not(:disabled)")) e.isConnected ? e.click() : null; }); await b.sleep(100);
+    await b.evaluate(() => { const keys = [...document.querySelectorAll(".ob-pick[data-uri]:not(:disabled):not(.is-pending)")].map((e) => e.dataset.uri); for (const k of keys) document.querySelector(`.ob-pick[data-uri="${k}"]`).click(); }); await b.sleep(100);
+    check("choosing changes nothing until Apply", await b.evaluate("__mock.commands.length") === 0);
+    await b.evaluate(() => document.querySelector(".ob-pick-foot button:last-child").click()); await b.sleep(900);
+    const cmds = await b.evaluate("__mock.commands.map((c) => c.name).sort()");
+    check("Apply adds and removes in one go", cmds.join() === "LibraryAPI.add,PlaylistAPI.remove,PlaylistAPI.remove", cmds);
+    const menu = async (n) => b.evaluate(async (i) => { const r = document.querySelectorAll(".ob-tl-row")[i], box = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left + 80, clientY: box.top + 10 })); await new Promise((f) => setTimeout(f, 300)); return { keys: [...document.querySelectorAll(".ob-menu .ob-kbd")].map((e) => e.textContent), text: document.querySelector(".ob-menu")?.textContent }; }, n);
+    const m = await menu(5);
+    check("the track menu shows its shortcuts", ["P", "L", "Q", "A"].every((k) => m.keys.includes(k)), m);
+    if (process.env.SHOTS) await b.shot(`${process.env.SHOTS}/menu.png`);
+    await b.key("Escape"); await b.sleep(300);
+    await b.evaluate(() => { __mock.commands.length = 0; const r = [...document.querySelectorAll(".ob-tl-row")].find((x) => x.textContent.includes("Northbound")); (r.matches("[tabindex]") ? r : r.querySelector("[tabindex]") ?? r).focus(); });
+    await b.key("q", { code: "KeyQ", text: "q" }); await b.sleep(300);
+    check("Q on a focused row queues that track", (await b.evaluate("__mock.commands.map((c) => c.name)")).join() === "addToQueue", await b.evaluate("[__mock.commands, document.activeElement.outerHTML.slice(0, 200)]"));
+    await b.evaluate(() => { const r = [...document.querySelectorAll(".ob-tl-row")].find((x) => x.textContent.includes("Hollow Pines")), box = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left + 80, clientY: box.top + 10 })); }); await b.sleep(300);
+    await b.evaluate(() => [...document.querySelectorAll(".ob-menu [role^=menuitem]")].find((x) => x.textContent.includes("artist")).click()); await b.sleep(600);
+    const subs = await b.evaluate(() => [...document.querySelectorAll(".ob-menu")].at(-1).textContent);
+    check("several artists open a submenu with all of them", /Hollow Pines/.test(subs) && /Mira Vale|Northbound|Kite|Olga|Slow|Ada|Juno/.test(subs.replace("Hollow Pines", "")), subs);
+    if (process.env.SHOTS) await b.shot(`${process.env.SHOTS}/artists.png`);
+    check("no console errors", !b.errors.length, b.errors);
+  },
+  async topbar(b, check) {
+    const all = { topbar: { left: ["back", "forward", "browse", "marketplace"], center: ["home", "search"], right: ["library", "panel", "sep", "palette", "insights", "history", "downloads", "cinematic", "profiles", "theme", "sep", "notifications", "friends", "settings", "account"] } };
+    const measure = () => b.evaluate(() => {
+      const nav = document.querySelector(".Root__globalNav"), limit = nav.getBoundingClientRect().right - parseFloat(getComputedStyle(nav).paddingRight);
+      const els = [...nav.querySelectorAll("[data-item], .ob-search, form[role=search]")].filter((e) => e.getBoundingClientRect().width > 0 && !(e.matches("form") && e.closest(".ob-search")));
+      const r = els.map((e) => ({ id: e.dataset.item ?? "search", ...e.getBoundingClientRect().toJSON() })), over = [];
+      for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (r[i].left < r[j].right - 0.5 && r[j].left < r[i].right - 0.5) over.push(r[i].id + "+" + r[j].id);
+      return { over, out: r.filter((x) => x.right > limit + 0.5 || x.left < -0.5).map((x) => x.id), scroll: nav.scrollWidth - nav.clientWidth, shown: r.length, more: r.some((x) => x.id === "more"), squashed: r.filter((x) => x.id !== "search" && x.width < 27).map((x) => x.id) };
+    });
+    const usage = () => b.evaluate(() => {
+      const nav = document.querySelector(".Root__globalNav"), all = [...nav.querySelectorAll("[data-item]")], gone = all.filter((e) => e.classList.contains("is-dropped"));
+      const critical = gone.map((e) => e.dataset.item).filter((i) => ["back", "forward", "home", "browse", "more"].includes(i));
+      // the last one to leave: the highest priority among the hidden, the leftmost of those
+      const rank = (e) => (["account", "downloads", "settings"].includes(e.dataset.item) ? 2 : ["library", "panel", "cinematic", "theme", "profiles", "history", "insights"].includes(e.dataset.item) ? 0 : 1);
+      const last = [...gone].sort((x, y) => rank(y) - rank(x))[0];
+      let needed = false;
+      if (last) {
+        last.classList.remove("is-dropped");
+        const limit = nav.getBoundingClientRect().right - parseFloat(getComputedStyle(nav).paddingRight), field = nav.querySelector(".ob-search, form[role=search]");
+        needed = nav.querySelector(".ob-top.is-right").getBoundingClientRect().right > limit + 0.5 || field.getBoundingClientRect().width < 200;
+        last.classList.add("is-dropped");
+      }
+      return { hidden: gone.length, needed, critical };
+    });
+    for (const [name, cfg] of [["default", null], ["every button", all]]) {
+      // the page being left saves its settings again on the way out, so they are cleared by the next document itself
+      const { identifier } = await b.send("Page.addScriptToEvaluateOnNewDocument", { source: 'localStorage.removeItem("obsidian:config:v9"); localStorage.removeItem("obsidian:config:backup")' });
+      await b.open(cfg ? `?cfg=${encodeURIComponent(JSON.stringify(cfg))}` : "", "document.querySelector('.ob-top [data-item=more]')"); await b.sleep(600);
+      if (identifier) await b.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      // the real client has these hidden or elsewhere; the harness page draws them as plain buttons
+      await b.evaluate(() => document.head.insertAdjacentHTML("beforeend", "<style>.main-globalNav-historyButtons, .main-globalNav-navLink, .main-globalNav-rightSection { display: none !important }</style>")); await b.sleep(400);
+      if (cfg) check("every chosen button is in the bar", await b.evaluate(() => document.querySelectorAll(".Root__globalNav [data-item]").length >= 17));
+      await b.evaluate("__mock.downloading(40)"); await b.sleep(150);
+      const bad = [], wasted = [];
+      for (const scale of [0.8333, 1, 1.25, 1.5, 1.75, 2]) for (const w of [3840, 800, 1024, 1280, 1366, 1600, 1920, 2560]) {
+        await b.send("Emulation.setDeviceMetricsOverride", { width: Math.round(w / scale), height: 800, deviceScaleFactor: scale, mobile: false }); await b.sleep(400);
+        const m = await measure();
+        if (m.over.length || m.out.length || m.scroll > 0 || !m.more || m.squashed.length) bad.push({ w, scale, ...m });
+        const u = await usage();
+        // a button may be hidden only if putting it back would not fit, and the critical ones never
+        if (u.hidden && !u.needed || u.critical.length || (w / scale >= 1900 && u.hidden)) wasted.push({ w, scale, ...u });
+      }
+      check(`${name}: no overlap, nothing under the window buttons, no scroll, at every width and scale`, !bad.length, bad.slice(0, 4));
+      check(`${name}: the room is used, nothing hidden in a wide window, critical buttons stay`, !wasted.length, wasted.slice(0, 4));
+    }
+    // the client's case: fractional scaling, window buttons reserved, a very wide window
+    await b.evaluate(() => (document.querySelector(".Root__globalNav").style.paddingRight = "166px"));
+    await b.send("Emulation.setDeviceMetricsOverride", { width: 2306, height: 900, deviceScaleFactor: 0.8333, mobile: false }); await b.sleep(2000);
+    check("2306 px at 0.833 scale: every button is in the bar", await b.evaluate(() => !document.querySelector(".Root__globalNav .is-dropped")));
+    await b.send("Emulation.setDeviceMetricsOverride", { width: 640, height: 800, deviceScaleFactor: 1, mobile: false }); await b.sleep(400);
+    const hidden = await b.evaluate(() => [...document.querySelectorAll(".Root__globalNav [data-item].is-dropped")].length);
+    await b.evaluate(() => document.querySelector("[data-item=more]").click()); await b.sleep(300);
+    const entries = await b.evaluate(() => document.querySelectorAll(".ob-menu [role^=menuitem]").length);
+    check("what left the narrow bar is not poured into the menu", hidden > 0 && entries === 1, { hidden, entries });
+    await b.key("Escape");
+    await b.send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 900, deviceScaleFactor: 1, mobile: false }); await b.sleep(400);
+    check("everything comes back in a wide window", await b.evaluate(() => !document.querySelector(".Root__globalNav .is-dropped")));
+    const dl = async () => b.evaluate(() => { const btn = document.querySelector(".ob-top .ob-chrome-btn.is-downloading") ?? document.querySelector("[data-item=downloads]"), box = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; }; const ring = btn.querySelector(".ob-dl-ring"), ic = btn.querySelector("svg:not(.ob-dl-ring)"); if (!btn) return { next: 0 }; return { btn: box(btn), ic: box(ic), ring: ring ? box(ring) : null, next: document.querySelector("[data-item=more]").getBoundingClientRect().x }; });
+    await b.evaluate("__mock.downloading(70)"); await b.sleep(400); const on = await dl();
+    check("the ring is centred on the icon and larger than it", !!on.ring && Math.abs(on.ring[0] - on.ic[0]) < 0.6 && Math.abs(on.ring[1] - on.ic[1]) < 0.6 && on.ring[2] > on.ic[2] + 6, on);
+    if (process.env.SHOTS) await b.shot(`${process.env.SHOTS}/topbar.png`);
+    await b.evaluate("__mock.downloading(null)"); await b.sleep(400); const off = await dl();
+    check("finishing keeps the button's size and its neighbours in place", !!off.btn && off.btn[2] === on.btn[2] && off.next === on.next && !off.ring, { on, off });
+    await b.send("Emulation.setDeviceMetricsOverride", { width: 800, height: 700, deviceScaleFactor: 1, mobile: false }); await b.sleep(400);
+    if (process.env.SHOTS) await b.shot(`${process.env.SHOTS}/topbar-800.png`);
+    check("no console errors", !b.errors.length, b.errors);
+  },
+  async popovers(b, check) {
+    await b.send("Emulation.setDeviceMetricsOverride", { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+    await b.open("", "document.querySelector('.ob-top [data-item=more]')"); await b.sleep(900);
+    // a real pointer: pointerdown, pointerup and click in the order the client sends them
+    const click = async (sel) => {
+      const p = await b.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel);
+      for (const type of ["mousePressed", "mouseReleased"]) await b.send("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 });
+      await b.sleep(120);
+    };
+    const open = () => b.evaluate(() => ({ n: document.querySelectorAll(".ob-menu, .ob-panel").length, on: [...document.querySelectorAll('.Root__globalNav [aria-expanded="true"]')].map((e) => e.dataset.item), drag: document.documentElement.hasAttribute("data-ob-layer") }));
+    const btn = (id) => `.Root__globalNav [data-item="${id}"]`;
+    const ids = await b.evaluate(() => [...document.querySelectorAll('.Root__globalNav [data-item][aria-haspopup]')].map((e) => e.dataset.item).concat("more").filter((v, i, a) => a.indexOf(v) === i));
+    const bad = [];
+    for (const id of ids) {
+      await click(btn(id)); const a = await open(); await click(btn(id)); const z = await open();
+      if (a.n && (z.n || z.on.length || z.drag)) bad.push({ id, a, z });
+      if (a.n && !a.drag) bad.push({ id, noDragFlag: true });
+      if (z.n) await b.key("Escape");
+    }
+    check("every bar button closes what it opened", !bad.length, { ids, bad });
+    await click(btn("more")); await click(btn("notifications"));
+    const other = await open();
+    check("another button switches with one click", other.n === 1 && other.on.join() === "notifications", other);
+    await b.key("Escape"); await b.sleep(150);
+    check("Escape closes it", (await open()).n === 0);
+    for (let i = 0; i < 9; i++) await click(btn("more"));
+    check("nine quick clicks leave exactly one menu", (await open()).n === 1, await open());
+    await click(btn("more"));
+    await b.evaluate((s) => document.querySelector(s).focus(), btn("more")); await b.key("Enter"); await b.sleep(150);
+    const byKey = await open(); await b.key("Escape"); await b.sleep(150);
+    check("keyboard opens, Escape closes and the focus returns", byKey.n === 1 && (await b.evaluate(() => document.activeElement?.dataset.item)) === "more", byKey);
+    await click(btn("more")); await b.send("Emulation.setDeviceMetricsOverride", { width: 900, height: 700, deviceScaleFactor: 1, mobile: false }); await b.sleep(500);
+    const inside = await b.evaluate(() => { const r = document.querySelector(".ob-menu")?.getBoundingClientRect(); return !r || (r.right <= innerWidth && r.left >= 0); });
+    await click(btn("more"));
+    check("a resize keeps the menu on screen and it still toggles", inside && (await open()).n === 0, await open());
+    check("no console errors", !b.errors.length, b.errors.slice(0, 4));
+  },
+  async micro(b, check) {
+    await b.send("Emulation.setDeviceMetricsOverride", { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+    await b.open("", "document.querySelector('.ob-dock .ob-shuf-pill')"); await b.sleep(900);
+    const at = (sel) => b.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, l: r.left, w: r.width }; }, sel);
+    const move = async (p) => { await b.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y }); await b.sleep(40); };
+    const press = async (p) => { for (const type of ["mousePressed", "mouseReleased"]) await b.send("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 }); await b.sleep(300); };
+    const neighbours = () => b.evaluate(() => [...document.querySelectorAll(".ob-dock button:not(.ob-shuf-opt), .ob-top.is-right [data-item]")].map((e) => Math.round(e.getBoundingClientRect().left * 2)).join());
+    const shuf = () => b.evaluate(() => { const e = document.querySelector(".ob-dock .ob-shuf-pill"), opts = [...e.querySelectorAll(".ob-shuf-opt")].sort((x, y) => x.getBoundingClientRect().left - y.getBoundingClientRect().left); return { open: e.classList.contains("is-open"), mode: e.dataset.mode, order: opts.map((o) => o.dataset.mode).join(), hit: opts.filter((o) => { const r = o.getBoundingClientRect(); return o.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).length, w: Math.round(e.querySelector(".ob-shuf-track").getBoundingClientRect().width) }; });
+    const before = await neighbours(), first = await at(".ob-dock .ob-shuf-opt.is-active");
+    await move(first); await b.sleep(300);
+    const opened = await shuf();
+    check("hover unfolds three reachable modes without moving anything", opened.open && opened.hit === 3 && opened.w > 100 && (await neighbours()) === before && Math.abs((await at(".ob-dock .ob-shuf-opt.is-active")).l - first.l) <= 4, opened);
+    const sent = () => b.evaluate(() => __mock.commands.filter((c) => /shuffle/i.test(c.name)).length);
+    const n0 = await sent(), target = await at('.ob-dock .ob-shuf-opt[data-mode="shuffle"]');
+    await move(target); await press(target);
+    const picked = await shuf();
+    check("a mode is chosen with one click, order and width stay", picked.open && picked.mode === "shuffle" && picked.order === opened.order && picked.w === opened.w && (await sent()) === n0 + 1, { picked, sent: (await sent()) - n0 });
+    await move({ x: 10, y: 400 }); await move(target); await b.sleep(400);
+    check("leaving and coming straight back keeps it open", (await shuf()).open);
+    await move({ x: 10, y: 400 }); await b.sleep(600);
+    const shut = await shuf();
+    check("it folds after leaving, the chosen mode in its place", !shut.open && shut.order.startsWith("shuffle") && shut.hit === 1, shut);
+    // download indicator
+    await b.evaluate(() => __mock.downloading(42)); await b.sleep(500);
+    const dl = () => b.evaluate(() => { const e = document.querySelector('.ob-top [data-item="downloads-auto"]'); if (!e) return null; const p = e.querySelector(".ob-dl-pct"), i = e.querySelector(".ob-dl-face").getBoundingClientRect(), r = p.getBoundingClientRect(); return { peek: e.classList.contains("is-peek"), text: p.textContent, icon: Math.round(i.left * 2), opacity: getComputedStyle(p).opacity, left: r.left < e.getBoundingClientRect().left }; });
+    const idle = await dl(), row = await neighbours();
+    await move(await at('.ob-top [data-item="downloads-auto"]')); await b.sleep(350);
+    const peek = await dl();
+    check("the percentage unfolds to the left and nothing moves", idle && !idle.peek && peek.peek && peek.text === "42%" && peek.opacity === "1" && peek.left && peek.icon === idle.icon && (await neighbours()) === row, { idle, peek });
+    await b.evaluate(() => __mock.downloading(57)); await b.sleep(400);
+    check("progress updates while it is open", (await dl()).text === "57%" && (await dl()).peek, await dl());
+    await press(await at('.ob-top [data-item="downloads-auto"]')); const center = await b.evaluate(() => !!document.querySelector(".ob-dl"));
+    check("a click still opens the download centre", center);
+    await move({ x: 600, y: 500 }); await b.sleep(350);
+    check("it folds again on leaving", !(await dl()).peek, await dl());
+    check("no console errors", !b.errors.length, b.errors.slice(0, 4));
+  },
+  async topbarEditor(b, check) {
+    const size = async (w, h) => { await b.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await b.sleep(600); };
+    await size(1920, 1100);
+    await b.open(process.env.EDITOR_CFG ?? "", "document.querySelector('.ob-top [data-item=more]')"); await b.sleep(900);
+    await b.evaluate(() => __OBSIDIAN__.openSettings("topbar")); await b.sleep(1200);
+    // every part of the editor keeps a usable size and stays inside its box, at every window width
+    const faults = () => b.evaluate(() => {
+      const e = document.querySelector(".ob-editor.is-topbar"), r = (x) => x.getBoundingClientRect(), bad = [];
+      const tiles = [...e.querySelectorAll(".ob-slot")], heights = new Set(tiles.map((x) => Math.round(r(x).height)));
+      if (heights.size !== 1) bad.push("tile heights " + [...heights]);
+      for (const x of tiles) if (x.scrollWidth > x.clientWidth + 1 || x.querySelector("span").scrollHeight > x.querySelector("span").clientHeight + 1) bad.push("clipped " + x.dataset.slot);
+      for (const x of e.querySelectorAll("input[type=range]")) if (r(x).width < 120) bad.push("slider " + Math.round(r(x).width));
+      for (const x of e.querySelectorAll(".ob-slider-val, .ob-segmented button, .ob-tb-add")) if (x.scrollWidth > x.clientWidth + 1) bad.push("cut " + x.textContent);
+      for (const x of e.querySelectorAll(".ob-tb-card")) if (x.scrollWidth > x.clientWidth + 1) bad.push("card overflow " + x.className);
+      const bar = e.querySelector(".ob-tbp-bar"), stage = e.querySelector(".ob-tbp-stage");
+      if (stage.scrollWidth <= stage.clientWidth + 1 && r(bar).right > r(stage).right + 2) bad.push("preview wider than its frame");
+      if (parseFloat(bar.style.zoom || "1") < 0.69) bad.push("preview too small " + bar.style.zoom);
+      return bad;
+    });
+    for (const [w, h] of [[1920, 1100], [1440, 900], [1100, 900], [860, 900]]) {
+      await size(w, h);
+      const f = await faults();
+      check(`nothing is cut or uneven at ${w} px`, !f.length, f);
+      if (process.env.SHOTS) {
+        const scroll = (to) => b.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: sel === ".ob-tbp" ? "start" : "end" }), to);
+        await scroll(".ob-tbp"); await b.sleep(300); await b.shot(`${process.env.SHOTS}/ed-${w}-top.png`);
+        await scroll(".ob-tb-options"); await b.sleep(300); await b.shot(`${process.env.SHOTS}/ed-${w}-bottom.png`);
+      }
+    }
+    await size(1920, 1100);
+    const tile = (id) => `.ob-slot[data-slot="${id}"]`;
+    const run = (f, ...a) => b.evaluate(f, ...a);
+    const menu = async (opener, text) => { await run((s) => document.querySelector(s).click(), opener); await b.sleep(250); await run((x) => [...document.querySelectorAll(".ob-menu [role^=menuitem]")].find((m) => m.textContent.includes(x))?.click(), text); await b.sleep(500); };
+    const labels = await run(() => Object.fromEntries([...document.querySelectorAll(".ob-tb-legend li")].map((l, i) => [i, l.textContent])));
+    check("fixed buttons offer nothing to configure", await run(() => [...document.querySelectorAll(".ob-slot.is-fixed")].every((x) => !x.querySelector("button"))));
+    await menu(`${tile("cinematic")} .ob-slot-prio`, labels[0]);
+    check("priority is set on the tile", await run((s) => document.querySelector(s).dataset.prio === "critical", `${tile("cinematic")} .ob-slot-prio`));
+    await menu(`${tile("cinematic")} .ob-slot-more`, labels[4]);
+    check("a button moves into the menu and off the bar", await run(() => !document.querySelector('.Root__globalNav [data-item="cinematic"]') && !!document.querySelector('.ob-slot[data-slot="cinematic"].is-in-menu')));
+    await menu(`${tile("notifications")} .ob-slot-more`, await run(() => document.querySelectorAll(".ob-slots-zone > header strong")[0].textContent));
+    check("a button moves between zones from its menu", await run(() => !!document.querySelector('.ob-slots-zone:first-child .ob-slot[data-slot="notifications"]')));
+    await run(() => { const from = document.querySelector('.ob-slot[data-slot="friends"]'), to = document.querySelector(".ob-slots-zone:first-child"), dt = new DataTransfer(); from.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: dt })); const r = to.getBoundingClientRect(); for (const type of ["dragover", "drop"]) to.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.x + 40, clientY: r.bottom - 4 })); });
+    await b.sleep(500);
+    check("drag and drop moves it too", await run(() => !!document.querySelector('.ob-slots-zone:first-child .ob-slot[data-slot="friends"]') && !!document.querySelector('.Root__globalNav .is-left [data-item="friends"]')));
+    await run(() => document.querySelector('.ob-slot[data-slot="friends"] .ob-slot-more').click()); await b.sleep(300);
+    if (process.env.SHOTS) await b.shot(`${process.env.SHOTS}/ed-menu.png`);
+    await run(() => [...document.querySelectorAll(".ob-menu [role=menuitem]")].at(-1).click()); await b.sleep(500);
+    check("removed: it is listed as not on the bar", await run(() => !document.querySelector('.ob-slot[data-slot="friends"]') && !!document.querySelector('.ob-tb-add[data-add="friends"]')));
+    await run(() => document.querySelector('.ob-tb-add[data-add="friends"]').click()); await b.sleep(600);
+    check("one click brings it back to its default zone", await run(() => !!document.querySelector('.ob-slots-zone:last-child .ob-slot[data-slot="friends"]') && !!document.querySelector('.Root__globalNav .is-right [data-item="friends"]') && !document.querySelector('.ob-tb-add[data-add="friends"]')));
+    await run(() => document.querySelector('.ob-tbp-widths [data-width="560"]').click()); await b.sleep(500);
+    check("a narrow simulated window hides buttons but never the fixed ones", await run(() => document.querySelectorAll(".ob-tbp-bar .is-dropped").length > 0 && ["back", "forward", "home"].every((i) => !document.querySelector(`.ob-tbp-bar [data-item="${i}"]`).classList.contains("is-dropped"))));
+    if (process.env.SHOTS) { await run(() => document.querySelector(".ob-tbp").scrollIntoView()); await b.sleep(300); await b.shot(`${process.env.SHOTS}/ed-sim560.png`); }
+    check("no console errors", !b.errors.length, b.errors.slice(0, 4));
+  },
+  async layout(b, check) {
+    const mod = (id, type, x, y, w, h, config = {}) => ({ id, type, x, y, w, h, config });
+    const cfg = (modules) => ({ dashboardLayouts: { t: { schemaVersion: 1, id: "t", name: "t", columns: 12, autoCompact: true, modules, updatedAt: 1 } }, activeLayoutId: "t", homeUiRev: 99 });
+    const fresh = async (modules) => {
+      const { identifier } = await b.send("Page.addScriptToEvaluateOnNewDocument", { source: 'localStorage.removeItem("obsidian:config:v9"); localStorage.removeItem("obsidian:config:backup")' });
+      await b.open(`?library=120&cfg=${encodeURIComponent(JSON.stringify(cfg(modules)))}`, "document.querySelector('.oh-grid > .oh-card .oh-media')"); await b.sleep(900);
+      if (identifier) await b.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    };
+    await b.send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+
+    // every card format and size fills its module
+    const bad = [];
+    for (const [w, hh] of [[12, 5], [6, 4], [4, 3]]) for (const cardFormat of ["auto", "square", "wide", "compact"]) for (const coverSize of ["auto", "small", "medium", "large"]) {
+      await fresh([mod("q", "quick-access", 0, 0, w, hh, { cardFormat, coverSize, limit: 0 })]);
+      const m = await b.evaluate(() => {
+        const body = document.querySelector(".oh-grid > .oh-card .oh-card-body"), all = [...body.querySelectorAll(".oh-media")], on = all.filter((x) => !x.hidden), box = body.getBoundingClientRect();
+        const last = on.at(-1)?.getBoundingClientRect(), more = body.querySelector(".oh-more:not([hidden])");
+        return { all: all.length, on: on.length, cut: on.filter((x) => x.getBoundingClientRect().bottom > box.bottom + 2).length, spare: more && last ? Math.round(box.bottom - last.bottom - 26) : 0, card: last ? Math.round(last.height) : 0 };
+      });
+      if (!m.on || (m.cut && m.on > 1) || m.spare >= m.card + 12) bad.push({ w, hh, cardFormat, coverSize, ...m });
+    }
+    check("cards fill the module in every format and size, none cut, no room left for another row", !bad.length, bad.slice(0, 6));
+
+    // "show all": opening something leaves no dialog behind, playing does not close it
+    await fresh([mod("q", "quick-access", 0, 0, 6, 3, { limit: 0 })]);
+    const open = async () => { await b.evaluate(() => document.querySelector(".oh-grid .oh-more").click()); await b.sleep(300); };
+    const dialogs = () => b.evaluate(() => document.querySelectorAll(".oh-dialog-root, .oh-backdrop, .ob-backdrop").length);
+    await open();
+    await b.evaluate(() => document.querySelector(".oh-all .oh-media-play").click()); await b.sleep(300);
+    check("playing from the list keeps it open", (await dialogs()) > 0);
+    await b.evaluate(() => document.querySelector(".oh-all .oh-media-open").click()); await b.sleep(400);
+    check("opening an item closes the dialog and its backdrop", (await dialogs()) === 0, await b.evaluate(() => Spicetify.Platform.History.location.pathname));
+    await b.evaluate(() => Spicetify.Platform.History.push("/")); await b.sleep(900);
+    await open(); await b.key("Escape"); await b.sleep(200);
+    check("Escape closes it", (await dialogs()) === 0);
+
+    // basic navigation survives any width, on any page
+    const lost = [];
+    for (const path of ["/", "/search", "/collection/tracks"]) for (const width of [1920, 900, 560]) {
+      await b.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+      await b.evaluate((p) => Spicetify.Platform.History.push(p), path); await b.sleep(500);
+      const gone = await b.evaluate(() => ["back", "forward", "home"].filter((id) => { const e = document.querySelector(`.Root__globalNav [data-item="${id}"]`); return !e || !e.getBoundingClientRect().width; }));
+      if (gone.length) lost.push({ path, width, gone });
+    }
+    check("back, forward and home are there at every width and on every page", !lost.length, lost);
+
+    // a widget stays where it was put: gaps, an eighth row, after a reload too
+    await b.send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+    await fresh([mod("a", "quick-access", 0, 1, 4, 3), mod("z", "quick-access", 8, 7, 4, 3)]);
+    const rows = () => b.evaluate(() => [...document.querySelectorAll(".oh-grid > .oh-card")].map((c) => `${c.style.gridColumn}|${c.style.gridRow}`).join(" ; "));
+    const before = await rows();
+    check("saved gaps and the eighth row are kept", /^1 \/ span 4\|2 \/ span 3 ; 9 \/ span 4\|8 \/ span 3$/.test(before), before);
+    await b.evaluate(async () => { __OBSIDIAN__.toggleEditLayout(); await new Promise((r) => setTimeout(r, 300)); const c = document.querySelector(".oh-grid > .oh-card"); c.focus(); c.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); await new Promise((r) => setTimeout(r, 300)); });
+    const moved = await rows();
+    check("moving one widget moves only that one", /^1 \/ span 4\|3 \/ span 3 ; 9 \/ span 4\|8 \/ span 3$/.test(moved), moved);
+    await b.evaluate(async () => { __OBSIDIAN__.toggleEditLayout(); await new Promise((r) => setTimeout(r, 400)); });
+    await b.open("?library=120", "document.querySelector('.oh-grid > .oh-card .oh-media')"); await b.sleep(900);
+    check("the places are the same after a restart", (await rows()) === moved, await rows());
+    check("no console errors", !b.errors.length, b.errors.slice(0, 4));
+  },
+  async editor(b, check) {
+    const pl = "/playlist/" + ("pl0000Aa0Bb1Cc2Dd3Ee4Ff5Gg6Hh7").slice(0, 22), shot = async (n) => { if (process.env.SHOTS) await b.shot(`${process.env.SHOTS}/${n}.png`); };
+    const pick = (text) => b.evaluate((x) => [...document.querySelectorAll(".ob-menu [role^=menuitem]")].find((e) => e.textContent.startsWith(x)).click(), text);
+    await b.open(`?tracks=12&library=9&member=1&route=${pl}`, "document.querySelector('.ob-hero-people')"); await b.sleep(700);
+    check("the header shows collaborators and the user's role", await b.evaluate(() => document.querySelectorAll(".ob-hero-people > *").length === 2 && /Owner/.test(document.querySelector(".ob-hero-social").textContent)));
+    await b.evaluate(() => document.querySelector(".ob-page-more").click()); await b.sleep(300); await pick("Manage playlist"); await b.sleep(500); await pick("Edit details"); await b.sleep(700);
+    check("the editor shows visibility and profile as Spotify has them", await b.evaluate(() => [...document.querySelectorAll(".ob-access-row [role=switch]")].map((s) => s.getAttribute("aria-checked")).join()) === "false,false", await b.evaluate(() => document.querySelector(".ob-dialog")?.textContent));
+    await b.evaluate(async () => { const c = Object.assign(document.createElement("canvas"), { width: 900, height: 600 }); c.getContext("2d").fillRect(100, 100, 400, 300); const blob = await new Promise((r) => c.toBlob(r, "image/png")); const data = new DataTransfer(); data.items.add(new File([blob], "c.png", { type: "image/png" })); document.querySelector(".ob-cover").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data })); }); await b.sleep(600);
+    check("a dropped picture opens the crop, and nothing is sent yet", await b.evaluate(() => !!document.querySelector("canvas.ob-crop") && __mock.commands.length === 0));
+    await shot("editor");
+    await b.evaluate(() => [...document.querySelectorAll(".ob-dialog-foot button")].at(-1).click()); await b.sleep(900);
+    const sent = await b.evaluate(() => __mock.commands.map((c) => [c.name, c.args]));
+    check("saving uploads a JPEG within Spotify's limit, then writes the details with its token", sent[0]?.[0] === "PlaylistAPI.uploadImage" && sent[0][1][0] === "image/jpeg" && sent[0][1][1] <= 262144 && sent[1]?.[1][1].imageUploadToken === "token-1", sent);
+    await b.evaluate(() => document.querySelector(".ob-hero-people").click()); await b.sleep(600); await shot("people");
+    check("people: owner and collaborator, only the collaborator can be removed", await b.evaluate(() => document.querySelectorAll(".ob-person").length === 2 && document.querySelectorAll(".ob-person button").length === 1));
+    await b.key("Escape"); await b.sleep(300);
+    await b.evaluate(() => Spicetify.Platform.History.push("/collection/tracks")); await b.sleep(1200); await shot("liked");
+    check("Liked Songs has its own cover", await b.evaluate(() => !!document.querySelector(".ob-hero-art.is-liked svg")));
+    check("no console errors", !b.errors.length, b.errors);
   },
   async home(b, check) {
     await b.open("?tracks=80&library=60", OPEN); await b.sleep(1000);
@@ -96,6 +404,37 @@ const groups = {
         for (let i = 0; i < 8 && r.errs; i++) { await b.evaluate("document.querySelectorAll('.oh-empty.is-error button').forEach((x) => x.click())"); await b.sleep(300); r = await look(); }
         check(`${fail}: Try again recovers`, r.errs === 0 && r.media > 0, r); }
     }
+    check("injected failures are logged, nothing else", b.errors.every((e) => /could not load|Failed to fetch|HTTP \d+/.test(String(e))), b.errors.slice(0, 3));
+    b.errors.length = 0;
+  },
+  async widgets(b, check) {
+    const bad = await sweep(b);
+    // the mock has no home feed, so the three feed modules show their error state on purpose
+    const real = bad.filter((x) => !x.issues.every((i) => i.startsWith("error state")) && x.type !== "*");
+    check("every module at every size: no cut controls, no hidden content", !real.filter((x) => x.issues.some((i) => !i.startsWith("hidden below"))).length, real.slice(0, 6));
+    await b.open("?tracks=80&library=60", OPEN); await b.sleep(900);
+    const openSettings = (type) => b.evaluate(async (ty) => { const w = (n) => new Promise((f) => setTimeout(f, n)); if (!document.querySelector(".oh-home.is-editing")) { __OBSIDIAN__.toggleEditLayout(); await w(250); } const c = [...document.querySelectorAll(".oh-grid > .oh-card")].find((x) => x.dataset.modType === ty) ?? document.querySelector(".oh-grid > .oh-card"); c.querySelector(".oh-card-tools button").click(); await w(600); return c.dataset.modType; }, type);
+    const preview = () => b.evaluate(() => { const c = document.querySelector(".oh-preview-stage .oh-card"); return c && { w: c.offsetWidth, h: c.offsetHeight, items: [...c.querySelectorAll(".oh-media, .oh-row")].filter((x) => !x.hidden).length, pad: c.dataset.pad ?? null, plain: c.classList.contains("is-plain") }; });
+    const set = async (sel, value) => { await b.evaluate((s, v) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }, sel, value); await b.sleep(600); };
+    const type = await openSettings("quick-access");
+    await set('.oh-form [data-size="w"]', "2"); await set('.oh-form [data-size="h"]', "2");
+    const first = await preview();
+    await set('.oh-form [data-size="w"]', "12"); await set('.oh-form [data-size="h"]', "5");
+    const big = await preview();
+    check("width and height change the preview on their own", first && big && big.w > first.w && big.h > first.h, { type, first, big });
+    await b.evaluate(() => document.querySelector('.oh-form [data-reset]').click()); await b.sleep(600);
+    const reset = await preview();
+    check("reset returns the preview to the module's defaults", reset && reset.h !== big.h, { reset, big });
+    await set('.oh-form [data-size="h"]', "4");
+    await b.evaluate(() => [...document.querySelectorAll(".oh-configure button")].find((x) => x.classList.contains("oh-btn-primary")).click()); await b.sleep(600);
+    const saved = () => b.evaluate((ty) => { const c = [...document.querySelectorAll(".oh-grid > .oh-card")].find((x) => x.dataset.modType === ty); return c?.style.gridRow; }, type);
+    const after = await saved();
+    await b.evaluate(async () => { __OBSIDIAN__.toggleEditLayout(); await new Promise((r) => setTimeout(r, 400)); });
+    await b.open("?tracks=80&library=60", OPEN); await b.sleep(900);
+    check("a saved size survives a restart", /span 4/.test(after) && (await saved()) === after, { after, now: await saved() });
+    // the three feed modules log why they could not load
+    for (let i = b.errors.length - 1; i >= 0; i--) if (/empty home feed/.test(String(b.errors[i]))) b.errors.splice(i, 1);
+    check("nothing else is logged", !b.errors.length, b.errors.slice(0, 4));
   },
   async studio(b, check) {
     await b.open("?tracks=80&library=60", OPEN); await b.sleep(900);

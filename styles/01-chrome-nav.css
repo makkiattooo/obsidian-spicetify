@@ -212,7 +212,7 @@ html.ob-focus-mode.ob-focus-break[data-ob-focus="all"] .Root__globalNav * { opac
 
 /* ---- Obsidian's search field (src/navigation/searchBox.ts) ---- */
 html[data-ob-search-own] .main-globalNav-searchInputContainer, html[data-ob-search-own] #search-dropdown, html[data-ob-search-own] [data-testid="search-dropdown"] { display: none !important; }
-.ob-search { position: relative; display: flex; align-items: center; gap: 4px; width: clamp(200px, 32vw, 480px); min-width: 0; height: 40px; padding: 0 6px 0 14px; border-radius: var(--ob-r-button); background: var(--ob-surface-2); color: var(--ob-subtext); font-family: var(--ob-font); font-size: 13.5px; -webkit-app-region: no-drag; }
+.ob-search { position: relative; display: flex; align-items: center; gap: 4px; width: clamp(180px, 32vw, 480px); max-width: 100%; min-width: 0; height: 40px; padding: 0 6px 0 14px; border-radius: var(--ob-r-button); background: var(--ob-surface-2); color: var(--ob-subtext); font-family: var(--ob-font); font-size: 13.5px; -webkit-app-region: no-drag; }
 .ob-search, .ob-search * { box-sizing: border-box; }
 .ob-search [hidden] { display: none !important; }
 .ob-search:hover { background: var(--ob-surface-3); }
@@ -255,20 +255,30 @@ html[data-ob-ambient="true"] .Root__main-view { background-image: linear-gradien
 /* ---- Obsidian's own top bar (src/navigation/topbar.ts) ---- */
 html[data-ob-top] :is(.main-globalNav-historyButtonsContainer, .main-globalNav-searchContainer > button, .main-globalNav-contentRight .main-actionButtons, .main-globalNav-contentRight [data-testid="user-widget-link"], .main-globalNav-contentRight > :not(.main-topBar-topbarContentRight)) { display: none !important; }
 html[data-ob-top] .Root__globalNav { display: flex; align-items: center; }
-/* Centred by us: at startup Spotify can leave this section in the flow, right after the left buttons, where the bar never fits */
-/* Only as wide as its content: the section is no-drag, so stretched over the bar it stops the window from being dragged */
-html[data-ob-top] .main-globalNav-searchSection { position: absolute; inset: 0; width: fit-content; margin-inline: auto; display: flex; align-items: center; }
-html[data-ob-top] .main-globalNav-searchContainer { display: flex; align-items: center; gap: var(--ob-s2); width: auto; max-width: none; }
-html[data-ob-top] .main-globalNav-contentRight { order: 2; margin-inline-start: auto; }
-.ob-top, .ob-top-side { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--ob-top-gap, 2px); -webkit-app-region: no-drag; }
+/*
+ * One row, nothing positioned on top of anything: the two sides share the free space equally (which keeps the search centred while
+ * there is room), the search gives way first, and the window buttons live in the bar's end padding that no item can enter.
+ */
+html[data-ob-top] .main-globalNav-searchSection { position: static; order: 1; flex: 0 1 auto; min-width: 0; width: auto; display: flex; align-items: center; justify-content: center; }
+html[data-ob-top] .main-globalNav-searchContainer { display: flex; align-items: center; gap: var(--ob-s2); flex: 0 1 auto; min-width: 0; width: auto; max-width: none; margin: 0; }
+html[data-ob-top] .main-globalNav-searchContainer > :not(.ob-top-side) { flex: 0 1 auto; min-width: 0; }
+html[data-ob-top] :is(.main-globalNav-contentRight, .main-globalNav-rightSection) { order: 2; flex: none; margin: 0; }
+.ob-top, .ob-top-side { position: relative; z-index: 2; display: flex; align-items: center; flex: none; gap: var(--ob-top-gap, 2px); }
+/* the empty stretch of a side still drags the window; its buttons stay clickable */
+html[data-ob-top] .Root__globalNav .ob-top { -webkit-app-region: drag; }
+html[data-ob-top] .Root__globalNav .ob-top > *, .ob-top-side { -webkit-app-region: no-drag; }
 .ob-top:empty, .ob-top-side:empty { display: none; }
 /* Spotify's three-dot menu is drawn by the window itself in the first 44 px */
-.ob-top.is-left { padding-inline-start: 56px; order: 0; }
-.ob-top.is-right { order: 3; margin-inline: 0; }
-html[data-ob-top] .Root__globalNav:not(:has(.main-globalNav-contentRight)) .ob-top.is-right { margin-inline-start: auto; }
+.ob-top.is-left { padding-inline-start: 56px; order: 0; flex: 1 0 max-content; }
+.ob-top.is-right { order: 3; margin-inline: 0; flex: 1 0 max-content; justify-content: flex-end; }
 .ob-top .ob-chrome-btn, .ob-top-side .ob-chrome-btn { flex: none; width: calc(var(--ob-top-icon, 20px) + 16px); height: calc(var(--ob-top-icon, 20px) + 16px); border-radius: var(--ob-r-button); position: relative; }
 .is-compact :is(.ob-top, .ob-top-side) .ob-chrome-btn { width: calc(var(--ob-top-icon, 20px) + 8px); height: calc(var(--ob-top-icon, 20px) + 8px); }
-.ob-top .ob-chrome-btn svg, .ob-top-side .ob-chrome-btn svg { width: var(--ob-top-icon, 20px); height: var(--ob-top-icon, 20px); }
+.ob-top .ob-chrome-btn svg:not(.ob-dl-ring), .ob-top-side .ob-chrome-btn svg:not(.ob-dl-ring) { width: var(--ob-top-icon, 20px); height: var(--ob-top-icon, 20px); }
+/* short of room: tighter spacing first, buttons leave only after that (topbar.ts) */
+.is-tight :is(.ob-top, .ob-top-side) { gap: 0; }
+.is-tight :is(.ob-top, .ob-top-side) .ob-chrome-btn { width: calc(var(--ob-top-icon, 20px) + 10px); }
+.is-tight .ob-top-sep { margin-inline: 2px; }
+.is-tight .ob-top-space { width: 8px; }
 .ob-chrome-btn:focus-visible { outline: 2px solid var(--ob-focus, var(--ob-accent)); outline-offset: -2px; }
 .ob-chrome-btn[aria-expanded="true"] { background-color: var(--ob-surface-2); color: var(--ob-text); }
 .ob-chrome-btn.is-dropped, .ob-top-sep.is-dropped { display: none; }
@@ -281,6 +291,12 @@ html[data-ob-top] .main-topBar-topbarContentRight > div:not([class*="main-"]) { 
 html:not([data-ob-top]) .main-topBar-topbarContentRight > div:not([class*="main-"]) button { background-color: var(--ob-accent-soft); color: var(--ob-accent); }
 .ob-top .ob-top-update { width: auto; gap: 6px; padding-inline: 10px; font-size: 12.5px; color: var(--ob-accent); background: var(--ob-accent-soft); }
 .ob-top .ob-top-update:is(:hover, [aria-expanded="true"]) { background: var(--ob-hover); color: var(--ob-accent); }
+.ob-top .ob-chrome-btn.is-downloading,
+.ob-top-side .ob-chrome-btn.is-downloading { position: relative; color: var(--ob-accent); background: transparent; }
+.ob-top .ob-chrome-btn.has-failed,
+.ob-top-side .ob-chrome-btn.has-failed { color: var(--ob-danger, #e5484d); }
+.ob-top .ob-chrome-btn.is-done svg,
+.ob-top-side .ob-chrome-btn.is-done svg { color: var(--ob-downloaded, var(--ob-accent)); }
 .ob-top-sep { width: 1px; height: 20px; margin-inline: 6px; background: var(--ob-border-strong); }
 .ob-top-space { width: 20px; }
 .no-search .ob-search { display: none; }
@@ -306,3 +322,14 @@ html:not([data-ob-top]) .main-topBar-topbarContentRight > div:not([class*="main-
 /* Top bar joined to the panels: the same surface runs up to the window edge */
 html[data-ob-isl-top="true"] .Root__globalNav { isolation: isolate; }
 html[data-ob-isl-top="true"] .Root__globalNav::before { content: ""; position: absolute; z-index: -1; inset: min(var(--isl-outer, 8px), 6px) var(--isl-outer, 8px) 0; border: 1px solid var(--ob-border); border-width: var(--isl-t-w, 1px); border-radius: var(--isl-t-r, var(--ob-r-panel)); background: var(--ob-surface-1); pointer-events: none; }
+
+/* see layer.ts: an open menu or panel must hear every click on the bar */
+html[data-ob-layer] .Root__globalNav, html[data-ob-layer] .Root__globalNav * { -webkit-app-region: no-drag !important; }
+
+/* download percentage sliding out to the left (topbar.ts paintPercent): absolute, so the icon and its neighbours stay put */
+.Root__globalNav .ob-chrome-btn[data-peek] { overflow: visible; }
+.ob-dl-pct { position: absolute; top: 0; bottom: 0; right: calc(100% - 6px); display: flex; align-items: center; padding: 0 10px 0 12px; border-radius: 999px 0 0 999px; background: var(--ob-surface-2); color: var(--ob-accent); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 5.5ch; justify-content: flex-end; box-sizing: content-box; pointer-events: none; -webkit-app-region: no-drag; opacity: 0; clip-path: inset(0 0 0 100%); transition: clip-path 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease; }
+.Root__globalNav .ob-chrome-btn.is-peek { background: var(--ob-surface-2); border-radius: 0 999px 999px 0; }
+.is-peek > .ob-dl-pct { opacity: 1; clip-path: inset(0); pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .ob-dl-pct { transition: none; } }
+html[data-ob-motion="off"] .ob-dl-pct { transition: none; }

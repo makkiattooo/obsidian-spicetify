@@ -10,7 +10,7 @@ import { icon } from "../icons/index.ts";
 import type { IconName } from "../icons/map.ts";
 import { t } from "../i18n/index.ts";
 import type { Preset } from "../state/config.ts";
-import { Layer, topLayer, type LayerOptions } from "./layer.ts";
+import { Layer, layerOf, type LayerOptions } from "./layer.ts";
 
 export function Button(label: string, onClick: () => void, opts: { variant?: "default" | "primary" | "danger" | "ghost"; iconName?: IconName; disabled?: boolean; title?: string } = {}): HTMLButtonElement {
   const cls = ["ob-btn", opts.variant && opts.variant !== "default" ? `is-${opts.variant}` : ""].filter(Boolean).join(" ");
@@ -59,6 +59,8 @@ export interface MenuItem {
   /** Second, quieter line. */
   hint?: string;
   shortcut?: string;
+  /** Registered action this entry performs: its current shortcut is shown and works while the menu is open. */
+  action?: string;
   image?: string;
   danger?: boolean;
   active?: boolean;
@@ -72,12 +74,33 @@ export interface MenuItem {
 
 export const menuLine: MenuItem = { label: "", separator: true };
 
+/** The shortcut registry, as far as menus need it: what to show and which key press means which action. */
+export interface MenuKeys { hint: (ref: string) => string; matches: (ref: string, e: KeyboardEvent) => boolean }
+let keys: MenuKeys = { hint: () => "", matches: () => false };
+export function setMenuKeys(k: MenuKeys): void { keys = k; }
+
+let wanted = "";
+/** Runs a row's menu entry without showing the menu, so a shortcut and the menu can never do different things. */
+export function performMenuAction(ref: string, row: HTMLElement): void {
+  wanted = ref;
+  try { row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); } finally { wanted = ""; }
+}
+
 /** Context menu at the pointer (or at the focused element when it was opened from the keyboard). */
 export function openContextMenu(ev: MouseEvent, items: MenuItem[]): () => void {
   const target = (ev.target as HTMLElement | null) ?? document.body;
   const r = target.getBoundingClientRect?.();
   const byKeyboard = ev.clientX === 0 && ev.clientY === 0 && r;
   const point = byKeyboard ? { x: r.left + 12, y: r.bottom } : { x: ev.clientX, y: ev.clientY };
+  if (wanted) {
+    const it = items.find((i) => i.action === wanted && !i.disabled);
+    wanted = "";
+    if (!it) return () => {};
+    if (!it.children) { it.onSelect?.(); return () => {}; }
+    let layer: Layer | null = null;
+    void Promise.resolve(typeof it.children === "function" ? it.children() : it.children).then((list) => { layer = openMenu(list, { anchor: target, point, label: it.label }); });
+    return () => layer?.close();
+  }
   return openMenu(items, { anchor: target, point }).close;
 }
 
@@ -87,6 +110,9 @@ export function openPopoverMenu(anchor: HTMLElement, items: MenuItem[], align: "
 
 /** Menu with any number of levels. Arrow keys, Home/End, first letters, Right/Left for submenus; closing gives the focus back. */
 export function openMenu(items: MenuItem[], opts: LayerOptions & { label?: string }): Layer {
+  // the button that opened a menu closes it again; every top bar, dock and page button gets this from here
+  const already = opts.anchor && !opts.point && !opts.parent ? layerOf(opts.anchor) : undefined;
+  if (already) { already.close(); return already; }
   const menu = h("div", { class: `ob-menu${items.some((i) => i.wide) ? " is-wide" : ""}`, role: "menu", "aria-label": opts.label });
   const rows: { el: HTMLButtonElement; it: MenuItem }[] = [];
   let sub: Layer | null = null, wait: ReturnType<typeof setTimeout> | undefined;
@@ -122,7 +148,7 @@ export function openMenu(items: MenuItem[], opts: LayerOptions & { label?: strin
     },
       it.image ? h("img", { class: "ob-menu-img", src: it.image, alt: "", decoding: "async" }) : it.iconName ? icon(it.iconName, { size: 16 }) : null,
       lbl,
-      it.shortcut ? h("span", { class: "ob-kbd" }, it.shortcut) : null,
+      it.shortcut || (it.action && keys.hint(it.action)) ? h("span", { class: "ob-kbd" }, it.shortcut || keys.hint(it.action!)) : null,
       it.children ? icon("chevronRight", { size: 16 }) : it.active ? icon("check", { size: 16 }) : null);
     const row = { el, it };
     // The pointer needs a moment to cross to an open submenu; only resting on another row changes it.
@@ -144,6 +170,8 @@ export function openMenu(items: MenuItem[], opts: LayerOptions & { label?: strin
     if (e.key === "ArrowRight" && cur?.it.children) { void openSub(cur, true); return done(); }
     if (e.key === "ArrowLeft" && opts.parent) { layer.close(); return done(); }
     if (e.key === "Tab") { root(layer).close(); return true; }
+    const bound = rows.find((r) => r.it.action && !r.it.disabled && keys.matches(r.it.action, e));
+    if (bound) { done(); bound.el.click(); return true; }
     if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const k = e.key.toLocaleLowerCase(), on = rows.filter((r) => !r.it.disabled), i = at();
       const hit = on.slice(i + 1).concat(on.slice(0, i + 1)).find((r) => r.it.label.trim().toLocaleLowerCase().startsWith(k));
@@ -158,7 +186,8 @@ export function openMenu(items: MenuItem[], opts: LayerOptions & { label?: strin
 
 /** Anchored panel for richer content than a menu (devices, playlists, notifications). Same dismissal rules as a menu. */
 export function openPanel(anchor: HTMLElement, body: HTMLElement, opts: { label: string; width?: number; maxHeight?: number; point?: { x: number; y: number }; onClose?: () => void }): () => void {
-  if (anchor.getAttribute("aria-expanded") === "true") { stackFor(anchor)?.close(); return () => {}; }
+  const already = opts.point ? undefined : layerOf(anchor);
+  if (already) { already.close(); return () => {}; }
   const panel = h("div", { class: "ob-panel", role: "dialog", "aria-label": opts.label, tabindex: "-1", style: `width:min(${opts.width ?? 340}px, calc(100vw - 16px))` }, body);
   const r = anchor.getBoundingClientRect(), vh = window.innerHeight || 800;
   const onKey = (e: KeyboardEvent): boolean | void => {
@@ -177,7 +206,6 @@ export function openPanel(anchor: HTMLElement, body: HTMLElement, opts: { label:
   (panel.querySelector<HTMLElement>("[data-autofocus], [data-nav]:not([disabled])") ?? panel).focus?.();
   return layer.close;
 }
-const stackFor = (anchor: HTMLElement): Layer | undefined => { const l = topLayer(); for (let x = l; x; x = x.parent) if (x.opts.anchor === anchor) return x; return undefined; };
 
 /** Custom accessible Obsidian Dropdown (replaces native browser <select>). */
 export function Select<T extends string>(value: T, options: readonly [T, string][], label: string, onChange: (v: T) => void): HTMLElement {
@@ -192,7 +220,6 @@ export function Select<T extends string>(value: T, options: readonly [T, string]
   }, lblEl, icon("expand", { size: 16 }));
 
   btn.addEventListener("click", () => {
-    if (btn.getAttribute("aria-expanded") === "true") { stackFor(btn)?.close(); return; }
     openPopoverMenu(
       btn,
       options.map(([v, text]) => ({
@@ -353,7 +380,6 @@ export function FontSelect(currentLabel: string, currentFamily: string, groups: 
   if (currentFamily) lblEl.style.setProperty("font-family", currentFamily, "important");
   const btn = h("button", { type: "button", class: "ob-dropdown-trigger", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": label }, lblEl, icon("expand", { size: 16 }));
   btn.addEventListener("click", () => {
-    if (btn.getAttribute("aria-expanded") === "true") { stackFor(btn)?.close(); return; }
     onOpen?.();
     const items: MenuItem[] = [];
     for (const g of groups) {

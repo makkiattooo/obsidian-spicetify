@@ -82,7 +82,22 @@ export function resolveCollisions(items: ModuleInstance[], anchorId: string, col
   return next;
 }
 
-/** Compacts modules upward without creating overlaps. */
+/** Whether a module may take this place without touching another one. */
+export function placementFree(items: readonly ModuleInstance[], id: string, rect: GridRect): boolean {
+  return !items.some((m) => m.id !== id && !m.hidden && collides(rect, m));
+}
+
+/** For a module that grew where it is: only it moves, to the first free row at or below its own. */
+export function settleModule(items: ModuleInstance[], id: string): ModuleInstance[] {
+  return items.map((m) => {
+    if (m.id !== id) return m;
+    let y = m.y;
+    while (!placementFree(items, id, { ...m, y })) y++;
+    return { ...m, y };
+  });
+}
+
+/** "Tidy up", only on the user's request: compacts modules upward without creating overlaps. */
 export function compactLayout(items: ModuleInstance[], cols = 12): ModuleInstance[] {
   const sorted = [...items].map((m) => ({ ...m })).sort((a, b) => a.y - b.y || a.x - b.x);
   const placed: ModuleInstance[] = [];
@@ -114,11 +129,11 @@ export function projectLayoutForColumns(items: readonly ModuleInstance[], target
   const scale = targetCols / baseCols;
   const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
   if (targetCols > 4) {
-    // Both edges are rounded, not the width: neighbours keep touching and a full row stays full.
-    return compactLayout(sorted.map((m) => {
+    // Both edges are rounded, not the width: neighbours keep touching and a full row stays full. Rows stay where the user put them.
+    return resolveCollisions(sorted.map((m) => {
       const x = Math.min(targetCols - 1, Math.round(m.x * scale));
       return { ...m, x, w: Math.max(1, Math.min(targetCols, Math.round((m.x + m.w) * scale)) - x) };
-    }), targetCols);
+    }), "", targetCols);
   }
   // Narrow: cards take the full width or half of it and flow row by row; a card left alone in its row fills it.
   const half = targetCols <= 2 ? targetCols : targetCols / 2;
@@ -225,7 +240,7 @@ export function validateAndMigrateLayout(
     name: typeof obj.name === "string" && obj.name.trim() ? obj.name.trim().slice(0, 64) : "Custom Layout",
     presetId: typeof obj.presetId === "string" ? (obj.presetId as DashboardLayout["presetId"]) : "custom",
     locked: !!obj.locked,
-    autoCompact: obj.autoCompact !== false,
+    autoCompact: false, // never pack on our own: a saved "true" was only ever the old default
     columns: cols,
     modules: resolveCollisions(modules, "", cols),
     updatedAt: typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt) ? obj.updatedAt : Date.now(),

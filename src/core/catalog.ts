@@ -8,6 +8,7 @@ import type { VideoService } from "../playback/video.ts";
 import type { LayoutEngine } from "../layout/engine.ts";
 import type { SleepTimer } from "../playback/sleepTimer.ts";
 import type { FocusMode } from "../playback/focusMode.ts";
+import { performMenuAction } from "../components/ui.ts";
 import { BUILTIN_PRESETS, CINE_PRESETS, CINE_SCENES, OLD_CINE, switchScene, type CineScene, DOCK_PRESETS, ENUMS, applyProfile, type Config } from "../state/config.ts";
 import { ISLAND_MODES, islandMode } from "../state/studio.ts";
 import { BUILTIN_DASHBOARD_PRESETS } from "../dashboard/presets.ts";
@@ -25,6 +26,7 @@ export interface Host {
   shufflePreview: () => void;
   playlistIntel: () => void;
   addToPlaylist: (from?: HTMLElement) => void;
+  artist: (from?: HTMLElement) => void;
   details: (from?: HTMLElement) => void;
   home: { edit: () => void; preset: (id: string) => void; layout: (id: string) => void; add: (type: string) => void; types: () => string[] };
   open: { account: (from?: HTMLElement) => void; notifications: (from?: HTMLElement) => void; friends: (from?: HTMLElement) => void; downloads: (from?: HTMLElement) => void; studio: () => void; spotify: (section?: string) => void; profiles: (from?: HTMLElement) => void };
@@ -42,6 +44,8 @@ export function registerCatalog(reg: ActionRegistry, h: Host): void {
   const { platform: p, store, video, layout } = h;
   const cfg = () => store.get(), up = (x: Partial<Config>) => { store.update(x); };
   const track = () => p.snapshot().track;
+  const row = () => document.activeElement?.closest<HTMLElement>(TRACK_ROW) ?? null;
+  const onTrack = (name: string, icon: IconName, keys: string): Action => ({ ...a(`track.${name}`, "library", icon, () => { const r = row(); if (r) performMenuAction(`track.${name}`, r); }, { keys: [keys] }), context: "track", available: () => !!row() });
   const go = (uri?: string) => { const path = uri ? p.uriToPath(uri) : null; if (path) p.navigate(path); };
   const vol = (d: number) => p.setVolume(Math.max(0, Math.min(1, p.snapshot().volume + d)));
   const seek = (ms: number) => p.seek(Math.max(0, Math.min(p.duration(), p.progress() + ms)));
@@ -75,7 +79,15 @@ export function registerCatalog(reg: ActionRegistry, h: Host): void {
     a("player.connect", "player", "connect", (_, f) => h.devices(f)),
     a("player.share", "player", "share", () => { const u = track()?.uri.split(":"); if (u) navigator.clipboard.writeText(`https://open.spotify.com/${u[1]}/${u[2]}`).then(() => p.notify(t("menu.copied")), () => p.notify(t("menu.copyFailed"), true)); }, { available: () => !!track() && !track()!.isLocal }),
     a("player.album", "player", "album", () => go(track()?.albumUri), { available: () => !!track()?.albumUri }),
-    a("player.artist", "player", "artist", () => go(track()?.artists[0]?.uri), { available: () => !!track()?.artists[0]?.uri }),
+    a("player.artist", "player", "artist", (_, f) => h.artist(f), { available: () => !!track()?.artists.some((x) => x.uri) }),
+    onTrack("playlists", "add", "P"),
+    onTrack("like", "favorite", "L"),
+    onTrack("queue", "queue", "Q"),
+    onTrack("radio", "radio", "R"),
+    onTrack("album", "album", "A"),
+    onTrack("artist", "artist", "Alt+A"),
+    onTrack("share", "share", "S"),
+    onTrack("remove", "delete", "Delete"),
     a("dock.preset", "player", "dock", (v) => up({ ...(DOCK_PRESETS[v] ?? cfg().dockCustomPresets[v]) }), { values: () => [...Object.keys(DOCK_PRESETS).map((n) => ({ value: n, label: t(`dock.preset.${n}`) })), ...Object.keys(cfg().dockCustomPresets).map((n) => ({ value: n, label: n }))] }),
     a("dock.toggle", "player", "dock", () => up({ dockEnabled: !cfg().dockEnabled }), { on: () => cfg().dockEnabled }),
 
@@ -138,6 +150,9 @@ export function registerCatalog(reg: ActionRegistry, h: Host): void {
   macros();
   store.events.on("change", ({ keys }) => { if (keys.includes("macros")) macros(); });
 }
+
+/** A row that stands for a track and has a context menu. */
+export const TRACK_ROW = ".ob-tl [data-i], .ob-queue-row";
 
 /** Actions behind the player's modules and the buttons of the top bar. */
 export const MODULE_ACTION: Record<string, string> = {

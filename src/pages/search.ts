@@ -9,7 +9,8 @@ import { SEARCH_SECTIONS, TRACK_COLUMNS, type SearchSection } from "../state/con
 import { SEARCH_KINDS, SEARCH_PAGE, searchAll, searchKind, type SearchAnswer, type SearchKind } from "./find.ts";
 import { DEFAULT_SORT, type Row, type Stats } from "./model.ts";
 import { TrackList, type ListOptions } from "./list.ts";
-import { openRowMenu, setSaved } from "./actions.ts";
+import { membership } from "../playlists/membership.ts";
+import { openRowMenu, pickPlaylist, setSaved } from "./actions.ts";
 import { card, cardGrid, section } from "./cards.ts";
 import type { PageContext, Target } from "./view.ts";
 
@@ -21,9 +22,10 @@ export function mountSearch(ctx: PageContext): (t: Target) => boolean {
   let rows: Row[] = [], cards: SpotifyEntity[] = [], total = 0, next = 0, busy = false;
   const likes = new Map<string, boolean>();
   const context = () => `spotify:search:${encodeURIComponent(q)}`;
-  const columns = Object.fromEntries(TRACK_COLUMNS.map((k) => [k, ["index", "cover", "artist", "album", "duration"].includes(k)])) as ListOptions["columns"];
+  const columns = Object.fromEntries(TRACK_COLUMNS.map((k) => [k, ["index", "cover", "album", "lists", "duration"].includes(k)])) as ListOptions["columns"];
   const opts = (): ListOptions => ({ layout: "classic", density: store.get().listDensity, album: false, reorder: false, columns });
   const list = new TrackList(root, opts(), {
+    membership: membership(platform), onLists: (rows, anchor) => pickPlaylist(anchor, ctx, rows.map((r) => r.uri)),
     stats: () => stats, liked: (u) => likes.get(u) ?? null, sort: () => DEFAULT_SORT, onSort: () => {},
     playing: () => { const s = platform.snapshot(); return s.track ? { uri: s.track.uri, paused: s.isPaused } : null; },
     onPlay: (r) => {

@@ -16,6 +16,10 @@ import { openDevicePanel } from "./playback/devices.ts";
 import { Topbar } from "./navigation/topbar.ts";
 import { openAccountMenu, openFriends, openNotifications, type PeopleDeps } from "./navigation/account.ts";
 import { pickPlaylist } from "./pages/actions.ts";
+import { artistItem } from "./components/trackExtras.ts";
+import { openPopoverMenu, setMenuKeys } from "./components/ui.ts";
+import { chordOf } from "./core/actions.ts";
+import { TRACK_ROW } from "./core/catalog.ts";
 import { openDetails } from "./playback/details.ts";
 import { mountDownloads } from "./downloads/view.ts";
 import { openProfiles } from "./settings/studio.ts";
@@ -233,6 +237,7 @@ export class ObsidianApp {
     else if (route === "/") on.add("home");
     else if (route.startsWith("/search")) on.add("search");
     else if (/^\/(playlist|album|artist|collection)\//.test(route)) on.add("page");
+    if (at?.closest(TRACK_ROW)) on.add("track");
     return on;
   }
 
@@ -241,6 +246,7 @@ export class ObsidianApp {
     const people: PeopleDeps = { platform: this.platform, store: this.store, client: this.client, registry: this.actions, keys: this.keys, onSeen: () => this.topbar.setNews(false) };
     const track = () => this.platform.snapshot().track;
     setShortcutSource((ref) => this.keys.hint(ref));
+    setMenuKeys({ hint: (ref) => this.keys.hint(ref), matches: (ref, e) => { const c = chordOf(e); return !!c && this.keys.bindings().some((b) => b.ref === ref && b.seq === c); } });
     registerCatalog(this.actions, {
       platform: this.platform, store: this.store, video: this.video, layout: this.layout, timer: this.timer, focus: this.focus,
       workspace: (id, cat) => (cat ? this.openWorkspace(id, cat) : this.toggleWorkspace(id)), workspaceOpen: () => this.activeWs,
@@ -248,6 +254,13 @@ export class ObsidianApp {
       center: (tab) => this.center.openTab(tab), mini: () => { void this.mini.toggle(); }, devices: (f) => openDevicePanel(anchor(f), this.platform.devices),
       shufflePreview: () => openShufflePreviewModal(this.platform, this.store, this.history), playlistIntel: () => openPlaylistIntelligenceModal(this.platform, this.store, this.history),
       addToPlaylist: (f) => { const x = track(); if (x) pickPlaylist(anchor(f), { platform: this.platform, store: this.store }, [x.uri]); },
+      artist: (f) => {
+        const item = artistItem(this.platform, track()?.artists ?? []);
+        if (!item) return;
+        if (!item.children) { item.onSelect?.(); return; }
+        const at = anchor(f);
+        void Promise.resolve(typeof item.children === "function" ? item.children() : item.children).then((list) => openPopoverMenu(at, list, "left", true));
+      },
       details: (f) => { const x = track(); if (x) openDetails(anchor(f), { platform: this.platform, store: this.store, history: this.history, client: this.client, video: this.video }, x); },
       home: { edit: () => { this.closeWorkspace(); this.home.openEditor(); }, preset: (id) => this.home.applyPreset(id as never), layout: (id) => { this.store.update({ activeLayoutId: id }); }, add: (type) => this.home.addModule(type), types: () => this.home.moduleTypes() },
       open: {

@@ -228,7 +228,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
       { cat: "rules", wide: true, label: t("set.grp.rules"), render: () => rulesEditor({ get: () => deps.store.get(), save: u }) },
       { cat: "profiles", wide: true, label: t("set.sec.profiles"), render: () => profilesEditor(studio) },
       { cat: "islands", wide: true, label: t("set.grp.islands"), desc: t("isl.desc"), render: () => islandsEditor(studio) },
-      { cat: "topbar", wide: true, label: t("set.sec.topbar"), desc: t("top.desc"), render: () => topbarEditor(studio) },
+      { cat: "topbar", wide: true, label: t("set.sec.topbar"), render: () => topbarEditor(studio) },
       { cat: "header", wide: true, label: t("set.grp.header"), render: () => headerEditor(studio) },
       { cat: "library", wide: true, label: t("libc.title"), render: () => libraryEditor(studio) },
       { cat: "palette", label: t("pal.preview"), desc: t("pal.preview_desc"), render: () => Switch(c.palettePreview, t("pal.preview"), (v) => u({ palettePreview: v })) },

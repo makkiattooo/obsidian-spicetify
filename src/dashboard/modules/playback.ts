@@ -16,7 +16,7 @@ import { activeLineIndex, isInstrumental, markLines, ProgressClock } from "../..
 import type { LyricsResult } from "../../platform/spotify.ts";
 import type { Track } from "../../platform/track.ts";
 import { openEntityMenu } from "../../components/entityMenu.ts";
-import { artistNames, chosen, defineModule, flag, limitField, multiField, refreshPaused, selectField, whenVisible } from "./shared.ts";
+import { cap, artistNames, chosen, defineModule, flag, limitField, multiField, refreshPaused, selectField, whenVisible } from "./shared.ts";
 
 const BUTTONS: TransportKey[] = ["shuffle", "prev", "play", "next", "repeat"];
 
@@ -54,11 +54,12 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
       const title = h("h2", { className: "oh-hero-title oh-clamp2" });
       const artist = h("p", { className: "oh-hero-artist oh-trunc" });
       const album = h("p", { className: "oh-hero-album oh-trunc" });
+      const next = h("p", { className: "oh-hero-next oh-trunc" });
       const albumBtn = h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => {
         const path = p.uriToPath(p.snapshot().track?.albumUri ?? "");
         if (path) p.navigate(path);
       } }, icon("album", { size: 16 }), h("span", {}, t("home.action.openAlbum")));
-      const body = h("div", { className: "oh-hero-body" }, kicker, title, artist, album, c.showProgress === false ? null : progressBar(p, scope),
+      const body = h("div", { className: "oh-hero-body" }, kicker, title, artist, album, next, c.showProgress === false ? null : progressBar(p, scope),
         h("div", { className: "oh-hero-controls" },
           h("div", { className: "oh-hero-transport" }, ...transport(p, scope, ["shuffle", "prev", "play", "next", "repeat"], true)),
           h("span", { className: "oh-spacer" }),
@@ -66,6 +67,9 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
             h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => ctx.deps.openCinematic() }, icon("cinematic", { size: 16 }), h("span", {}, t("home.action.cinematic"))))));
       const show = swapper(root, [art, body], () => emptyBlock(t("home.mod.nothingPlaying"), "album"));
       trackMenu(ctx, root, () => p.snapshot().track);
+      const upNext = () => { const n = p.queue().model.next; setText(next, n ? `${t("home.mod.upNext")}: ${n.title} · ${artistNames(n)}` : ""); };
+      upNext();
+      scope.add(p.events.on("queue", upNext));
       onPlayer(p, scope, (snap) => {
         const tr = snap.track;
         const url = safeImageUrl(tr?.image);
@@ -153,14 +157,14 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
 
   defineModule({
     type: "queue", category: "playback", pattern: "tracks", name: "Queue", icon: "queue",
-    size: [5, 4, 3, 2, 12, 8], config: [flag("showRank"), flag("showDuration"), flag("showTotal"), limitField(3, 50)], defaults: { limit: 8, showRank: true, showDuration: true, showTotal: true }, deps: ["queue"],
+    size: [5, 4, 3, 2, 12, 8], config: [flag("showRank"), flag("showDuration"), flag("showTotal"), limitField(3, 50)], defaults: { limit: 0, showRank: true, showDuration: true, showTotal: true }, deps: ["queue"],
     render(ctx) {
       const scope = new Scope("mod:queue");
       const list = h("div", { className: "oh-list" });
       replace(ctx.container, list);
       const p = ctx.deps.platform;
       const draw = whenVisible(scope, () => {
-        const c = ctx.instance.config, next = p.queue().next, items = next.slice(0, Number(c.limit) || 8);
+        const c = ctx.instance.config, next = p.queue().next, items = next.slice(0, cap(ctx));
         const sum = c.showTotal !== false && next.length ? h("p", { className: "oh-muted", "data-key": "sum" }, `${tp("home.unit.tracks", next.length)} · ${fmtDuration(next.reduce((n, x) => n + x.durationMs, 0))}`) : null;
         const seen = new Map<string, number>();
         morph(list, items.length ? [...(sum ? [sum] : []), ...items.map((tr, i) => {
@@ -285,7 +289,7 @@ export const PLAYBACK_MODULES: ModuleDefinition[] = [
           ),
         );
 
-        const res = await ctx.deps.platform.lyrics(tr.uri, tr);
+        const res = await ctx.deps.platform.lyrics(tr.uri, tr).catch((e): LyricsResult => { console.warn("[Obsidian] lyrics failed", e); return { status: "error" } as LyricsResult; });
         if (my !== req) return;
         currentRes = res;
 

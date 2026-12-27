@@ -16,12 +16,16 @@ import { artistLine } from "../platform/track.ts";
 import { followProgress, type ProgressFollower } from "./progress.ts";
 import type { SleepTimer } from "../playback/sleepTimer.ts";
 import type { ConfigStore } from "../state/store.ts";
+import { openEntityMenu } from "../components/entityMenu.ts";
+import { membership } from "../playlists/membership.ts";
+import { pickPlaylist } from "../pages/actions.ts";
 import { menuLine, openContextMenu, openPopoverMenu, type MenuItem } from "../components/ui.ts";
 import type { IconName } from "../icons/map.ts";
 import { MODULE_ACTION } from "../core/catalog.ts";
 import type { ActionRegistry, KeyService } from "../core/actions.ts";
 import type { VideoService } from "./video.ts";
 import { openDevicePanel } from "./devices.ts";
+import { createShufflePill, type ShufflePill } from "./shuffleMenu.ts";
 
 export interface DockCallbacks {
   registry: ActionRegistry;
@@ -58,11 +62,11 @@ export class PlaybackDock {
   // Cached element refs (updated in place without rebuilding DOM)
   private artImg!: HTMLImageElement;
   private titleBtn!: HTMLButtonElement;
-  private artistBtn!: HTMLButtonElement;
+  private artistBtn!: HTMLElement;
+  private memberBtn!: HTMLButtonElement;
   private favBtn!: HTMLButtonElement;
   private favIcon!: SVGSVGElement;
-  private shuffleBtn!: HTMLButtonElement;
-  private shuffleIcon!: SVGSVGElement;
+  private shufflePill!: ShufflePill;
   private playBtn!: HTMLButtonElement;
   private playIcon!: SVGSVGElement;
   private repeatBtn!: HTMLButtonElement;
@@ -100,6 +104,7 @@ export class PlaybackDock {
       }
     }));
     for (const ev of ["song", "playpause", "state"] as const) this.scope.add(this.platform.events.on(ev, (s) => this.updateState(s)));
+    this.scope.add(this.platform.events.on("shuffle", () => this.syncShuffleIcon()));
     this.scope.add(this.timer.events.on("change", () => this.paintTimer()));
     // Spotify may rebuild its playback bar at any time (reconnects, account changes); an identity check is enough to notice.
     this.scope.interval(() => { if (this.store.get().dockEnabled && !this.root?.isConnected) this.syncMount(); }, 1000);
@@ -121,13 +126,13 @@ export class PlaybackDock {
     const host = q("nowPlayingBar");
     if (!host) return;
     if (this.root) this.unmount(); // detached together with Spotify's old bar
+    this.viewScope = this.scope.child("playback-dock-view");
     this.build();
     this.wrap = h("div", { class: "ob-dock-host" }, this.root!);
     host.append(this.wrap);
     this.setNativeBarInert(host, true);
     this.updateState(this.platform.snapshot());
     this.paintTimer();
-    this.viewScope = this.scope.child("playback-dock-view");
     if (typeof ResizeObserver !== "undefined") {
       let width = 0;
       const ro = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== width) { width = w; this.fit(); } });
@@ -180,11 +185,7 @@ export class PlaybackDock {
       const path = uri ? this.platform.uriToPath(uri) : null;
       if (path) this.platform.navigate(path);
     } }, t("no_track_playing"));
-    this.artistBtn = h("button", { type: "button", class: "ob-dock-artist", onClick: () => {
-      const uri = this.lastSnap?.track?.artists[0]?.uri;
-      const path = uri ? this.platform.uriToPath(uri) : null;
-      if (path) this.platform.navigate(path);
-    } });
+    this.artistBtn = h("div", { class: "ob-dock-artist" });
     // Shown only while another device is playing: this window then acts as a remote control for it.
     this.deviceEl = h("button", { type: "button", class: "ob-dock-device", hidden: true, onClick: () => openDevicePanel(this.deviceEl, this.platform.devices) }, icon("connect", { size: 16 }), h("span", null, ""));
     const meta = h("div", { class: "ob-dock-meta" }, this.titleBtn, this.artistBtn, this.deviceEl);
@@ -195,12 +196,13 @@ export class PlaybackDock {
       this.platform.toggleHeart();
     } }, this.favIcon);
 
-    // 4-8. Transport controls: Shuffle | Prev | Play/Pause | Next | Repeat
-    this.shuffleIcon = icon("shuffle", { size: 20 });
-    this.shuffleBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_shuffle"), "aria-label": t("dock_shuffle"), onClick: () => {
-      if (this.store.get().shuffleMode !== "native") this.run("shuffle.preview", this.shuffleBtn);
-      else this.platform.toggleShuffle();
-    } }, this.shuffleIcon);
+    // 4-8. Transport controls: Shuffle (inline horizontal capsule) | Prev | Play/Pause | Next | Repeat
+    this.shufflePill = createShufflePill({
+      platform: this.platform,
+      scope: this.viewScope!,
+      iconSize: 20,
+      className: "ob-dock-shuffle",
+    });
 
     const prevBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_prev"), "aria-label": t("dock_prev"), onClick: () => this.platform.prev() }, icon("prev", { size: 24, fill: true }));
 
@@ -256,7 +258,10 @@ export class PlaybackDock {
     this.timerBadge = h("button", { type: "button", class: "ob-dock-timer-badge", style: "display:none", title: t("sleep_title"), onClick: () => this.cb.openSleepSettings() }, icon("timer", { size: 16 }), h("span", null, ""));
     const connectBtn = this.connectBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_connect"), "aria-label": t("dock_connect"), "aria-haspopup": "dialog", "aria-expanded": "false", onClick: () => openDevicePanel(connectBtn, this.platform.devices) }, icon("connect", { size: 20 }));
     const more = this.overflowBtn = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: t("dock_overflow"), "aria-label": t("dock_overflow"), "aria-haspopup": "menu", "aria-expanded": "false", onClick: () => openPopoverMenu(more, this.moreItems(), "right", this.store.get().dockExtra.position === "bottom") }, icon("more", { size: 20 }));
-    this.mods = new Map<string, HTMLElement>([["cover", artBtn], ["info", meta], ["like", this.favBtn], ["shuffle", this.shuffleBtn], ["prev", prevBtn], ["play", this.playBtn], ["next", nextBtn], ["repeat", this.repeatBtn], ["volume", volGroup], ["sleep", this.timerBadge], ["connect", connectBtn], ["more", more]]);
+    this.memberBtn = membership(this.platform).button("", "ob-icon-btn ob-dock-btn", (el) => this.pickCurrent(el));
+    const likeGroup = h("div", { class: "ob-dock-like" }, this.favBtn, this.memberBtn);
+    meta.addEventListener("contextmenu", (e) => { const tr = this.lastSnap?.track; if (!tr) return; e.preventDefault(); e.stopPropagation(); openEntityMenu({ platform: this.platform, store: this.store }, tr.uri, e, tr); });
+    this.mods = new Map<string, HTMLElement>([["cover", artBtn], ["info", meta], ["like", likeGroup], ["shuffle", this.shufflePill.el], ["prev", prevBtn], ["play", this.playBtn], ["next", nextBtn], ["repeat", this.repeatBtn], ["volume", volGroup], ["sleep", this.timerBadge], ["connect", connectBtn], ["more", more]]);
     this.zones = { left: h("div", { class: "ob-dock-track" }), center: h("div", { class: "ob-dock-transport" }), right: h("div", { class: "ob-dock-utils" }) };
     this.root = h("section", { class: "ob-dock", role: "region", "aria-label": t("cat_dock") }, this.zones.left, this.zones.center, timeline, this.zones.right);
     this.arrange();
@@ -270,6 +275,11 @@ export class PlaybackDock {
     if (have) return have;
     const own = id.startsWith("do:"), ref = own ? id.slice(3) : MODULE_ACTION[id];
     if (!ref || !this.cb.registry.has(ref)) return null;
+    if (id === "add") {
+      const add = membership(this.platform).button("", "ob-icon-btn ob-dock-btn", (el) => this.pickCurrent(el));
+      this.mods.set(id, add);
+      return add;
+    }
     const label = own ? this.cb.registry.label(ref) : t(`dock.item.${id}`);
     const b = h("button", { type: "button", class: "ob-icon-btn ob-dock-btn", title: label, "aria-label": label, "data-action": ref, onClick: () => this.run(ref, b) }, icon(own ? this.cb.registry.get(ref)!.icon : ICONS[id] ?? "more", { size: 20 }), h("span", { class: "ob-dock-lbl" }, label));
     this.mods.set(id, b);
@@ -289,6 +299,9 @@ export class PlaybackDock {
     fill(this.zones.right, [...sl.right, ...([...sl.left, ...sl.center, ...sl.right].includes("more") ? [] : ["more"])]);
     this.elapsedEl.hidden = this.totalBtn.hidden = !x.time;
     this.root.classList.toggle("has-labels", x.labels);
+    // one plus is enough: with its own module in the layout, the one beside the heart goes
+    this.memberBtn.hidden = [...sl.left, ...sl.center, ...sl.right].includes("add");
+    this.syncMember();
     this.syncHeart();
     this.paintVideo();
     this.paintTimer();
@@ -369,6 +382,29 @@ export class PlaybackDock {
     if (was !== hide) this.fit();
   }
 
+  private pickCurrent(anchor: HTMLElement): void {
+    const tr = this.lastSnap?.track;
+    if (tr) pickPlaylist(anchor, { platform: this.platform, store: this.store }, [tr.uri]);
+  }
+
+  private syncMember(): void {
+    const uri = this.lastSnap?.track?.uri ?? "", ok = /^spotify:(track|episode):/.test(uri);
+    for (const el of [this.memberBtn, this.mods.get("add")]) {
+      if (!el) continue;
+      if (ok) membership(this.platform).retarget(el, uri);
+      el.classList.toggle("is-void", !ok);
+    }
+  }
+
+  /** Every artist is its own link. */
+  private paintArtists(tr: PlayerSnapshot["track"]): void {
+    const sig = tr ? tr.artists.map((a) => `${a.uri}|${a.name}`).join(",") || "?" : "";
+    if (this.artistBtn.getAttribute("data-sig") === sig) return;
+    this.artistBtn.setAttribute("data-sig", sig);
+    const go = (uri: string) => { const path = this.platform.uriToPath(uri); if (path) this.platform.navigate(path); };
+    this.artistBtn.replaceChildren(...(!tr ? [] : !tr.artists.length ? [t("unknown_artist")] : tr.artists.flatMap((a, i) => [i ? ", " : "", a.uri ? h("button", { type: "button", class: "ob-dock-artist-link", onClick: () => go(a.uri!) }, a.name) : a.name])));
+  }
+
   private syncHeart(): void {
     const heart = this.lastSnap?.heart ?? null;
     this.favBtn.hidden = heart === null;
@@ -399,14 +435,8 @@ export class PlaybackDock {
   }
 
   private syncShuffleIcon(): void {
-    const smart = this.store.get().shuffleMode !== "native";
-    const active = smart || !!this.lastSnap?.shuffle;
-    setIcon(this.shuffleIcon, smart ? "smartShuffle" : "shuffle", active);
-    this.shuffleBtn.classList.toggle("is-active", active);
-    this.shuffleBtn.title = smart ? `${t("dock_smart_shuffle")}: ${t(`shuffle_mode_${this.store.get().shuffleMode}`)}` : t("dock_shuffle");
-    setAttr(this.shuffleBtn, "aria-label", this.shuffleBtn.title);
-    if (smart) this.shuffleBtn.removeAttribute("aria-pressed"); // opens the preview, is not a switch
-    else setAttr(this.shuffleBtn, "aria-pressed", String(active));
+    const mode = this.lastSnap?.shuffleMode ?? this.platform.snapshot().shuffleMode;
+    this.shufflePill?.sync(mode);
   }
 
   updateState(s: PlayerSnapshot): void {
@@ -418,12 +448,12 @@ export class PlaybackDock {
     this.paintVideo();
     if (tr) {
       setText(this.titleBtn, tr.title || t("unknown_track"));
-      setText(this.artistBtn, artistLine(tr) || t("unknown_artist"));
       setAttr(this.titleBtn, "title", `${tr.title} — ${artistLine(tr)}`);
     } else {
       setText(this.titleBtn, t("no_track_playing"));
-      setText(this.artistBtn, "");
     }
+    this.paintArtists(tr);
+    this.syncMember();
 
     this.durationMs = this.platform.duration() || tr?.durationMs || 0; // same stream length the native bar shows (catalogue length can differ by seconds)
 

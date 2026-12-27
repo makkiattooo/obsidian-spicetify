@@ -3,52 +3,114 @@ import { h, replace, setAttr, setText } from "../core/dom.ts";
 import { formatDuration, formatNumber } from "../core/format.ts";
 import { icon, setIcon } from "../icons/index.ts";
 import { locale, t, tp } from "../i18n/index.ts";
-import { Button, IconButton, Segmented, Select, Switch, confirmDialog, openPanel, openPopoverMenu, type MenuItem } from "../components/ui.ts";
+import { Button, IconButton, Segmented, Switch, confirmDialog, menuLine, openPanel, openPopoverMenu, type MenuItem } from "../components/ui.ts";
 import { entityMenuItems } from "../components/entityMenu.ts";
 import { TRACK_COLUMNS, type Config, type ListKind, type ListLayout, type TrackColumn } from "../state/config.ts";
 import { LIKED, loadCollection, type Collection } from "./source.ts";
 import { DEFAULT_SORT, FLAGS, duplicateIndexes, NO_FILTER, filterRows, fold, isFiltered, sortRows, startsDesc, summarize, type Filter, type Flag, type Row, type Sort, type SortKey, type Stats } from "./model.ts";
 import { TrackList, type ListOptions } from "./list.ts";
-import { change, editDetails, openRowMenu, setSaved } from "./actions.ts";
+import { membership } from "../playlists/membership.ts";
+import { openPeople, playlistMembers, roleOf, type Members } from "../playlists/editor.ts";
+import { platformService } from "../platform/services.ts";
+import { change, editDetails, openRowMenu, pickPlaylist, setSaved } from "./actions.ts";
 import { expandable, pageLink } from "./cards.ts";
 import { downloadButton } from "../downloads/view.ts";
+import { createShufflePill } from "../playback/shuffleMenu.ts";
+import type { NativeShuffleMode } from "../platform/spotify.ts";
 import type { PageContext } from "./view.ts";
 
-/** How each page was last sorted, until Spotify is closed. */
-const lastSort = new Map<string, Sort>();
 const P = (): any => (globalThis as any).Spicetify?.Platform;
 const LAYOUT_ICON = { classic: "list", compact: "sort", detailed: "queue", gallery: "grid", analytics: "stats" } as const;
+const LAYOUTS = Object.keys(LAYOUT_ICON) as ListLayout[];
+const STATE_KEY = "obsidian:playlist-state";
+const MAX_SAVED_STATES = 100;
+
+interface SavedPlaylistState {
+  sort?: Sort;
+  flags?: Flag[];
+  artists?: string[];
+  layout?: ListLayout;
+}
+
+function readAllStates(): Record<string, SavedPlaylistState> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STATE_KEY) ?? "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch { return {}; }
+}
+
+function loadPlaylistState(uri: string): SavedPlaylistState {
+  return readAllStates()[uri] ?? {};
+}
+
+function savePlaylistState(uri: string, next: SavedPlaylistState): void {
+  try {
+    const all = readAllStates();
+    delete all[uri];
+    const empty = !next.sort && !next.flags?.length && !next.artists?.length && !next.layout;
+    if (!empty) all[uri] = next;
+    const keys = Object.keys(all);
+    while (keys.length > MAX_SAVED_STATES) delete all[keys.shift()!];
+    localStorage.setItem(STATE_KEY, JSON.stringify(all));
+  } catch { /* storage full */ }
+}
+
 /** Columns a page of this kind can fill; the others would only show dashes. */
 const columnsOf = (k: ListKind): TrackColumn[] => TRACK_COLUMNS.filter((c) => (k === "album" ? !["album", "added", "addedBy", "year"].includes(c) : c !== "playcount" && !(k === "liked" && ["addedBy", "like"].includes(c))));
 
 export function mountCollection(ctx: PageContext): void {
-  const { platform, store, history, scope, root, uri } = ctx;
+  const { platform, store, history, scope, root, uri, client } = ctx;
   const kind: ListKind = uri === LIKED ? "liked" : uri.startsWith("spotify:album:") ? "album" : "playlist";
+  const saved = loadPlaylistState(uri);
   let data: Collection | null = null;
   let stats: Stats = new Map();
-  let filter: Filter = { ...NO_FILTER };
-  let sort: Sort = lastSort.get(uri) ?? DEFAULT_SORT;
+  let filter: Filter = {
+    text: "",
+    flags: Array.isArray(saved.flags) ? saved.flags.filter((f): f is Flag => (FLAGS as readonly string[]).includes(f)) : [],
+    artists: Array.isArray(saved.artists) ? saved.artists.filter((a) => typeof a === "string") : [],
+  };
+  let sort: Sort = saved.sort && typeof saved.sort.key === "string" ? { key: saved.sort.key, desc: !!saved.sort.desc } : DEFAULT_SORT;
+  let pageLayout: ListLayout | null = saved.layout && LAYOUTS.includes(saved.layout) ? saved.layout : null;
   let shown: Row[] = [];
+  let searchOpen = false;
   const likes = new Map<string, boolean>();
   const liked = (u: string): boolean | null => (kind === "liked" ? true : /^spotify:(local|episode):/.test(u) ? null : likes.get(u) ?? null);
   const cfg = (): Config => store.get();
-  const layout = (): ListLayout => cfg().listLayouts[kind];
+  const layout = (): ListLayout => pageLayout ?? cfg().listLayouts[kind];
+  const activeFilterCount = (): number => filter.flags.length + filter.artists.length;
+
+  function persistState(): void {
+    savePlaylistState(uri, {
+      sort: sort.key === DEFAULT_SORT.key && sort.desc === DEFAULT_SORT.desc ? undefined : sort,
+      flags: filter.flags.length ? filter.flags : undefined,
+      artists: filter.artists.length ? filter.artists : undefined,
+      layout: pageLayout ?? undefined,
+    });
+  }
 
   /* ---- parts that live as long as the page ---- */
   const hero = h("header", { class: "ob-hero" });
   const bar = h("div", { class: "ob-page-bar" });
-  const chips = h("div", { class: "ob-page-chips" });
   const summary = h("div", { class: "ob-page-sum" });
   const empty = h("div", { class: "ob-page-empty", hidden: true });
   const selbar = h("div", { class: "ob-page-sel", hidden: true, role: "status" });
   const foot = h("div", { class: "ob-page-foot" });
   const list = new TrackList(root, options(), {
-    stats: () => stats, liked, sort: () => sort,
+    stats: () => stats, liked,
+    offline: (u) => client.trackOffline(u),
+    membership: membership(platform),
+    onLists: (rows, anchor) => pickPlaylist(anchor, ctx, rows.map((r) => r.uri)),
+    onReorderColumns: (from, to) => {
+      const order = cfg().listColumnOrder.filter((k) => k !== from);
+      order.splice(order.indexOf(to) + (cfg().listColumnOrder.indexOf(from) < cfg().listColumnOrder.indexOf(to) ? 1 : 0), 0, from);
+      store.update({ listColumnOrder: order });
+    },
+    sort: () => sort,
     playing: () => { const s = platform.snapshot(); return s.track ? { uri: s.track.uri, uid: here(s.contextUri) && data?.rows.some((r) => r.uid === s.track!.uid) ? s.track.uid : undefined, paused: s.isPaused } : null; },
     onSort: (key) => setSort(key === sort.key ? (sort.desc !== startsDesc(key) ? DEFAULT_SORT : { key, desc: !sort.desc }) : { key, desc: startsDesc(key) }),
     onPlay: (r) => { const s = platform.snapshot(); if (s.track?.uri === r.uri && here(s.contextUri)) platform.togglePlay(); else void play(r); },
     onLike: (r) => { const on = liked(r.uri) !== true; void setSaved(ctx, [r.uri], on).then(() => readLikes([r], true)); },
-    onMenu: (rows, e) => openRowMenu(ctx, rows, e, { liked, onRemove: canRemove() ? remove : undefined, onMove: canMove() ? (x, where) => void move(x, where) : undefined }),
+    onMenu: (rows, e) => openRowMenu(ctx, rows, e, { playlistUri: uri, liked, onRemove: canRemove() ? remove : undefined, onMove: canMove() ? (x, where) => void move(x, where) : undefined }),
     onLink: (u) => { const p = platform.uriToPath(u); if (p) platform.navigate(p); },
     onMove: (rows, before) => void move(rows, before),
     onRemove: (rows) => { if (canRemove()) remove(rows); },
@@ -62,7 +124,7 @@ export function mountCollection(ctx: PageContext): void {
     const columns = Object.fromEntries(TRACK_COLUMNS.map((k) => [k, ok.has(k) && c.listColumns[k]])) as ListOptions["columns"];
     if (layout() === "analytics") columns.plays = columns.lastPlayed = true;
     if (kind === "album") columns.cover = false;
-    return { layout: layout(), columns, density: c.listDensity, album: kind === "album", reorder: canMove() };
+    return { layout: layout(), columns, density: c.listDensity, album: kind === "album", reorder: canMove(), order: c.listColumnOrder };
   }
   const here = (context: string): boolean => !!context && (context === uri || (kind === "liked" && /:collection(:tracks)?$/.test(context)));
   const contextUri = (): string => platform.snapshot().contextUri;
@@ -70,8 +132,8 @@ export function mountCollection(ctx: PageContext): void {
   function canMove(): boolean { return !!data?.canEditItems && sort.key === "custom" && !sort.desc && !isFiltered(filter); }
 
   /* ---- actions ---- */
-  async function play(from: Row | null, shuffle?: boolean): Promise<void> {
-    if (shuffle !== undefined) platform.setShuffle(shuffle);
+  async function play(from: Row | null, mode?: NativeShuffleMode): Promise<void> {
+    if (mode !== undefined) await platform.setShuffleMode(mode, uri);
     const native = sort.key === "custom" && !sort.desc && !isFiltered(filter);
     const rows = native ? null : shown.filter((r) => r.playable);
     if (rows && !rows.length) return;
@@ -100,12 +162,22 @@ export function mountCollection(ctx: PageContext): void {
   }
 
   /* ---- state changes ---- */
-  function setSort(s: Sort): void { sort = s; if (s === DEFAULT_SORT) lastSort.delete(uri); else lastSort.set(uri, s); apply(); paintBar(); }
+  function setSort(s: Sort): void { sort = s; persistState(); apply(); paintBar(); }
   function setFilter(f: Partial<Filter>): void {
     filter = { ...filter, ...f };
+    persistState();
     const needLikes = filter.flags.includes("liked") && kind !== "liked" && data && data.rows.some((r) => !likes.has(r.uri));
     if (needLikes) void readLikes(data!.rows).then(() => { if (!scope.isDisposed) apply(); });
-    apply(); paintChips(); if (layout() === "analytics") paintSummary();
+    apply(); paintBar(); if (layout() === "analytics") paintSummary();
+  }
+  function setPageLayout(l: ListLayout): void {
+    pageLayout = l;
+    persistState();
+    list.setOptions(options());
+    list.setRows(shown);
+    paintBar();
+    paintSummary();
+    list.invalidateOffset();
   }
   function apply(): void {
     if (!data) return;
@@ -114,66 +186,206 @@ export function mountCollection(ctx: PageContext): void {
     list.setRows(shown);
     empty.hidden = shown.length > 0;
     list.el.hidden = !shown.length;
-    if (!shown.length) replace(empty, icon(isFiltered(filter) ? "filter" : "library", { size: 40 }), h("strong", null, t(isFiltered(filter) ? "page.noMatch" : "page.noTracks")), isFiltered(filter) ? Button(t("page.clearFilter"), () => { search.value = ""; setFilter({ ...NO_FILTER }); }) : null);
+    if (!shown.length) replace(empty, icon(isFiltered(filter) ? "filter" : "library", { size: 40 }), h("strong", null, t(isFiltered(filter) ? "page.noMatch" : "page.noTracks")), isFiltered(filter) ? Button(t("page.clearFilter"), () => { search.value = ""; setSearchOpen(false); setFilter({ ...NO_FILTER }); }) : null);
     setText(count, isFiltered(filter) ? t("page.shownOf", { n: shown.length, total: data.rows.length }) : "");
   }
 
-  /* ---- toolbar ---- */
+  /* ---- toolbar (progressive disclosure) ---- */
   const playBtn = h("button", { type: "button", class: "ob-play-lg", onClick: () => { if (here(contextUri())) platform.togglePlay(); else void play(null); } }, icon("play", { size: 28, fill: true }));
+  const shufflePill = createShufflePill({
+    platform,
+    scope,
+    contextUri: () => uri,
+    iconSize: 20,
+    className: "ob-page-shuffle",
+  });
+  const syncShuffle = () => shufflePill.sync();
+
   const saveBtn = h("button", { type: "button", class: "ob-page-ic", onClick: () => {
     if (!data || data.saved === null) return;
     const on = !data.saved;
     void change(ctx, () => (kind === "playlist" ? (on ? P().RootlistAPI.add([uri], { before: "start" }) : P().RootlistAPI.remove([{ uri }])) : P().LibraryAPI[on ? "add" : "remove"]({ uris: [uri] })), t(on ? "page.saved" : "page.unsaved"));
   } }, icon("favorite", { size: 24 }));
   const dlBtn = downloadButton(ctx, uri, scope);
-  const search = h("input", { type: "search", class: "ob-input ob-page-find", placeholder: t("page.find"), "aria-label": t("page.find"), onInput: () => setFilter({ text: search.value }) });
-  search.addEventListener("keydown", (e) => { if (e.key === "Escape" && search.value) { e.stopPropagation(); search.value = ""; setFilter({ text: "" }); } else if (e.key === "ArrowDown" && shown.length) { e.preventDefault(); list.reveal(0); } });
+
+  // Collapsible search: icon button expands to input on click / Ctrl+F
+  const search = h("input", { type: "search", class: "ob-input ob-page-find", placeholder: t("page.find"), "aria-label": t("page.find"), onInput: () => { setFilter({ text: search.value }); clearSearchBtn.hidden = !search.value; } });
+  const clearSearchBtn = IconButton("close", t("page.clearFilter"), () => { search.value = ""; clearSearchBtn.hidden = true; setFilter({ text: "" }); setSearchOpen(false); }, { size: 16, className: "ob-find-clear" });
+  clearSearchBtn.hidden = true;
+  const searchTrigger = IconButton("search", t("page.find"), () => setSearchOpen(true, true), { size: 20, className: "ob-page-ic ob-find-btn" });
+  const searchWrap = h("div", { class: "ob-find-wrap" }, searchTrigger, h("div", { class: "ob-find-box" }, icon("search", { size: 16 }), search, clearSearchBtn));
+  function setSearchOpen(open: boolean, focus = false): void {
+    searchOpen = open || !!search.value;
+    searchWrap.classList.toggle("is-open", searchOpen);
+    if (focus && searchOpen) { search.focus(); search.select(); }
+  }
+  search.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      if (search.value) { search.value = ""; clearSearchBtn.hidden = true; setFilter({ text: "" }); }
+      setSearchOpen(false);
+      searchTrigger.focus();
+    } else if (e.key === "ArrowDown" && shown.length) { e.preventDefault(); list.reveal(0); }
+  });
+  search.addEventListener("blur", () => { if (!search.value) setSearchOpen(false); });
   const count = h("span", { class: "ob-page-count", role: "status" });
 
   function sortOptions(): [SortKey, string][] {
     const keys: SortKey[] = kind === "album" ? ["custom", "title", "duration", "playcount", "plays", "lastPlayed", "rediscover"] : ["custom", "added", "title", "artist", "album", "duration", "year", "plays", "lastPlayed", "rediscover"];
     return keys.map((k) => [k, t(k === "custom" ? (kind === "album" ? "sort.album" : kind === "liked" ? "sort.recent" : "sort.custom") : k === "album" ? "sort.album2" : `sort.${k}`)]);
   }
+  function currentSortLabel(): string {
+    return sortOptions().find(([k]) => k === sort.key)?.[1] ?? t("sort.custom");
+  }
+
+  function openSortMenu(anchor: HTMLElement): void {
+    const items: MenuItem[] = [
+      ...sortOptions().map(([k, label]): MenuItem => ({
+        label,
+        iconName: sort.key === k ? (sort.desc ? "expand" : "collapse") : undefined,
+        active: sort.key === k,
+        onSelect: () => setSort(k === sort.key ? { key: k, desc: !sort.desc } : k === "custom" ? DEFAULT_SORT : { key: k, desc: startsDesc(k) }),
+      })),
+      menuLine,
+      { label: t(sort.desc ? "sort.asc" : "sort.desc"), iconName: sort.desc ? "collapse" : "expand", onSelect: () => setSort({ key: sort.key, desc: !sort.desc }) },
+    ];
+    openPopoverMenu(anchor, items, "right");
+  }
+
+  function filterPanel(anchor: HTMLElement): void {
+    if (!data) return;
+    const flags = FLAGS.filter((f) => (f === "liked" ? kind !== "liked" : f === "explicit" ? data!.rows.some((r) => r.explicit) : f === "video" ? data!.rows.some((r) => r.video) : f === "unavailable" ? data!.rows.some((r) => !r.playable) : f === "played" ? stats.size > 0 : f === "duplicates" ? duplicateIndexes(data!.rows).size > 0 : true));
+    const allArtists = summarize(data.rows, stats).artists;
+    const body = h("div", { class: "ob-view ob-filter-panel" });
+    let artistQuery = "";
+
+    const toggleFlag = (f: Flag) => {
+      setFilter({ flags: filter.flags.includes(f) ? filter.flags.filter((x) => x !== f) : [...filter.flags.filter((x) => !(x === "played" && f === "unplayed") && !(x === "unplayed" && f === "played")), f] });
+      draw();
+    };
+    const toggleArtist = (name: string) => {
+      setFilter({ artists: filter.artists.includes(name) ? filter.artists.filter((x) => x !== name) : [...filter.artists, name] });
+      draw();
+    };
+
+    const flagBox = h("div", { class: "ob-filter-chips" });
+    const artistInput = h("input", { type: "search", class: "ob-input", placeholder: t("page.artistFind"), "aria-label": t("page.artistFind"), onInput: () => { artistQuery = fold(artistInput.value.trim()); drawArtists(); } });
+    const artistBox = h("div", { class: "ob-pick-list ob-filter-artists" });
+    const clearBtn = Button(t("page.clearFilter"), () => { search.value = ""; clearSearchBtn.hidden = true; setSearchOpen(false); setFilter({ ...NO_FILTER }); draw(); });
+
+    const drawArtists = () => {
+      replace(artistBox, ...allArtists.filter((a) => !artistQuery || fold(a.name).includes(artistQuery)).slice(0, 80).map((a) =>
+        h("button", { type: "button", class: "ob-pick", "data-nav": true, "aria-pressed": String(filter.artists.includes(a.name)), onClick: () => toggleArtist(a.name) },
+          icon(filter.artists.includes(a.name) ? "check" : "artist", { size: 20 }),
+          h("span", null, a.name, h("small", null, tp("tracks", a.count))))));
+    };
+    const draw = () => {
+      replace(flagBox, ...flags.map((f) => h("button", { type: "button", class: `ob-chip2${filter.flags.includes(f) ? " is-on" : ""}`, "aria-pressed": String(filter.flags.includes(f)), onClick: () => toggleFlag(f) }, t(`flag.${f}`))));
+      drawArtists();
+      clearBtn.hidden = !isFiltered(filter);
+    };
+
+    replace(body,
+      h("header", { class: "ob-panel-head" }, h("h2", null, t("page.filters")), clearBtn),
+      flags.length ? flagBox : null,
+      allArtists.length > 1 ? h("h3", null, t("page.artistFilter")) : null,
+      allArtists.length > 1 ? artistInput : null,
+      allArtists.length > 1 ? artistBox : null,
+    );
+    draw();
+    openPanel(anchor, body, { label: t("page.filters"), width: 340 });
+  }
+
+  function viewPanel(anchor: HTMLElement): void {
+    const row = (label: string, ctl: HTMLElement) => h("div", { class: "ob-opt" }, h("span", null, label), ctl);
+    const body = h("div", { class: "ob-view" });
+    const draw = () => {
+      const cur = layout();
+      replace(body,
+        h("header", { class: "ob-panel-head" }, h("h2", null, t("page.view"))),
+        h("h3", null, t("layout.title")),
+        h("div", { class: "ob-layout-grid", role: "radiogroup", "aria-label": t("layout.title") },
+          ...LAYOUTS.map((k) => h("button", { type: "button", role: "radio", "aria-checked": String(cur === k), class: `ob-layout-opt${cur === k ? " is-on" : ""}`, onClick: () => { setPageLayout(k); draw(); } }, icon(LAYOUT_ICON[k], { size: 20 }), h("span", null, t(`layout.${k}`))))),
+        h("h3", null, t("page.density")),
+        Segmented(cfg().listDensity, [["dense", t("page.dense")], ["normal", t("page.normal")], ["roomy", t("page.roomy")]], (v) => store.update({ listDensity: v })),
+        h("h3", null, t("page.columns")),
+        ...cfg().listColumnOrder.filter((c) => columnsOf(kind).includes(c) && !(kind === "album" && c === "cover")).map((c, i, list) => {
+          const move = (to: number) => { const order = cfg().listColumnOrder.filter((k) => k !== c), at = order.indexOf(list[to]); order.splice(to > i ? at + 1 : at, 0, c); store.update({ listColumnOrder: order }); draw(); };
+          const fixed = c === "index" || c === "cover";
+          return row(t(`col.${c}`), h("span", { class: "ob-inline" },
+            fixed ? null : IconButton("up", `${t("set.np.moveUp")}: ${t(`col.${c}`)}`, () => move(i - 1), { size: 16, disabled: i === 0 || list[i - 1] === "index" || list[i - 1] === "cover" }),
+            fixed ? null : IconButton("down", `${t("col.moveDown")}: ${t(`col.${c}`)}`, () => move(i + 1), { size: 16, disabled: i === list.length - 1 }),
+            Switch(cfg().listColumns[c], t(`col.${c}`), (v) => store.update({ listColumns: { ...cfg().listColumns, [c]: v } }))));
+        }),
+        list.hasCustomWidths() ? Button(t("col.resetWidths"), () => { list.resetColumnWidths(); draw(); }, { iconName: "reset" }) : null,
+        h("p", { class: "ob-hint" }, t("page.columnsHint")),
+      );
+    };
+    draw();
+    openPanel(anchor, body, { label: t("page.view"), width: 330 });
+  }
+
   function paintBar(): void {
-    const L = (Object.keys(LAYOUT_ICON) as ListLayout[]).map((k) => h("button", { type: "button", role: "radio", "aria-checked": String(layout() === k), class: layout() === k ? "is-on" : "", title: t(`layout.${k}`), "aria-label": t(`layout.${k}`), onClick: () => store.update({ listLayouts: { ...cfg().listLayouts, [kind]: k } }) }, icon(LAYOUT_ICON[k], { size: 20 })));
     const focused = document.activeElement === search;
+    const fCount = activeFilterCount();
+    const filterBtn = h("button", {
+      type: "button",
+      class: `ob-page-tool ob-page-filter${fCount ? " is-on" : ""}`,
+      "aria-haspopup": "dialog",
+      "aria-expanded": "false",
+      "aria-label": fCount ? `${t("page.filters")} (${fCount})` : t("page.filters"),
+      title: t("page.filters"),
+    }, icon("filter", { size: 20 }), h("span", { class: "ob-tool-lbl" }, t("page.filters")), fCount ? h("span", { class: "ob-tool-badge" }, String(fCount)) : null);
+
+    const sortBtn = h("button", {
+      type: "button",
+      class: `ob-page-tool ob-page-sort${sort.key !== DEFAULT_SORT.key || sort.desc !== DEFAULT_SORT.desc ? " is-on" : ""}`,
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+      "aria-label": `${t("sort.by")}: ${currentSortLabel()}`,
+      title: `${t("sort.by")}: ${currentSortLabel()}`,
+    }, icon("sort", { size: 20 }), h("span", { class: "ob-tool-lbl" }, currentSortLabel()), icon(sort.desc ? "expand" : "collapse", { size: 16 }));
+
+    const viewBtn = h("button", {
+      type: "button",
+      class: "ob-page-tool ob-page-view",
+      "aria-haspopup": "dialog",
+      "aria-expanded": "false",
+      "aria-label": `${t("page.view")}: ${t(`layout.${layout()}`)}`,
+      title: `${t("page.view")}: ${t(`layout.${layout()}`)}`,
+    }, icon(LAYOUT_ICON[layout()], { size: 20 }), h("span", { class: "ob-tool-lbl" }, t(`layout.${layout()}`)));
+
     replace(bar,
       playBtn,
-      IconButton("shuffle", t("page.shufflePlay"), () => void play(null, true), { size: 24, className: "ob-page-ic" }),
-      data && data.saved !== null && !data.own ? saveBtn : null, dlBtn,
+      shufflePill.el,
+      data && data.saved !== null && !data.own ? saveBtn : null,
+      dlBtn,
       IconButton("more", t("dock_overflow"), () => {}, { size: 24, className: "ob-page-ic ob-page-more" }),
-      h("span", { class: "ob-page-gap" }), count, search,
-      Select(sort.key, sortOptions(), t("sort.by"), (k) => setSort(k === "custom" ? DEFAULT_SORT : { key: k, desc: startsDesc(k) })),
-      h("button", { type: "button", class: "ob-page-ic", "aria-label": t(sort.desc ? "sort.desc" : "sort.asc"), title: t(sort.desc ? "sort.desc" : "sort.asc"), onClick: () => setSort({ key: sort.key, desc: !sort.desc }) }, icon(sort.desc ? "expand" : "collapse", { size: 20 })),
-      h("div", { class: "ob-seg-ic", role: "radiogroup", "aria-label": t("layout.title") }, ...L),
-      IconButton("filter", t("page.view"), () => {}, { size: 20, className: "ob-page-ic ob-page-view" }));
+      h("span", { class: "ob-page-gap" }),
+      count,
+      searchWrap,
+      filterBtn,
+      sortBtn,
+      viewBtn,
+    );
     if (focused) search.focus();
     paintPlay(); paintSave();
   }
   bar.addEventListener("click", (e) => {
     const b = (e.target as Element).closest<HTMLElement>("button");
     if (b?.classList.contains("ob-page-more")) openPopoverMenu(b, moreItems());
+    else if (b?.classList.contains("ob-page-filter")) filterPanel(b);
+    else if (b?.classList.contains("ob-page-sort")) openSortMenu(b);
     else if (b?.classList.contains("ob-page-view")) viewPanel(b);
   });
   function moreItems(): MenuItem[] {
     if (!data) return [];
     const d = data;
     const items = entityMenuItems(ctx, uri, undefined, { name: d.name, subtitle: d.owner[0]?.name ?? "", image: d.image }).filter((i) => i.iconName !== "openNew");
-    if (d.canEditMetadata) items.push({ label: t("page.edit"), iconName: "edit", onSelect: () => editDetails(ctx, uri, d, () => refresh()) });
+    if (d.canEditMetadata && !items.some((i) => i.label === t("menu.manage"))) items.push({ label: t("page.edit"), iconName: "edit", onSelect: () => editDetails(ctx, uri, { name: d.name, description: d.description, image: d.image }, () => refresh()) });
     if (kind === "playlist" && d.own) items.push({ label: t("page.delete"), iconName: "delete", danger: true, onSelect: () => void confirmDialog(t("page.delete"), t("page.deleteAsk", { name: d.name }), true).then((yes) => { if (yes) void change(ctx, () => P().RootlistAPI.remove([{ uri }]), t("page.deleted")).then((ok) => { if (ok) platform.navigate("/"); }); }) } as MenuItem);
-    items.push({ label: t("page.native"), iconName: "swap", onSelect: () => store.update({ pageViews: { ...cfg().pageViews, [kind]: false } }) });
+    items.push(menuLine, { label: t("page.native"), iconName: "swap", onSelect: () => store.update({ pageViews: { ...cfg().pageViews, [kind]: false } }) });
     return items;
-  }
-  function viewPanel(anchor: HTMLElement): void {
-    const row = (label: string, ctl: HTMLElement) => h("div", { class: "ob-opt" }, h("span", null, label), ctl);
-    openPanel(anchor, h("div", { class: "ob-view" },
-      h("header", { class: "ob-panel-head" }, h("h2", null, t("page.view"))),
-      h("h3", null, t("page.density")),
-      Segmented(cfg().listDensity, [["dense", t("page.dense")], ["normal", t("page.normal")], ["roomy", t("page.roomy")]], (v) => store.update({ listDensity: v })),
-      h("h3", null, t("page.columns")),
-      ...columnsOf(kind).filter((c) => !(kind === "album" && c === "cover")).map((c) => row(t(`col.${c}`), Switch(cfg().listColumns[c], t(`col.${c}`), (v) => store.update({ listColumns: { ...cfg().listColumns, [c]: v } })))),
-      h("p", { class: "ob-hint" }, t("page.columnsHint")),
-    ), { label: t("page.view"), width: 320 });
   }
   function paintPlay(): void {
     const s = platform.snapshot(), on = here(s.contextUri) && !s.isPaused;
@@ -188,25 +400,22 @@ export function mountCollection(ctx: PageContext): void {
     setIcon(saveBtn.firstElementChild as SVGSVGElement, on ? "check" : "add");
   }
 
-  /* ---- filters ---- */
-  function paintChips(): void {
-    if (!data) return;
-    const flags = FLAGS.filter((f) => (f === "liked" ? kind !== "liked" : f === "explicit" ? data!.rows.some((r) => r.explicit) : f === "video" ? data!.rows.some((r) => r.video) : f === "unavailable" ? data!.rows.some((r) => !r.playable) : f === "played" ? stats.size > 0 : f === "duplicates" ? duplicateIndexes(data!.rows).size > 0 : true));
-    const toggle = (f: Flag) => setFilter({ flags: filter.flags.includes(f) ? filter.flags.filter((x) => x !== f) : [...filter.flags.filter((x) => !(x === "played" && f === "unplayed") && !(x === "unplayed" && f === "played")), f] });
-    const many = new Set(data.rows.flatMap((r) => r.artists.map((a) => a.name))).size > 1;
-    replace(chips,
-      !many ? null : h("button", { type: "button", class: `ob-chip2${filter.artists.length ? " is-on" : ""}`, onClick: (e: MouseEvent) => artistPanel(e.currentTarget as HTMLElement) }, icon("artist", { size: 16 }), filter.artists.length ? filter.artists.slice(0, 2).join(", ") + (filter.artists.length > 2 ? ` +${filter.artists.length - 2}` : "") : t("page.artistFilter")),
-      ...flags.map((f) => h("button", { type: "button", class: `ob-chip2${filter.flags.includes(f) ? " is-on" : ""}`, "aria-pressed": String(filter.flags.includes(f)), onClick: () => toggle(f) }, t(`flag.${f}`))),
-      isFiltered(filter) ? h("button", { type: "button", class: "ob-plink", onClick: () => { search.value = ""; setFilter({ ...NO_FILTER }); } }, t("page.clearFilter")) : null);
-  }
-  function artistPanel(anchor: HTMLElement): void {
-    const all = summarize(data!.rows, stats).artists;
-    const box = h("div", { class: "ob-pick-list" });
-    const input = h("input", { type: "search", class: "ob-input", placeholder: t("page.artistFind"), "aria-label": t("page.artistFind"), onInput: () => paint() });
-    const paint = () => { const f = fold(input.value.trim()); replace(box, ...all.filter((a) => !f || fold(a.name).includes(f)).slice(0, 120).map((a) => h("button", { type: "button", class: "ob-pick", "data-nav": true, "aria-pressed": String(filter.artists.includes(a.name)), onClick: () => { setFilter({ artists: filter.artists.includes(a.name) ? filter.artists.filter((x) => x !== a.name) : [...filter.artists, a.name] }); paint(); } }, icon(filter.artists.includes(a.name) ? "check" : "artist", { size: 20 }), h("span", null, a.name, h("small", null, tp("tracks", a.count)))))); };
-    paint();
-    openPanel(anchor, h("div", { class: "ob-pick-wrap" }, input, box), { label: t("page.artistFilter"), width: 320 });
-    input.focus();
+  /* ---- who is on the playlist, the user's role, and what Spotify says about the taste profile ---- */
+  const social = h("div", { class: "ob-hero-social" });
+  let people: Members | null = null;
+  async function loadSocial(): Promise<void> {
+    if (kind !== "playlist" || !data) return;
+    const taste = platformService("CollectionPlatformAPI");
+    const [members, out] = await Promise.all([playlistMembers(uri).catch(() => null), Promise.resolve(taste?.contains?.("ignoreinrecs", [uri])).catch(() => null)]);
+    people = members;
+    const me = await client.me().catch(() => null);
+    const mine = members?.list.find((m) => m.name === me?.name);
+    const faces = members && members.list.length > 1 ? members.list.slice(0, 5) : [];
+    replace(social,
+      faces.length ? h("button", { type: "button", class: "ob-hero-people", "aria-haspopup": "dialog", title: t("people.title"), "aria-label": `${t("people.title")}: ${members!.list.map((m) => m.name).join(", ")}`, onClick: () => openPeople(platform, uri, () => refresh()) },
+        ...faces.map((m) => (m.image ? h("img", { src: m.image, alt: "" }) : h("i", null, m.name.slice(0, 1))))) : null,
+      h("span", null, data.own ? t("people.owner") : mine ? roleOf(mine) : data.canEditItems ? t("people.contributor") : t("people.listener")),
+      Array.isArray(out) && out[0] ? h("span", { class: "ob-hero-flag" }, t("edit.tasteOut")) : null);
   }
 
   /* ---- header ---- */
@@ -220,11 +429,12 @@ export function mountCollection(ctx: PageContext): void {
     const facts = [date, tp("tracks", d.rows.length || d.total), ms ? formatDuration(ms, loc) : "", d.likes ? t("page.likes", { n: formatNumber(d.likes, loc) }) : ""].filter(Boolean);
     replace(hero,
       style === "cinematic" && d.image ? h("div", { class: "ob-hero-bg", style: `background-image:url("${d.image}")`, "aria-hidden": "true" }) : null,
-      h("div", { class: "ob-hero-art" }, d.image ? h("img", { src: d.image, alt: "", decoding: "async" }) : icon(kind === "liked" ? "favorite" : "playlist", { size: 40, fill: kind === "liked" })),
+      h("div", { class: `ob-hero-art${kind === "liked" ? " is-liked" : ""}`, "aria-hidden": "true" }, d.image ? h("img", { src: d.image, alt: "", decoding: "async" }) : icon(kind === "liked" ? "favorite" : "playlist", { size: 40, fill: kind === "liked" })),
       h("div", { class: "ob-hero-txt" },
         h("span", { class: "ob-hero-kind" }, type),
         h("h1", { class: d.name.length > 38 ? "is-long" : d.name.length > 20 ? "is-mid" : "", title: d.name }, d.name),
         d.description ? h("p", { class: "ob-hero-desc" }, d.description) : null,
+        kind === "playlist" ? social : null,
         h("div", { class: "ob-hero-facts" }, ...d.owner.slice(0, 4).map((o) => pageLink(ctx, o.uri, "ob-hero-by", o.image ? h("img", { src: o.image, alt: "" }) : null, o.name)), ...facts.map((f) => h("span", null, f))),
       ));
   }
@@ -246,15 +456,26 @@ export function mountCollection(ctx: PageContext): void {
       h("p", { class: "ob-hint" }, t("sum.source")));
   }
 
-  /* ---- selection ---- */
+  /* ---- bulk selection bar ---- */
   function paintSelection(rows: Row[]): void {
     selbar.hidden = rows.length < 2;
     if (selbar.hidden) return;
-    replace(selbar, h("strong", null, tp("tracks", rows.length)), h("span", null, formatDuration(rows.reduce((n, r) => n + r.durationMs, 0), locale())),
+    const uris = rows.map((r) => r.uri);
+    const allLiked = rows.every((r) => liked(r.uri) === true);
+    const canSave = rows.some((r) => liked(r.uri) !== null);
+    const addBtn = IconButton("add", t("page.addToPlaylist"), () => pickPlaylist(addBtn, ctx, uris), { size: 20, className: "ob-page-ic" });
+    const moreBtn = IconButton("more", t("dock_overflow"), () => {}, { size: 20, className: "ob-page-ic" });
+    moreBtn.addEventListener("click", (e) => openRowMenu(ctx, rows, e, { playlistUri: uri, liked, onRemove: canRemove() ? remove : undefined, onMove: canMove() ? (x, w) => void move(x, w) : undefined }));
+    replace(selbar,
+      h("strong", null, tp("tracks", rows.length)),
+      h("span", null, formatDuration(rows.reduce((n, r) => n + r.durationMs, 0), locale())),
       Button(t("home.action.play"), () => void platform.playList(uri, rows, null), { iconName: "play" }),
-      IconButton("more", t("dock_overflow"), () => {}, { size: 20, className: "ob-page-ic" }),
+      platform.capabilities().queueAdd ? IconButton("queue", t("menu.queue"), () => void platform.addToQueue(uris).then((ok) => platform.notify(ok ? t("center_drop_added", { n: uris.length }) : t("center_drop_failed"), !ok)), { size: 20, className: "ob-page-ic" }) : null,
+      addBtn,
+      canSave ? IconButton("favorite", t(allLiked ? "dock_favorite_remove" : "dock_favorite_add"), () => void setSaved(ctx, uris, !allLiked).then(() => readLikes(rows, true)), { size: 20, className: "ob-page-ic" }) : null,
+      canRemove() ? IconButton("remove", t("page.remove"), () => remove(rows), { size: 20, className: "ob-page-ic" }) : null,
+      moreBtn,
       IconButton("close", t("page.clearSelection"), () => list.clearSelection(), { size: 20, className: "ob-page-ic" }));
-    selbar.querySelectorAll<HTMLElement>(".ob-page-ic")[0].addEventListener("click", (e) => openRowMenu(ctx, rows, e, { liked, onRemove: canRemove() ? remove : undefined, onMove: canMove() ? (x, w) => void move(x, w) : undefined }));
   }
 
   /* ---- below the list ---- */
@@ -292,33 +513,37 @@ export function mountCollection(ctx: PageContext): void {
     if (!next) { ctx.giveUp("no data"); return; }
     const first = !data;
     data = next;
-    if (first) replace(root, hero, bar, chips, summary, selbar, list.el, empty, foot);
-    paintHero(); apply(); paintBar(); paintChips(); paintSummary();
-    if (first) { ctx.ready(); void paintFoot(); }
+    if (first) replace(root, hero, bar, summary, selbar, list.el, empty, foot);
+    paintHero(); apply(); paintBar(); paintSummary(); void loadSocial();
+    if (first) { ctx.ready(); list.invalidateOffset(); void paintFoot(); }
   }
   void refresh();
+  syncShuffle();
   const readStats = () => history.getSignals().then((m) => {
     if (scope.isDisposed) return;
     stats = m;
     if (!data) return;
-    paintChips(); paintSummary();
+    paintSummary();
     if (layout() === "analytics" || cfg().listColumns.plays || cfg().listColumns.lastPlayed || ["plays", "lastPlayed", "rediscover"].includes(sort.key) || filter.flags.length) apply();
   }, () => undefined);
   void readStats();
 
   scope.add(platform.events.on("library", () => { if (kind !== "liked" && likes.size) void readLikes(list.visible.filter((r) => likes.has(r.uri)), true); void refresh(); }));
   scope.add(history.events.on("recorded", () => void readStats()));
-  const playState = () => { paintPlay(); list.paintStates(); };
+  const playState = () => { paintPlay(); list.paintStates(); syncShuffle(); };
   scope.add(platform.events.on("song", playState));
   scope.add(platform.events.on("playpause", playState));
+  scope.add(platform.events.on("state", syncShuffle));
+  scope.add(platform.events.on("shuffle", (ev) => { if (!ev || ev.contextUri === uri) syncShuffle(); }));
+  scope.add(client.events.on("downloads", () => list.paintStates()));
   scope.add(store.events.on("change", ({ keys }) => {
     if (!data) return;
-    if (keys.some((k) => ["listLayouts", "listColumns", "listDensity"].includes(k))) { list.setOptions(options()); list.setRows(shown); paintBar(); paintSummary(); list.invalidateOffset(); }
+    if (keys.some((k) => ["listLayouts", "listColumns", "listColumnOrder", "listDensity"].includes(k))) { list.setOptions(options()); list.setRows(shown); paintBar(); paintSummary(); list.invalidateOffset(); }
     if (keys.includes("albumHeader") || keys.includes("playlistHeader")) { paintHero(); list.invalidateOffset(); }
   }));
   scope.resize(hero, () => list.invalidateOffset());
   scope.resize(summary, () => list.invalidateOffset());
   scope.on(document, "keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f" && data && !document.querySelector('[aria-modal="true"]')) { e.preventDefault(); e.stopPropagation(); search.focus(); search.select(); }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f" && data && !document.querySelector('[aria-modal="true"]')) { e.preventDefault(); e.stopPropagation(); setSearchOpen(true, true); }
   }, true);
 }

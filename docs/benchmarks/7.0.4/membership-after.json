@@ -1,0 +1,44 @@
+[
+ {
+  "api": "CurationAPI",
+  "bootRequests": 9,
+  "boot": {
+   "curation.isCurated": 3,
+   "library.contains": 5,
+   "playlist.getContents": 1
+  },
+  "bootKB": 141,
+  "rowsAnsweredMs": 201,
+  "scriptMs": 235,
+  "heapMB": 7,
+  "after10ViewChanges": 10,
+  "viewChanges": {
+   "curation.isCurated": 0,
+   "library.contains": 10,
+   "playlist.getContents": 0
+  },
+  "openPanelRequests": 2,
+  "panelTicked": 2,
+  "sync": "no"
+ },
+ {
+  "api": "no CurationAPI",
+  "bootRequests": 7,
+  "boot": {
+   "library.contains": 6,
+   "playlist.getContents": 1
+  },
+  "bootKB": 141,
+  "rowsAnsweredMs": 0,
+  "scriptMs": 53,
+  "heapMB": 10,
+  "after10ViewChanges": 20,
+  "viewChanges": {
+   "library.contains": 20,
+   "playlist.getContents": 0
+  },
+  "openPanelRequests": 201,
+  "panelTicked": 2,
+  "sync": "unknown"
+ }
+]

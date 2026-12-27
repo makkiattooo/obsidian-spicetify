@@ -64,6 +64,10 @@ export interface MediaCardOpts {
   menu?: (ev: MouseEvent) => void;
 }
 
+const made = new WeakMap<Element, () => HTMLElement>();
+/** A fresh card or row with the same content and handlers as `node` (null for anything else). */
+export const rebuild = (node: Element): HTMLElement | null => made.get(node)?.() ?? null;
+
 export function mediaCard(o: MediaCardOpts): HTMLElement {
   const card = h("div", { className: "oh-media", role: "group", "data-key": o.key || `${o.title}|${o.subtitle ?? ""}` },
     h("button", { className: "oh-media-open", type: "button", onClick: o.onOpen, "aria-label": o.title },
@@ -72,6 +76,7 @@ export function mediaCard(o: MediaCardOpts): HTMLElement {
       o.subtitle ? h("span", { className: "oh-media-sub oh-trunc" }, o.subtitle) : null),
     o.onPlay ? h("button", { className: "oh-media-play", type: "button", "aria-label": t("home.action.play"), onClick: (e: Event) => { e.stopPropagation(); o.onPlay?.(); } }, icon("play", { size: 20, fill: true })) : null);
   if (o.menu) card.addEventListener("contextmenu", (e) => { e.preventDefault(); o.menu?.(e as MouseEvent); });
+  made.set(card, () => mediaCard(o));
   return card;
 }
 
@@ -103,6 +108,7 @@ export function mediaRow(o: RowOpts): HTMLElement {
     o.trailing ? h("span", { className: "oh-row-trail" }, o.trailing) : null,
     o.onPlay ? h("button", { className: "oh-row-play", type: "button", "aria-label": t("home.action.play"), onClick: o.onPlay }, icon("play", { size: 16, fill: true })) : null);
   if (o.menu) row.addEventListener("contextmenu", (e) => { e.preventDefault(); o.menu?.(e as MouseEvent); });
+  made.set(row, () => mediaRow(o));
   return row;
 }
 

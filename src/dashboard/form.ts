@@ -5,6 +5,8 @@ import { icon } from "../icons/index.ts";
 import { t } from "../i18n/index.ts";
 import type { DashboardRuntimeDeps, ModuleConfigField, ModuleDefinition } from "./types.ts";
 import { errorBlock } from "./kit.ts";
+import { fitBody } from "./fit.ts";
+import { applyLook, overflowOf } from "./look.ts";
 import { CHROMELESS, instanceName } from "./modules/shared.ts";
 
 export type Draft = Record<string, unknown>;
@@ -40,6 +42,18 @@ function field(f: ModuleConfigField, draft: Draft, deps: DashboardRuntimeDeps, c
       return b;
     })));
   }
+  if (f.key === "cardFormat") {
+    // the shapes are easier to choose from a picture than from their names
+    const chips = h("div", { className: "oh-formats", role: "radiogroup", "aria-label": label(f.label) }, ...(f.options ?? []).map((o) => {
+      const on = String(draft[f.key] ?? "auto") === o.value;
+      const b = h("button", { className: `oh-format${on ? " is-active" : ""}`, type: "button", role: "radio", "aria-checked": String(on), "data-format-choice": o.value, onClick: () => {
+        set(o.value);
+        for (const x of chips.children) { x.classList.toggle("is-active", x === b); x.setAttribute("aria-checked", String(x === b)); }
+      } }, h("i", { "aria-hidden": "true" }, h("b", {}), h("u", {})), h("span", {}, label(o.label)));
+      return b;
+    }));
+    return h("div", { className: "oh-field" }, name, chips);
+  }
   if (f.type === "select") {
     const cur = String(draft[f.key] ?? "");
     const sel = h("select", { className: "oh-input", onChange: () => set(sel.value) });
@@ -68,12 +82,36 @@ function field(f: ModuleConfigField, draft: Draft, deps: DashboardRuntimeDeps, c
 export function configForm(def: ModuleDefinition, draft: Draft, size: Size, deps: DashboardRuntimeDeps, changed: () => void): HTMLElement {
   const own = def.configSchema.filter((f) => !f.common), common = def.configSchema.filter((f) => f.common);
   const chips = h("div", { className: "oh-chips", role: "radiogroup", "aria-label": t("cfg.size") });
-  const draw = () => replace(chips, ...sizesOf(def).map((s) => h("button", { className: `oh-chip${s.size.w === size.w && s.size.h === size.h ? " is-active" : ""}`, type: "button", role: "radio", "aria-checked": String(s.size.w === size.w && s.size.h === size.h), onClick: () => { Object.assign(size, s.size); draw(); changed(); } }, t(`cfg.size.${s.name}`), h("small", {}, `${s.size.w}×${s.size.h}`))));
+  const draw = (): void => replace(chips, ...sizesOf(def).map((s) => h("button", { className: `oh-chip${s.size.w === size.w && s.size.h === size.h ? " is-active" : ""}`, type: "button", role: "radio", "aria-checked": String(s.size.w === size.w && s.size.h === size.h), onClick: () => { Object.assign(size, s.size); draw(); changed(); } }, t(`cfg.size.${s.name}`), h("small", {}, `${s.size.w}×${s.size.h}`))));
   draw();
+  // width and height on their own, within the module's limits
+  const side = (key: "w" | "h", text: string) => {
+    const lo = def.minSize[key], hi = def.maxSize[key];
+    const inp = h("input", { className: "oh-input", type: "number", min: String(lo), max: String(hi), step: "1", value: String(size[key]), "data-size": key, onInput: () => {
+      const n = Number(inp.value);
+      if (Number.isInteger(n) && n >= lo && n <= hi) { size[key] = n; draw(); changed(); }
+    }, onBlur: () => { inp.value = String(size[key]); } });
+    return h("label", { className: "oh-field" }, h("span", {}, t(text)), inp);
+  };
+  const sides = h("div", { className: "oh-sides" });
+  const drawSides = () => replace(sides, side("w", "cfg.width"), side("h", "cfg.height"));
+  drawSides();
+  chips.addEventListener("click", drawSides);
+  const wrap = (f: ModuleConfigField) => ({ f, el: field(f, draft, deps, () => { sync(); changed(); }) });
+  const rows = own.map(wrap), looks = common.map(wrap);
+  const sync = () => { for (const r of [...rows, ...looks]) r.el.hidden = !!r.f.when && !r.f.when(draft); };
+  sync();
   return h("div", { className: "oh-form" },
-    ...own.map((f) => field(f, draft, deps, changed)),
-    h("div", { className: "oh-field" }, h("span", {}, t("cfg.size")), chips),
-    ...common.map((f) => field(f, draft, deps, changed)));
+    ...rows.map((r) => r.el),
+    h("div", { className: "oh-field" }, h("span", {}, t("cfg.size")), chips, sides),
+    ...looks.map((r) => r.el),
+    h("button", { className: "oh-btn oh-btn-ghost", type: "button", "data-reset": "true", onClick: (e: Event) => {
+      for (const k of Object.keys(draft)) delete draft[k];
+      Object.assign(draft, structuredClone(def.defaultConfig));
+      Object.assign(size, def.defaultSize);
+      (e.currentTarget as HTMLElement).closest(".oh-form")!.replaceWith(configForm(def, draft, size, deps, changed));
+      changed();
+    } }, t("home.menu.reset")));
 }
 
 /** The module itself with the draft's options, drawn again shortly after a change. Only one is ever mounted, and it goes away with the dialog. */
@@ -83,24 +121,41 @@ export function livePreview(def: ModuleDefinition, draft: Draft, size: Size, dep
   const el = h("div", { className: "oh-preview" }, h("small", {}, icon("check", { size: 16 }), t("home.library.live")), h("div", { className: "oh-preview-stage" }, card));
   let stop: Disposer | null = null, timer: ReturnType<typeof setTimeout> | null = null;
   const end = () => { const d = stop; stop = null; try { d?.(); } catch { /* a broken module must not block the dialog */ } };
+  const stage = el.querySelector<HTMLElement>(".oh-preview-stage")!;
+  /** The pixel size this module would have on the page now, then scaled down to the room in the dialog. */
+  const scale = () => {
+    const grid = document.querySelector<HTMLElement>(".oh-home:not([hidden]) .oh-grid"), gap = deps.store.get().gridGap;
+    const cols = (grid && getComputedStyle(grid).gridTemplateColumns.split(" ").length) || 12, width = grid?.clientWidth || 1100, col = (width - gap * (cols - 1)) / cols;
+    // the same rule the grid uses in a narrow window (see projectLayoutForColumns)
+    const span = cols >= 12 ? Math.min(size.w, cols) : cols > 4 ? Math.max(1, Math.round((size.w * cols) / 12)) : size.w >= 7.2 || cols <= 2 ? cols : cols / 2;
+    const w = Math.round(span * col + (span - 1) * gap), hh = size.h * 80 + (size.h - 1) * gap;
+    // real size whenever it can be; a big module is scrolled rather than shrunk past reading
+    const k = Math.min(1, Math.max(0.75, Math.min((stage.clientWidth || w) / w, 520 / hh)));
+    Object.assign(card.style, { width: `${w}px`, height: `${hh}px`, transform: `scale(${k})`, transformOrigin: "top left", marginLeft: `${Math.max(0, ((stage.clientWidth || w) - w * k) / 2)}px` });
+    stage.style.height = `${Math.round(Math.min(520, hh * k))}px`;
+  };
+  const resize = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => scale()) : null;
+  resize?.observe(stage);
   const draw = () => {
     end();
     title.textContent = instanceName(def, draft);
     head.hidden = !!draft.hideTitle;
-    card.classList.toggle("is-plain", draft.surface === "plain");
-    card.style.height = `${size.h * 80 + (size.h - 1) * 16}px`;
-    card.style.width = `${Math.round(Math.min(1, size.w / 6) * 100)}%`;
+    applyLook(card, draft);
     card.classList.toggle("is-short", size.h <= 2);
+    card.classList.toggle("is-tiny", size.h <= 1);
+    scale();
     replace(body);
+    const unfit = fitBody(body, { title: instanceName(def, draft), mode: () => overflowOf(draft) });
+    stop = unfit;
     try {
       const d = def.render({ container: body, instance: { id: "preview", type: def.type, x: 0, y: 0, ...size, config: { ...draft } }, deps, isEditing: false, onConfigChange: () => undefined });
-      stop = typeof d === "function" ? d : null;
-    } catch { replace(body, errorBlock(t("home.state.error"))); }
+      stop = () => { unfit(); if (typeof d === "function") d(); };
+    } catch (e) { console.error(`[Obsidian] preview of "${def.type}" failed`, e); replace(body, errorBlock(t("home.state.error"), draw)); }
   };
   draw();
   return {
     el,
     refresh: () => { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; draw(); }, 250); },
-    dispose: () => { if (timer) clearTimeout(timer); end(); },
+    dispose: () => { if (timer) clearTimeout(timer); resize?.disconnect(); end(); },
   };
 }

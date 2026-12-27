@@ -6,6 +6,9 @@ import type { ConfigStore } from "../state/store.ts";
 import { t } from "../i18n/index.ts";
 import type { ClientServices } from "../platform/client.ts";
 import { confirmDialog, openContextMenu, type MenuItem } from "./ui.ts";
+import { artistItem, creditsItem, playlistItem, tasteItem } from "./trackExtras.ts";
+import { membership } from "../playlists/membership.ts";
+import { pickPlaylist } from "../pages/actions.ts";
 
 export interface EntityMenuDeps { platform: SpotifyPlatform; store: ConfigStore; client?: ClientServices }
 
@@ -40,7 +43,7 @@ export async function queueUri(platform: SpotifyPlatform, uri: string): Promise<
 
 const OFFLINE_KEY = "obsidian:offline-playlist";
 /** Spotify has no download for one track, so it goes into a private playlist that is kept offline. Nothing is created before the user agrees. */
-async function downloadTrack(d: EntityMenuDeps, uri: string): Promise<void> {
+export async function downloadTrack(d: EntityMenuDeps, uri: string): Promise<void> {
   const P = (globalThis as any).Spicetify?.Platform;
   try {
     let list = localStorage.getItem(OFFLINE_KEY) ?? "";
@@ -66,11 +69,21 @@ export function entityMenuItems(deps: EntityMenuDeps, uri: string, track?: Pick<
   const go = (u: string) => { const p = platform.uriToPath(u); if (p) platform.navigate(p); };
   const info = known ?? (track ? { name: track.title, subtitle: track.artists.map((a) => a.name).join(", "), image: track.image } : undefined);
   const items: MenuItem[] = [{ label: t("home.action.play"), iconName: "play", onSelect: () => platform.play(uri) }];
-  if ((playable || kind === "album" || kind === "playlist") && platform.capabilities().queueAdd) items.push({ label: t("menu.queue"), iconName: "queue", onSelect: () => void queueUri(platform, uri) });
+  if ((playable || kind === "album" || kind === "playlist") && platform.capabilities().queueAdd) items.push({ label: t("menu.queue"), iconName: "queue", action: "track.queue", onSelect: () => void queueUri(platform, uri) });
+  if (playable) {
+    items.push({ label: t("page.addToPlaylist"), iconName: "add", action: "track.playlists", onSelect: () => pickPlaylist(document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : document.body, deps, [uri]) });
+    if (kind === "track") {
+      const m = membership(platform), on = m.liked(uri);
+      m.want(uri);
+      if (on !== null) items.push({ label: t(on ? "dock_favorite_remove" : "dock_favorite_add"), iconName: "favorite", action: "track.like", onSelect: () => void (globalThis as any).Spicetify.Platform.LibraryAPI[on ? "remove" : "add"]({ uris: [uri] }).then(() => { m.setLiked([uri], !on); platform.notify(t(on ? "page.unsaved" : "page.saved")); }, () => platform.notify(t("page.changeFailed"), true)) });
+      items.push({ label: t("page.radio"), iconName: "queueAuto", action: "track.radio", onSelect: () => platform.play(`spotify:station:track:${uri.split(":")[2]}`) });
+    }
+  }
   if (!playable) items.push({ label: t("menu.open"), iconName: "openNew", onSelect: () => go(uri) });
-  if (track?.albumUri) items.push({ label: t("menu.album"), iconName: "album", onSelect: () => go(track.albumUri) });
-  const artist = track?.artists.find((a) => a.uri);
-  if (artist) items.push({ label: t("menu.artist"), iconName: "artist", onSelect: () => go(artist.uri) });
+  if (track?.albumUri) items.push({ label: t("menu.album"), iconName: "album", action: "track.album", onSelect: () => go(track.albumUri) });
+  const artists = track && artistItem(platform, track.artists);
+  if (artists) items.push(artists);
+  for (const extra of [creditsItem(platform, uri), tasteItem(platform, uri), playlistItem(deps, uri)]) if (extra) items.push(extra);
   const c = deps.client;
   if (c?.canDownload(uri)) {
     const on = c.offline(uri) !== "no";
@@ -79,7 +92,7 @@ export function entityMenuItems(deps: EntityMenuDeps, uri: string, track?: Pick<
   if (canPin(uri)) {
     const pinned = isPinned(store, uri);
     items.push({ label: t(pinned ? "menu.unpin" : "menu.pin"), iconName: "pin", onSelect: () => void togglePin(deps, uri, info) });
-    items.push({ label: t("menu.copy"), iconName: "copy", onSelect: () => {
+    items.push({ label: t("menu.copy"), iconName: "copy", action: "track.share", onSelect: () => {
       const [, type, id] = uri.split(":");
       navigator.clipboard.writeText(`https://open.spotify.com/${type}/${id}`).then(() => platform.notify(t("menu.copied")), () => platform.notify(t("menu.copyFailed"), true));
     } });

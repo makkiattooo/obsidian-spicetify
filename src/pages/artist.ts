@@ -10,7 +10,8 @@ import { TRACK_COLUMNS } from "../state/config.ts";
 import { gqlCards, gqlRow, pickSource } from "./source.ts";
 import { DEFAULT_SORT, type Row, type Stats } from "./model.ts";
 import { TrackList, type ListOptions } from "./list.ts";
-import { change, openRowMenu, setSaved } from "./actions.ts";
+import { membership } from "../playlists/membership.ts";
+import { change, openRowMenu, pickPlaylist, setSaved } from "./actions.ts";
 import { cardGrid, expandable, navRow, section } from "./cards.ts";
 import type { PageContext } from "./view.ts";
 
@@ -51,8 +52,9 @@ export function mountArtist(ctx: PageContext): void {
   const likes = new Map<string, boolean>();
   const here = (): boolean => platform.snapshot().contextUri === uri;
 
-  const opts = (): ListOptions => ({ layout: "classic", density: store.get().listDensity, album: false, reorder: false, columns: { ...Object.fromEntries(TRACK_COLUMNS.map((k) => [k, false])) as ListOptions["columns"], index: true, cover: true, album: !!data?.top.some((r) => r.album), playcount: true, plays: stats.size > 0, like: true, duration: true } });
+  const opts = (): ListOptions => ({ layout: "classic", density: store.get().listDensity, album: false, reorder: false, columns: { ...Object.fromEntries(TRACK_COLUMNS.map((k) => [k, false])) as ListOptions["columns"], index: true, cover: true, album: !!data?.top.some((r) => r.album), playcount: true, plays: stats.size > 0, lists: true, like: true, duration: true } });
   const list = new TrackList(root, opts(), {
+    membership: membership(platform), onLists: (rows, anchor) => pickPlaylist(anchor, ctx, rows.map((r) => r.uri)),
     stats: () => stats, liked: (u) => likes.get(u) ?? null, sort: () => DEFAULT_SORT, onSort: () => {},
     playing: () => { const s = platform.snapshot(); return s.track ? { uri: s.track.uri, paused: s.isPaused } : null; },
     onPlay: (r) => { const s = platform.snapshot(); if (s.track?.uri === r.uri && here()) platform.togglePlay(); else void platform.playList(uri, null, { uri: r.uri, uid: r.uid, index: r.index }).then((ok) => { if (!ok) platform.notify(t("page.changeFailed"), true); }); },

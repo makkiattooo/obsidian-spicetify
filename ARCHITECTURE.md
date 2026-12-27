@@ -79,3 +79,11 @@ Obsidian/
 - `src/cinematic/cinematic.ts`: the panel is a sibling of the picture inside `.ob-cine-host`, so opening it scales the picture as a whole and never restyles the composition. `src/settings/cineStudio.ts` draws the panel, and Settings uses the same one. Miniatures are the real markup, scaled.
 - `src/settings/workspace.ts`: `SETTINGS_GROUPS` lists the two groups; one search covers both.
 - Configuration schema 9. Older versions are migrated and left in storage.
+
+## 7.1.0 additions
+
+- `src/playlists/`: `membership.ts` (one batched answer to where a track is saved) and `editor.ts` (details, cover, collaborators).
+- `src/components/trackExtras.ts`: menu entries for Spotify functions beyond play and queue; `src/platform/services.ts` resolves client services that are not on `Spicetify.Platform`.
+- `src/dashboard/fit.ts` and `look.ts`: how every Home module uses its space and appearance options ([docs/widgets.md](docs/widgets.md)).
+- `src/playback/shuffleMenu.ts`: the three-mode shuffle selector.
+- Compatibility with Spotify functions: [docs/functional-parity.md](docs/functional-parity.md) (Polish).

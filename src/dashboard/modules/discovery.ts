@@ -11,21 +11,21 @@ import { periodOf, type Period } from "../../home/context.ts";
 import type { SpotifyEntity } from "../../platform/spotify.ts";
 import type { ModuleConfigField } from "../types.ts";
 import { homeFeed } from "../../pages/find.ts";
-import { VIEW_FIELD, artistNames, asyncEntities, chosen, defineModule, historyDisabled, limitField, liveBody, multiField, openEntity } from "./shared.ts";
+import { cap, VIEW_FIELD, artistNames, asyncEntities, chosen, defineModule, historyDisabled, limitField, liveBody, multiField, openEntity } from "./shared.ts";
 
 const PERIOD = { key: "range", label: "cfg.period", type: "select" as const, options: ["7d", "30d", "90d"].map((v) => ({ value: v, label: `ins.r.${v}` })) };
 
 function historyList(type: string, name: string, ic: ModuleDefinition["icon"], pick: "recentlyDiscoveredArtists" | "recentlyDiscoveredTracks", kind: "artist" | "track", emptyKey: string): ModuleDefinition {
   return defineModule({
     type, category: "discovery", pattern: kind === "artist" ? "artists" : "tracks", name, icon: ic,
-    size: [6, 4, 3, 2, 12, 8], config: [PERIOD, limitField(3, 15)], defaults: { range: "30d", limit: 6 }, deps: ["history"],
+    size: [6, 4, 3, 2, 12, 8], config: [PERIOD, limitField(3, 15)], defaults: { range: "30d", limit: 0 }, deps: ["history"],
     render(ctx) {
       const scope = new Scope(`mod:${type}`);
       const p = ctx.deps.platform;
       const run = liveBody(ctx, scope, async () => {
         if (!ctx.deps.store.get().historyEnabled) return [historyDisabled(ctx)];
         const a = await ctx.deps.history.getAnalytics((ctx.instance.config.range as TimeRangePreset) || "30d", { includeComparison: false });
-        const list = a[pick].slice(0, Number(ctx.instance.config.limit) || 6);
+        const list = a[pick].slice(0, cap(ctx));
         if (!list.length) return [emptyBlock(t(emptyKey), kind === "artist" ? "artist" : "play")];
         return [h("div", { className: "oh-list" }, ...list.map((it) => mediaRow({
           key: it.uri || it.name, title: it.name, subtitle: kind === "track" ? it.subtitle : undefined, trailing: fmtDuration(it.listenedMs), round: kind === "artist", fallback: kind === "artist" ? "artist" : "play",
@@ -64,8 +64,8 @@ const MADE_FOR_YOU = /^spotify:playlist:37i9dQZ(F1E|EVX)/;
 type Feed = Awaited<ReturnType<typeof homeFeed>>;
 function feedModule(type: string, name: string, icon: ModuleDefinition["icon"], pick: (ctx: ModuleRenderContext, feed: Feed) => Promise<SpotifyEntity[]>, emptyKey: string, extra?: ModuleConfigField): ModuleDefinition {
   return defineModule({
-    type, category: "discovery", pattern: "discovery", name, icon, size: [6, 4, 3, 2, 12, 8], config: [...(extra ? [extra] : []), VIEW_FIELD, limitField(2, 24)], defaults: { limit: 6, view: "covers", ...(extra ? { [extra.key]: "" } : {}) }, deps: ["discovery"],
-    render: (ctx) => asyncEntities(ctx, async () => (await pick(ctx, await homeFeed(ctx.deps.platform))).slice(0, Number(ctx.instance.config.limit) || 6), t(emptyKey), false, { library: false }),
+    type, category: "discovery", pattern: "discovery", name, icon, size: [6, 4, 3, 2, 12, 8], config: [...(extra ? [extra] : []), VIEW_FIELD, limitField(2, 24)], defaults: { limit: 0, view: "covers", ...(extra ? { [extra.key]: "" } : {}) }, deps: ["discovery"],
+    render: (ctx) => asyncEntities(ctx, async () => (await pick(ctx, await homeFeed(ctx.deps.platform))).slice(0, cap(ctx)), t(emptyKey), false, { library: false }),
   });
 }
 
@@ -74,13 +74,13 @@ const PICKS = ["now", "continue", "usual", "rediscover", "recent"] as const;
 export const DISCOVERY_MODULES: ModuleDefinition[] = [
   defineModule({
     type: "context-picks", category: "discovery", pattern: "picks", name: "Picks for Now", icon: "smartShuffle",
-    size: [6, 5, 4, 3, 12, 8], config: [multiField("sections", "cfg.sections", "cfg.pick", ...PICKS), limitField(2, 8)], defaults: { limit: 4, sections: [...PICKS] }, deps: ["history", "library", "clock"],
+    size: [6, 5, 4, 3, 12, 8], config: [multiField("sections", "cfg.sections", "cfg.pick", ...PICKS), limitField(2, 8)], defaults: { limit: 0, sections: [...PICKS] }, deps: ["history", "library", "clock"],
     render(ctx) {
       const scope = new Scope("mod:context-picks");
       const p = ctx.deps.platform;
       const load = liveBody(ctx, scope, async () => {
         if (!ctx.deps.store.get().homePersonalization.contextRecs) return [emptyBlock(t("home.ctx.off"), "smartShuffle")];
-          const limit = Number(ctx.instance.config.limit) || 4;
+          const limit = cap(ctx);
           const now = new Date();
           const c = contextOf(now);
           const histOn = ctx.deps.store.get().historyEnabled;
@@ -134,14 +134,14 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
     return (feed.find((s) => s.id === id || s.title === id) ?? (id ? undefined : feed[0]))?.cards ?? [];
   }, "home.mod.noSection", { key: "section", label: "cfg.section", type: "select", load: async (deps) => (await homeFeed(deps.platform)).filter((s) => s.cards.length > 1).map((s) => ({ value: s.title, label: s.title })) }),
   defineModule({
-    type: "new-releases", category: "discovery", pattern: "discovery", name: "New Releases", icon: "album", size: [6, 4, 3, 2, 12, 8], config: [VIEW_FIELD, limitField(2, 20)], defaults: { limit: 6, view: "covers" }, deps: ["discovery"],
-    render: (ctx) => asyncEntities(ctx, () => ctx.deps.platform.newReleases(Number(ctx.instance.config.limit) || 6), t("home.mod.noReleases"), false, { library: false }),
+    type: "new-releases", category: "discovery", pattern: "discovery", name: "New Releases", icon: "album", size: [6, 4, 3, 2, 12, 8], config: [VIEW_FIELD, limitField(2, 20)], defaults: { limit: 0, view: "covers" }, deps: ["discovery"],
+    render: (ctx) => asyncEntities(ctx, () => ctx.deps.platform.newReleases(cap(ctx)), t("home.mod.noReleases"), false, { library: false }),
   }),
   historyList("recently-discovered-artists", "Recently Discovered Artists", "artist", "recentlyDiscoveredArtists", "artist", "home.mod.noNewArtists"),
   historyList("recently-discovered-tracks", "Recently Discovered Tracks", "insights", "recentlyDiscoveredTracks", "track", "home.mod.noNewTracks"),
   defineModule({
     type: "rediscover-favorites", category: "discovery", pattern: "discovery", name: "Rediscover Forgotten Favorites", icon: "refresh",
-    size: [6, 4, 3, 2, 12, 8], config: [{ key: "days", label: "cfg.forgottenDays", type: "number", min: 7, max: 365, step: 1 }, limitField(3, 25)], defaults: { days: 30, limit: 6 }, deps: ["history"],
+    size: [6, 4, 3, 2, 12, 8], config: [{ key: "days", label: "cfg.forgottenDays", type: "number", min: 7, max: 365, step: 1 }, limitField(3, 25)], defaults: { days: 30, limit: 0 }, deps: ["history"],
     render(ctx) {
       const scope = new Scope("mod:rediscover");
       const p = ctx.deps.platform;
@@ -149,7 +149,7 @@ export const DISCOVERY_MODULES: ModuleDefinition[] = [
         if (!ctx.deps.store.get().historyEnabled) return [historyDisabled(ctx)];
         const a = await ctx.deps.history.getAnalytics("all", { includeComparison: false });
         const cutoff = Date.now() - (Number(ctx.instance.config.days) || 30) * 86_400_000;
-        const list: RankedItem[] = a.topTracks.filter((x) => x.qualifiedPlays >= 2 && x.lastPlayed < cutoff).slice(0, Number(ctx.instance.config.limit) || 6);
+        const list: RankedItem[] = a.topTracks.filter((x) => x.qualifiedPlays >= 2 && x.lastPlayed < cutoff).slice(0, cap(ctx));
         if (!list.length) return [emptyBlock(t("home.mod.noForgotten"), "refresh")];
         return [h("div", { className: "oh-list" }, ...list.map((it) => mediaRow({ key: it.uri || it.name, title: it.name, subtitle: it.subtitle, trailing: tp("home.unit.plays", it.qualifiedPlays), image: it.uri ? p.trackImage(it.uri) : null, fallback: "play",
           onOpen: () => it.uri && p.play(it.uri), onPlay: it.uri ? () => p.play(it.uri) : undefined, menu: it.uri ? (ev) => openEntityMenu(ctx.deps, it.uri, ev) : undefined })))];

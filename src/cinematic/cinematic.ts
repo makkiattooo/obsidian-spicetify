@@ -267,7 +267,9 @@ export class CinematicView {
     setAttr(ui.play, "aria-label", t(s.isPaused ? "dock_play" : "dock_pause"));
     this.root.classList.toggle("is-paused", s.isPaused);
     const mark = (b: HTMLElement, on: boolean) => { b.classList.toggle("is-active", on); setAttr(b, "aria-pressed", String(on)); };
-    mark(ui.shuffle, s.shuffle); mark(ui.repeat, s.repeat > 0); mark(ui.like, s.heart === true);
+    mark(ui.shuffle, s.shuffleMode !== "off"); mark(ui.repeat, s.repeat > 0); mark(ui.like, s.heart === true);
+    setIcon(ui.shuffle.querySelector("svg")!, s.shuffleMode === "smart" ? "smartShuffle" : s.shuffleMode === "shuffle" ? "shuffle" : "queueAuto", s.shuffleMode !== "off");
+    setAttr(ui.shuffle, "aria-label", t(s.shuffleMode === "smart" ? "shuffle.mode.smart" : s.shuffleMode === "shuffle" ? "shuffle.mode.shuffle" : "shuffle.mode.off"));
     ui.like.hidden = s.heart === null;
     setAttr(ui.like, "aria-label", t(s.heart ? "dock_favorite_remove" : "dock_favorite_add"));
     ui.like.classList.add("ob-heart");

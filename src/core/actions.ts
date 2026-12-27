@@ -8,7 +8,7 @@ import type { IconName } from "../icons/map.ts";
 
 export const ACTION_CATEGORIES = ["playback", "player", "navigation", "search", "library", "home", "insights", "video", "cinematic", "appearance", "layout", "downloads", "settings", "account", "macros"] as const;
 export type ActionCategory = (typeof ACTION_CATEGORIES)[number];
-export const CONTEXTS = ["app", "home", "library", "search", "player", "cinematic", "insights", "video", "page"] as const;
+export const CONTEXTS = ["app", "home", "library", "search", "player", "cinematic", "insights", "video", "page", "track"] as const;
 export type ActionContext = (typeof CONTEXTS)[number];
 
 export interface ActionValue { value: string; label: string }

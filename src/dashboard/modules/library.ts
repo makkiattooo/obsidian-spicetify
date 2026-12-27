@@ -10,7 +10,7 @@ import { morph } from "../morph.ts";
 import { openEntityMenu } from "../../components/entityMenu.ts";
 import { LIB_SORTS, arrange, toLibItem, type LibItem, type LibSort } from "../../library/model.ts";
 import { loadCollection } from "../../pages/source.ts";
-import { VIEW_FIELD, artistNames, asyncEntities, chosen, defineModule, flag, limitField, liveBody, multiField, openEntity, selectField } from "./shared.ts";
+import { cap, VIEW_FIELD, artistNames, asyncEntities, chosen, defineModule, flag, limitField, liveBody, multiField, openEntity, selectField } from "./shared.ts";
 
 const KINDS = ["playlist", "album", "artist", "show"] as const;
 type LibKind = (typeof KINDS)[number];
@@ -22,7 +22,7 @@ function entityModule(type: string, name: string, icon: ModuleDefinition["icon"]
     config: [...(many ? [multiField("kinds", "cfg.kinds", "cfg.kind", ...kinds)] : []), VIEW_FIELD, ...(o.pinned || o.sort === "added" ? [] : [selectField("sort", "cfg.sort", "lib.sort", ...LIB_SORTS)]), flag("showSub"), limitField(0, 48)],
     defaults: { limit: 0, view: "covers", showSub: true, ...(many ? { kinds: [...kinds] } : {}), ...(o.pinned || o.sort === "added" ? {} : { sort: o.sort ?? "recent" }) }, deps: ["library"],
     render(ctx) {
-      const c = ctx.instance.config, limit = Number(c.limit) || 24; // 0 = fit the available space
+      const c = ctx.instance.config, limit = cap(ctx); // 0 = fit the available space
       return asyncEntities(ctx, async () => {
         const want = many ? chosen(ctx, "kinds", kinds) : kinds;
         const all = (await ctx.deps.platform.libraryRaw()).map(toLibItem).filter((i): i is LibItem => !!i && want.includes(i.type as LibKind) && (!o.pinned || i.pinned));
@@ -33,6 +33,9 @@ function entityModule(type: string, name: string, icon: ModuleDefinition["icon"]
   });
 }
 
+/** Positions and lengths exist in the list only. */
+const LIST_FLAGS: ModuleDefinition["configSchema"] = [{ ...flag("showRank"), when: (c) => c.view !== "covers" }, { ...flag("showDuration"), when: (c) => c.view !== "covers" }];
+
 function trackList(ctx: ModuleRenderContext, tracks: Track[], limit: number): HTMLElement {
   const p = ctx.deps.platform, c = ctx.instance.config, list = tracks.slice(0, limit);
   const common = (tr: Track) => ({ key: tr.uri, title: tr.title, subtitle: artistNames(tr), image: tr.image || p.trackImage(tr.uri), onOpen: () => p.play(tr.uri), onPlay: () => p.play(tr.uri), menu: (ev: MouseEvent) => openEntityMenu(ctx.deps, tr.uri, ev, tr) });
@@ -42,10 +45,10 @@ function trackList(ctx: ModuleRenderContext, tracks: Track[], limit: number): HT
 
 function trackModule(type: string, name: string, icon: ModuleDefinition["icon"], deps: ModuleDefinition["dataDependencies"], load: (ctx: ModuleRenderContext, limit: number) => Promise<Track[]>, emptyKey: string, redraw: "recorded" | null, onSong = false): ModuleDefinition {
   return defineModule({
-    type, category: "library", pattern: "tracks", name, icon, size: [6, 4, 3, 2, 12, 8], config: [selectField("view", "cfg.view", "cfg.view", "list", "covers"), flag("showRank"), flag("showDuration"), limitField(3, 50)], defaults: { limit: 6, view: "list", showRank: false, showDuration: true }, deps,
+    type, category: "library", pattern: "tracks", name, icon, size: [6, 4, 3, 2, 12, 8], config: [selectField("view", "cfg.view", "cfg.view", "list", "covers"), ...LIST_FLAGS, limitField(3, 50)], defaults: { limit: 0, view: "list", showRank: false, showDuration: true }, deps,
     render(ctx) {
       const scope = new Scope(`mod:${type}`);
-      const limit = Number(ctx.instance.config.limit) || 6;
+      const limit = cap(ctx);
       const run = liveBody(ctx, scope, async () => {
         const tracks = await load(ctx, limit);
         return [tracks.length ? trackList(ctx, tracks, limit) : emptyBlock(t(emptyKey), "history")];
@@ -78,12 +81,12 @@ export const LIBRARY_MODULES: ModuleDefinition[] = [
   }, "home.mod.noRecent", "recorded", true),
   defineModule({
     type: "playlist-tracks", category: "library", pattern: "tracks", name: "Playlist Contents", icon: "playlist", size: [6, 4, 3, 2, 12, 10],
-    config: [{ key: "uri", label: "cfg.playlist", type: "select", load: async (deps) => (await deps.platform.libraryItems("playlists", 200)).map((x) => ({ value: x.uri, label: x.name })) }, selectField("order", "cfg.order", "cfg.order", "original", "newest", "random"), selectField("view", "cfg.view", "cfg.view", "list", "covers"), flag("showRank"), flag("showDuration"), limitField(3, 50)],
-    defaults: { uri: "", order: "original", view: "list", showRank: false, showDuration: true, limit: 8 }, deps: ["library"],
+    config: [{ key: "uri", label: "cfg.playlist", type: "select", load: async (deps) => (await deps.platform.libraryItems("playlists", 200)).map((x) => ({ value: x.uri, label: x.name })) }, selectField("order", "cfg.order", "cfg.order", "original", "newest", "random"), selectField("view", "cfg.view", "cfg.view", "list", "covers"), ...LIST_FLAGS, limitField(3, 50)],
+    defaults: { uri: "", order: "original", view: "list", showRank: false, showDuration: true, limit: 0 }, deps: ["library"],
     render(ctx) {
       const uri = String(ctx.instance.config.uri ?? ""), p = ctx.deps.platform;
       if (!/^spotify:playlist:[A-Za-z0-9]+$/.test(uri)) { replace(ctx.container, emptyBlock(t("home.mod.choosePlaylist"), "playlist")); return; }
-      const scope = new Scope("mod:playlist-tracks"), limit = Number(ctx.instance.config.limit) || 8, order = ctx.instance.config.order, dice = new Map<string, number>();
+      const scope = new Scope("mod:playlist-tracks"), limit = cap(ctx), order = ctx.instance.config.order, dice = new Map<string, number>();
       const run = liveBody(ctx, scope, async () => {
         const c = await p.remote.get(`home-list:${uri}`, 5 * 60_000, () => loadCollection("playlist", uri, p, ""));
         if (!c?.rows.length) return [emptyBlock(t("home.mod.playlistEmpty"), "playlist")];
@@ -153,7 +156,7 @@ export const LIBRARY_MODULES: ModuleDefinition[] = [
 
   defineModule({
     type: "downloads", category: "library", pattern: "media", name: "Downloads", icon: "download",
-    size: [4, 4, 3, 2, 12, 8], config: [limitField(2, 30)], defaults: { limit: 8 }, deps: ["library"],
+    size: [4, 4, 3, 2, 12, 8], config: [limitField(2, 30)], defaults: { limit: 0 }, deps: ["library"],
     render(ctx) {
       const scope = new Scope("mod:downloads"), { client, platform, openDownloads } = ctx.deps;
       const info = h("p", { className: "oh-muted" }), list = h("div", { className: "oh-list" });
@@ -161,10 +164,10 @@ export const LIBRARY_MODULES: ModuleDefinition[] = [
       if (!client?.canDownload()) { replace(ctx.container, emptyBlock(t("dl.premium"), "download")); return; }
       const mb = (n: number) => (n >= 1024 ? `${new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(n / 1024)} GB` : `${Math.round(n)} MB`);
       const load = async () => {
-        const [all, space] = await Promise.all([client.downloads().catch(() => null), client.storage()]);
+        const [all, space] = await Promise.all([client.downloads().catch(() => null), client.storage().catch(() => null)]);
         if (scope.isDisposed) return;
         const order = { downloading: 0, waiting: 1, yes: 2, no: 3 };
-        const shown = (all ?? []).sort((x, y) => order[x.state] - order[y.state]).slice(0, Number(ctx.instance.config.limit) || 8);
+        const shown = (all ?? []).sort((x, y) => order[x.state] - order[y.state]).slice(0, cap(ctx));
         info.textContent = space && shown.length ? `${t("dl.space")}: ${mb(space.downloads)}` : "";
         const state = (u: string) => { const s = client.offline(u); return s === "no" ? t(client.hasFailed(u) ? "dl.failed" : "dl.waiting") : t(`dl.${s}`); };
         morph(list, shown.length ? shown.map((e) => mediaRow({ key: e.uri, title: e.name, subtitle: [state(e.uri), e.by].filter(Boolean).join(" · "), image: e.image, onOpen: () => openEntity(ctx, e.uri) }))

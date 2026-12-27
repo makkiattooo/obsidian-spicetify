@@ -2,6 +2,7 @@
  * Obsidian's library panel. Spotify's own list re-renders its whole React tree when it is collapsed, filtered or sorted; this one
  * reads the library once through the client's API and draws only the entries on screen, so those actions cost a few milliseconds.
  */
+import { openBlend, openPeople } from "../playlists/editor.ts";
 import { h, nextFrame, replace, setAttr } from "../core/dom.ts";
 import { Scope } from "../core/lifecycle.ts";
 import { icon } from "../icons/index.ts";
@@ -10,10 +11,11 @@ import { t } from "../i18n/index.ts";
 import { Button, IconButton, askText, confirmDialog, menuLine, openContextMenu, openPopoverMenu, type MenuItem } from "../components/ui.ts";
 import { scroller, topLayer } from "../components/layer.ts";
 import { entityMenuItems } from "../components/entityMenu.ts";
+import { renameFolderItem } from "../components/trackExtras.ts";
 import { q } from "../platform/selectors.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
 import type { ConfigStore } from "../state/store.ts";
-import { change, editDetails } from "../pages/actions.ts";
+import { change } from "../pages/actions.ts";
 import { LIKED } from "../pages/source.ts";
 import { LIB_SORTS, arrange, sectioned, smart, tabsFor, toLibItem, type LibFacts, type LibItem, type LibRow, type LibTab } from "./model.ts";
 import { fold } from "../pages/model.ts";
@@ -192,6 +194,8 @@ export class LibraryPanel {
     this.head.querySelector(".ob-lib-view")?.addEventListener("click", (e) => openPopoverMenu(e.currentTarget as HTMLElement, this.viewItems(), "right"));
     this.head.querySelector(".ob-lib-add")?.addEventListener("click", (e) => openPopoverMenu(e.currentTarget as HTMLElement, [
       { label: t("page.newPlaylist"), iconName: "playlist", onSelect: () => void this.create(false) },
+      { label: t("create.collab"), iconName: "friends", onSelect: () => void this.create(false, true) },
+      { label: "Blend", iconName: "swap", onSelect: () => openBlend(this.deps.platform) },
       { label: t("lib.newFolder"), iconName: "storage", onSelect: () => void this.create(true) },
     ]));
     this.head.hidden = !rail && !l.header && !folder;
@@ -315,8 +319,14 @@ export class LibraryPanel {
       n.classList.toggle("is-paused", on && s.isPaused);
       const mark = n.querySelector<HTMLElement>(".ob-lib-off");
       if (mark) {
-        const state = client.canDownload(x.uri) ? client.offline(x.uri) : "no";
-        if (mark.dataset.state !== state) { mark.dataset.state = state; mark.hidden = state === "no"; replace(mark, state === "no" ? null : icon(state === "yes" ? "offline" : "download", { size: 16, fill: state === "yes" })); mark.title = state === "no" ? "" : t(`dl.${state}`); }
+        const raw = client.canDownload(x.uri) ? client.offline(x.uri) : "no";
+        const state = raw === "no" && client.hasFailed(x.uri) ? "failed" : raw;
+        if (mark.dataset.state !== state) {
+          mark.dataset.state = state;
+          mark.hidden = state === "no";
+          replace(mark, state === "no" ? null : icon(state === "yes" ? "offlineDone" : state === "failed" ? "error" : state === "waiting" ? "clock" : "download", { size: 16, fill: state === "yes" }));
+          mark.title = state === "no" ? "" : t(`dl.${state}`);
+        }
       }
     }
   }
@@ -348,19 +358,20 @@ export class LibraryPanel {
     this.paintHead();
     void this.load().then(() => { this.list.scrollTop = this.scrolls.get(this.scrollKey) ?? 0; });
   }
-  private async create(folder: boolean): Promise<void> {
+  private async create(folder: boolean, shared = false): Promise<void> {
     await change(this.deps, async () => {
       const R = P().RootlistAPI;
       const uri = folder ? (await R.createFolder(t("lib.newFolder"), { before: "start" }))?.uri : await R.createPlaylist(t("page.newPlaylist"), { before: "start" });
       if (!uri) throw new Error("not created");
       if (!folder) this.deps.platform.navigate(`/playlist/${uri.split(":")[2]}`);
+      // a collaborative playlist is a playlist plus Spotify's own invitation
+      if (shared) openPeople(this.deps.platform, uri);
     }, folder ? t("lib.folderCreated") : "");
   }
   private menu(x: LibItem, e: MouseEvent): void {
     const d = this.deps, collection = x.type === "collection" || x.type === "your-episodes";
-    const items: MenuItem[] = x.type === "folder" ? [{ label: t("menu.open"), iconName: "openNew", onSelect: () => this.open(x) }] : entityMenuItems(d, x.uri, undefined, { name: x.name, subtitle: x.by, image: x.image });
+    const items: MenuItem[] = x.type === "folder" ? [{ label: t("menu.open"), iconName: "openNew", onSelect: () => this.open(x) }, renameFolderItem(d.platform, { uri: x.uri, uid: x.rowId, name: x.name }, () => { d.platform.remote.invalidate("library"); void this.load(); })] : entityMenuItems(d, x.uri, undefined, { name: x.name, subtitle: x.by, image: x.image });
     if (!collection && x.type !== "folder") items.push({ label: t("lib.collections"), iconName: "grid", children: () => this.collections(x) }, { label: t(x.pinned ? "lib.unpin" : "lib.pin"), iconName: "pin", onSelect: () => void change(d, () => P().LibraryAPI[x.pinned ? "unpin" : "pin"](x.uri), "").then(() => { d.platform.remote.invalidate("library:panel"); void this.load(); }) });
-    if (x.type === "playlist" && x.own) items.push({ label: t("page.edit"), iconName: "edit", onSelect: () => void P().PlaylistAPI.getMetadata(x.uri).then((m: any) => editDetails(d, x.uri, { name: x.name, description: String(m?.description ?? "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'") }, () => {})) });
     if (!collection) items.push({ label: t(x.own ? (x.type === "folder" ? "lib.deleteFolder" : "page.delete") : "page.unsave"), iconName: "delete", onSelect: () => void this.remove(x) });
     openContextMenu(e, items);
   }

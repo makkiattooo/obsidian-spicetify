@@ -2,8 +2,8 @@
  * Shared module plumbing: definition factory, analytics binding (single cached load per change),
  * entity helpers. Modules compose `../kit.ts` components instead of hand-rolling markup.
  */
-import { replace, h } from "../../core/dom.ts";
 import { scroller } from "../../components/layer.ts";
+import { replace, h } from "../../core/dom.ts";
 import { Scope } from "../../core/lifecycle.ts";
 import { t } from "../../i18n/index.ts";
 import type { AnalyticsFilter, FullAnalytics, TimeRangePreset } from "../../history/analytics.ts";
@@ -28,10 +28,29 @@ export const RANGE_OPTIONS = ["today", "yesterday", "7d", "30d", "90d", "thisMon
 export const SOURCE_FIELD = selectField("source", "ins.source", "ins.source", "all", "observed", "imported");
 export const METRIC_FIELD: ModuleConfigField = { key: "sortBy", label: "cfg.metric", type: "select", options: [{ value: "listenedMs", label: "ins.sort.duration" }, { value: "qualifiedPlays", label: "ins.sort.plays" }] };
 export const sourceOf = (ctx: ModuleRenderContext): AnalyticsFilter | undefined => { const s = ctx.instance.config.source; return s === "observed" || s === "imported" ? { source: s } : undefined; };
-/** Every module can carry its own title and stand on the page without a card. */
-const COMMON: ModuleConfigField[] = [{ key: "title", label: "cfg.title", type: "text", common: true }, { ...selectField("surface", "cfg.surface", "cfg.surface", "card", "plain"), common: true }, { ...flag("hideTitle"), common: true }];
+/** Appearance options. Only the ones that change something in a module of this pattern are offered. */
+const shared = (f: ModuleConfigField): ModuleConfigField => ({ ...f, common: true });
+const COMMON: ModuleConfigField[] = [
+  shared({ key: "title", label: "cfg.title", type: "text" }),
+  shared(selectField("surface", "cfg.surface", "cfg.surface", "card", "plain", "tinted")),
+  shared(flag("hideTitle")),
+  shared(selectField("density", "cfg.density", "cfg.density", "normal", "compact", "spacious")),
+  shared(selectField("textSize", "cfg.textSize", "cfg.size", "normal", "small", "large")),
+];
+const COLLECTION: ModuleConfigField[] = [
+  shared(selectField("overflow", "cfg.overflow", "cfg.overflow", "fit", "scroll", "carousel")),
+  shared(selectField("cardFormat", "cfg.cardFormat", "cfg.format", "auto", "square", "wide", "compact")),
+  shared(selectField("coverSize", "cfg.coverSize", "cfg.cover", "auto", "small", "medium", "large")),
+  shared({ key: "columns", label: "cfg.columns", type: "number", min: 0, max: 8, step: 1 }),
+  shared(flag("showMeta")),
+];
+const COLLECTIONS: Pattern[] = ["picks", "media", "tracks", "artists", "discovery"];
+const ALIGNED: Pattern[] = ["playback", "stats", "timer", "utility"];
 export const RANGE_FIELD: ModuleConfigField = { key: "range", label: "cfg.range", type: "select", options: RANGE_OPTIONS };
-export const limitField = (min = 3, max = 20): ModuleConfigField => ({ key: "limit", label: "cfg.limit", type: "number", min, max, step: 1 });
+/** 0 = as many as fit the module; a number caps what is shown (what is loaded is a separate matter, see `cap`). */
+export const limitField = (_min = 0, max = 50): ModuleConfigField => ({ key: "limit", label: "cfg.limit", type: "number", min: 0, max, step: 1 });
+/** How many items to ask for: the chosen limit, or plenty to fill any size. */
+export const cap = (ctx: ModuleRenderContext, auto = 96): number => { const n = Math.round(Number(ctx.instance.config.limit)); return n > 0 ? n : auto; };
 
 /** Spec: [defaultW, defaultH, minW, minH, maxW, maxH]. */
 export type SizeSpec = [number, number, number, number, number, number];
@@ -58,11 +77,12 @@ export function defineModule(o: {
     nameKey: `mod.${o.type}`,
     icon: o.icon,
     defaultSize: { w, h: hh },
-    minSize: { w: mw, h: mh },
+    // every module has a compact form, so the grid only keeps what stays usable: two columns, and two rows for pictures over time
+    minSize: { w: Math.min(mw, 2), h: Math.min(mh, o.pattern === "chart" || o.pattern === "lyrics" || o.type === "video" ? 2 : 1) },
     maxSize: { w: xw, h: xh },
-    configSchema: [...(o.config ?? []), ...COMMON],
+    configSchema: [...(o.config ?? []), ...COMMON, ...(COLLECTIONS.includes(o.pattern) ? COLLECTION : []), ...(ALIGNED.includes(o.pattern) ? [shared(selectField("contentAlign", "cfg.align", "cfg.align", "start", "center"))] : [])],
     // An option without a default of its own starts at its first choice.
-    defaultConfig: { ...Object.fromEntries((o.config ?? []).filter((f) => f.options?.length && f.type === "select").map((f) => [f.key, f.options![0].value])), ...o.defaults },
+    defaultConfig: { ...Object.fromEntries((o.config ?? []).filter((f) => f.options?.length && f.type === "select").map((f) => [f.key, f.options![0].value])), ...(COLLECTIONS.includes(o.pattern) ? { showMeta: true } : {}), ...o.defaults },
     dataDependencies: o.deps,
     render: o.render,
   };
@@ -147,14 +167,14 @@ export function liveBody(ctx: ModuleRenderContext, scope: Scope, load: () => Pro
       if (scope.isDisposed || my !== seq) return;
       if (hasData) {
         morph(root, nodes);
-        root.querySelector?.(".is-fit")?.dispatchEvent(new Event("oh-refit"));
       } else replace(root, ...nodes);
       hasData = true;
       fails = 0;
       setStale(ctx, false);
       ctx.touch?.(now() - t0);
-    }).catch(() => {
+    }).catch((e) => {
       if (scope.isDisposed || my !== seq) return;
+      console.warn(`[Obsidian] module "${ctx.instance.type}" could not load`, e);
       if (hasData) setStale(ctx, true);
       else replace(root, errorBlock(t("home.state.error"), retry));
       // Recovers by itself too: 5 s, 10 s, 20 s … at most every minute, and never while Home is hidden.
@@ -212,8 +232,9 @@ export function bindAnalytics<T = FullAnalytics>(
       hasData = true;
       setStale(ctx, false);
       ctx.touch?.(now() - t0);
-    } catch {
+    } catch (e) {
       if (!alive || my !== seq) return;
+      console.warn(`[Obsidian] module "${ctx.instance.type}" could not load`, e);
       if (hasData) setStale(ctx, true);
       else replace(root, errorBlock(t("home.state.error"), run));
     }
@@ -230,13 +251,10 @@ export function bindAnalytics<T = FullAnalytics>(
   };
 }
 
-/**
- * Media-card grid with as many rows and columns as the module's REAL size can hold (measured, not guessed from the window).
- * What does not fit continues sideways, one screen per arrow click.
- */
+/** Covers in a grid that wraps; how many are seen is decided by the module's size (see ../fit.ts). */
 export function entityGrid(ctx: ModuleRenderContext, items: SpotifyEntity[], emptyMsg: string, round = false): HTMLElement {
   if (!items.length) return emptyBlock(emptyMsg);
-  const grid = h("div", { className: "oh-media-grid is-fit" },
+  const grid = h("div", { className: "oh-media-grid" },
     ...items.map((it) => mediaCard({
       key: it.uri,
       title: it.name || it.uri,
@@ -248,32 +266,8 @@ export function entityGrid(ctx: ModuleRenderContext, items: SpotifyEntity[], emp
       onPlay: () => ctx.deps.platform.play(it.uri),
       menu: (ev) => openEntityMenu(ctx.deps, it.uri, ev),
     })));
-  const wrap = scroller(grid, t(`mod.${ctx.instance.type}`));
-  wrap.classList.add("oh-fit");
-  if (typeof ResizeObserver !== "undefined") {
-    const fit = () => {
-      const host = wrap.parentElement;
-      if (!host || !grid.isConnected) { ro.disconnect(); return; }
-      if (!host.clientHeight) return; // Home is hidden: keep the last fit
-      const kids = [...grid.children] as HTMLElement[];
-      grid.classList.remove("is-pages");
-      const cs = getComputedStyle(grid);
-      const cols = Math.max(1, cs.gridTemplateColumns.split(" ").filter(Boolean).length);
-      const first = kids[0]?.getBoundingClientRect();
-      const avail = host.clientHeight;
-      if (!first || !first.height || !avail) return;
-      const gap = parseFloat(cs.rowGap) || 0;
-      const rows = Math.max(1, Math.floor((avail + gap) / (first.height + gap)));
-      if (kids.length <= rows * cols) return;
-      grid.style.setProperty("--rows", String(rows));
-      grid.style.setProperty("--col", `${(grid.clientWidth - (cols - 1) * (parseFloat(cs.columnGap) || 0)) / cols}px`);
-      grid.classList.add("is-pages");
-    };
-    const ro = new ResizeObserver(() => fit());
-    grid.addEventListener("oh-refit", fit); // a live refresh may have added items
-    requestAnimationFrame(() => { if (wrap.parentElement) ro.observe(wrap.parentElement); fit(); });
-  }
-  return wrap;
+  // sideways scrolling only when it was asked for
+  return ctx.instance.config.overflow === "carousel" ? scroller(grid, ctx.instance.type) : grid;
 }
 
 export const VIEW_FIELD = selectField("view", "cfg.view", "cfg.view", "covers", "list");

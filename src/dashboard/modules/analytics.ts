@@ -14,7 +14,7 @@ import { mountHeatmap } from "../heatmap.ts";
 import { alignPrevious, denseDaily, parseDay } from "../../insights/series.ts";
 import { mountChart, niceDurationMax, niceMax, type ChartHandle, type ChartPoint } from "../chart.ts";
 import { emptyBlock, mediaCard, mediaRow, statTile } from "../kit.ts";
-import { METRIC_FIELD, RANGE_FIELD, SOURCE_FIELD, bindAnalytics, chosen, defineModule, flag, historyDisabled, limitField, liveBody, multiField, openEntity, selectField, sourceOf, type SizeSpec } from "./shared.ts";
+import { cap, METRIC_FIELD, RANGE_FIELD, SOURCE_FIELD, bindAnalytics, chosen, defineModule, flag, historyDisabled, limitField, liveBody, multiField, openEntity, selectField, sourceOf, type SizeSpec } from "./shared.ts";
 
 const num = (n: number) => new Intl.NumberFormat(locale()).format(n);
 const RANGED = [RANGE_FIELD, SOURCE_FIELD];
@@ -24,12 +24,12 @@ const ICONS: Record<Kind, IconName> = { artist: "artist", track: "play", album: 
 function rankedModule(type: string, name: string, kind: Kind, icon: IconName, emptyKey: string): ModuleDefinition {
   return defineModule({
     type, category: "analytics", pattern: kind === "artist" ? "artists" : "tracks", name, icon, size: [4, 4, 3, 2, 12, 10],
-    config: [RANGE_FIELD, SOURCE_FIELD, METRIC_FIELD, limitField(3, 50), selectField("view", "cfg.view", "cfg.view", "list", "covers", "bars"), flag("showRank"), flag("showBar"), flag("showValue")],
-    defaults: { range: "30d", limit: 6, sortBy: "listenedMs", view: "list", showRank: true, showBar: true, showValue: true }, deps: ["history"],
+    config: [RANGE_FIELD, SOURCE_FIELD, METRIC_FIELD, limitField(3, 50), selectField("view", "cfg.view", "cfg.view", "list", "covers", "bars"), { ...flag("showRank"), when: (c) => c.view !== "covers" }, { ...flag("showBar"), when: (c) => c.view === "list" }, flag("showValue")],
+    defaults: { range: "30d", limit: 0, sortBy: "listenedMs", view: "list", showRank: true, showBar: true, showValue: true }, deps: ["history"],
     // Without a source filter the incremental per-day aggregates answer; they do not keep sources or playlists apart.
     render: (ctx) => bindAnalytics<RankedItem[]>(ctx, "30d", (items, root) => replace(root, ranked(ctx, items, kind, t(emptyKey))), {
       fetch: async (range, sortBy) => {
-        const filter = sourceOf(ctx), limit = Number(ctx.instance.config.limit) || 6;
+        const filter = sourceOf(ctx), limit = cap(ctx);
         if (!filter && kind !== "playlist") return ctx.deps.history.getRankings(range, kind, sortBy, Math.max(20, limit));
         const a = await ctx.deps.history.getAnalytics(range, { sortBy, filter, includeComparison: false });
         const list = (kind === "track" ? a.topTracks : kind === "artist" ? a.topArtists : kind === "album" ? a.topAlbums : a.topPlaylists).slice(0, limit);
@@ -45,7 +45,7 @@ function rankedModule(type: string, name: string, kind: Kind, icon: IconName, em
 
 function ranked(ctx: ModuleRenderContext, all: RankedItem[], kind: Kind, emptyMsg: string): HTMLElement {
   if (!all.length) return emptyBlock(emptyMsg, ICONS[kind]);
-  const c = ctx.instance.config, p = ctx.deps.platform, items = all.slice(0, Number(c.limit) || 6);
+  const c = ctx.instance.config, p = ctx.deps.platform, items = all.slice(0, cap(ctx));
   const val = (x: RankedItem) => (c.sortBy === "qualifiedPlays" ? x.qualifiedPlays : x.listenedMs), max = Math.max(1, val(items[0]));
   const image = (x: RankedItem) => (!x.uri ? null : kind === "artist" ? p.artistImage(x.uri) : kind === "track" ? p.trackImage(x.uri) : kind === "album" ? p.albumImage(x.uri) : p.describe(x.uri).then((d) => d?.image ?? ""));
   const text = (x: RankedItem) => (c.showValue === false ? undefined : c.sortBy === "qualifiedPlays" ? tp("home.unit.plays", x.qualifiedPlays) : fmtDuration(x.listenedMs));
@@ -163,9 +163,9 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
   tileModule("discovery-stats", "Discovery Statistics", "navigation", [4, 2, 3, 2, 12, 4], ["newArtists", "newTracks", "newShare"], ["newArtists", "newTracks", "newShare"], "", "30d"),
   defineModule({
     type: "listening-sessions", category: "analytics", pattern: "tracks", name: "Listening Sessions", icon: "history",
-    size: [6, 3, 3, 2, 12, 8], config: [...RANGED, limitField(3, 30), selectField("order", "cfg.order", "cfg.order", "newest", "longest")], defaults: { range: "7d", limit: 6, order: "newest" }, deps: ["history"],
+    size: [6, 3, 3, 2, 12, 8], config: [...RANGED, limitField(3, 30), selectField("order", "cfg.order", "cfg.order", "newest", "longest")], defaults: { range: "7d", limit: 0, order: "newest" }, deps: ["history"],
     render: (ctx) => bindAnalytics(ctx, "7d", (a, root) => {
-      const c = ctx.instance.config, list = (c.order === "longest" ? [...a.sessions].sort((x, y) => y.listenedMs - x.listenedMs) : a.sessions).slice(0, Number(c.limit) || 6);
+      const c = ctx.instance.config, list = (c.order === "longest" ? [...a.sessions].sort((x, y) => y.listenedMs - x.listenedMs) : a.sessions).slice(0, cap(ctx));
       const max = list.reduce((m, s) => Math.max(m, s.listenedMs), 1);
       replace(root, list.length ? h("div", { className: "oh-list" }, ...list.map((s) => h("div", { className: "oh-row is-static", "data-key": s.sessionId },
         h("span", { className: "oh-row-meta" }, h("span", { className: "oh-row-title oh-trunc" }, s.topArtist || t("ins.unknownArtist")), h("span", { className: "oh-row-sub oh-trunc" }, `${formatDate(s.startTs, locale(), { dateStyle: "medium", timeStyle: "short" })} · ${tp("home.unit.tracks", s.trackCount)}`), h("span", { className: "oh-row-bar" }, h("i", { style: `width:${Math.max(4, Math.round((s.listenedMs / max) * 100))}%` }))),
@@ -221,12 +221,12 @@ export const ANALYTICS_MODULES: ModuleDefinition[] = [
   }),
   defineModule({
     type: "listening-log", category: "analytics", pattern: "tracks", name: "Listening Log", icon: "history",
-    size: [6, 4, 4, 2, 12, 10], config: [SOURCE_FIELD, limitField(3, 50), flag("hideSkipped")], defaults: { limit: 10, hideSkipped: false }, deps: ["history"],
+    size: [6, 4, 4, 2, 12, 10], config: [SOURCE_FIELD, limitField(3, 50), flag("hideSkipped")], defaults: { limit: 0, hideSkipped: false }, deps: ["history"],
     render(ctx) {
       const scope = new Scope("mod:log"), { platform: p, history } = ctx.deps;
       const run = liveBody(ctx, scope, async () => {
         if (!ctx.deps.store.get().historyEnabled) return [historyDisabled(ctx)];
-        const n = Number(ctx.instance.config.limit) || 10, src = sourceOf(ctx)?.source;
+        const n = cap(ctx), src = sourceOf(ctx)?.source;
         const list = (await history.db.query({ limit: n * 4, source: src, accountHash: history.currentAccountHash })).filter((e) => e.title && e.listenedMs > 0 && !(ctx.instance.config.hideSkipped && e.skipped)).slice(0, n);
         return [list.length ? h("div", { className: "oh-list" }, ...list.map((e) => mediaRow({ key: e.id, title: e.title, subtitle: `${e.artists.map((x) => x.name).join(", ")} · ${formatRelative(e.endTs, Date.now(), locale())}`, trailing: fmtDuration(e.listenedMs), image: p.trackImage(e.uri), fallback: "play", onOpen: () => p.play(e.uri), onPlay: () => p.play(e.uri), menu: (ev) => openEntityMenu(ctx.deps, e.uri, ev) }))) : emptyBlock(t("home.mod.noRecent"), "history")];
       }, 5);

@@ -5,7 +5,7 @@ import { DEFAULT_PERSONALIZATION, type PersonalizationPrefs } from "../home/cont
 import type { TimeRangePreset } from "../history/analytics.ts";
 import { DEFAULT_DOCK_EXTRA, DEFAULT_ISLANDS, DEFAULT_LIB, DEFAULT_SLOTS, DEFAULT_TOPBAR, DEFAULT_VIDEO, slotsFromItems, validateDockExtra, validateIslands, validateKeys, validateLib, validateMacros, validateProfiles, validateRules, validateSlots, validateThemeExtra, validateTopbar, validateVideo, type DockExtra, type DockSlots, type IslandsCfg, type KeyMap, type LibCfg, type Macro, type ThemeExtra, type ThemeRule, type TopbarCfg, type UiProfile, type VideoCfg, PROFILE_PARTS, type ProfilePart } from "./studio.ts";
 
-export const VERSION = "7.0.4";
+export const VERSION = "7.1.0";
 export const RELEASE_NAME = "Complete Interface";
 export const SCHEMA_VERSION = 9;
 export const STORAGE_KEY = "obsidian:config:v9";
@@ -79,8 +79,15 @@ export const SEARCH_SECTIONS = ["tracks", "artists", "albums", "playlists", "sho
 export type SearchSection = (typeof SEARCH_SECTIONS)[number];
 export const LIST_KINDS = ["playlist", "liked", "album"] as const;
 export type ListKind = (typeof LIST_KINDS)[number];
-export const TRACK_COLUMNS = ["index", "cover", "artist", "album", "added", "addedBy", "year", "playcount", "plays", "lastPlayed", "like", "duration"] as const;
+export const TRACK_COLUMNS = ["index", "cover", "artist", "album", "added", "addedBy", "year", "playcount", "plays", "lastPlayed", "offline", "lists", "like", "duration"] as const;
 export type TrackColumn = (typeof TRACK_COLUMNS)[number];
+/** The user's order, completed with the columns it does not know yet (added after their usual neighbour). */
+export function columnOrder(raw: unknown): TrackColumn[] {
+  const known = TRACK_COLUMNS as readonly string[];
+  const out = (Array.isArray(raw) ? [...new Set(raw)].filter((k): k is TrackColumn => known.includes(k as string)) : []);
+  TRACK_COLUMNS.forEach((k, i) => { if (!out.includes(k)) out.splice(i ? out.indexOf(TRACK_COLUMNS[i - 1]) + 1 : 0, 0, k); });
+  return out;
+}
 const flags = <K extends string>(keys: readonly K[], raw: unknown, d: Record<K, boolean>): Record<K, boolean> =>
   Object.fromEntries(keys.map((k) => [k, typeof (raw as any)?.[k] === "boolean" ? (raw as any)[k] : d[k]])) as Record<K, boolean>;
 
@@ -317,6 +324,7 @@ export interface Config {
   pageViews: Record<PageView, boolean>;
   listLayouts: Record<ListKind, ListLayout>;
   listColumns: Record<TrackColumn, boolean>;
+  listColumnOrder: TrackColumn[];
   listDensity: E<"listDensity">;
   searchLayout: E<"searchLayout">;
   searchSections: SearchSection[];
@@ -477,7 +485,8 @@ export const DEFAULT_CONFIG: Config = {
   playlistHeader: "dynamic",
   pageViews: { playlist: true, liked: true, album: true, artist: true, search: true, browse: true, profile: true, show: true },
   listLayouts: { playlist: "classic", liked: "classic", album: "classic" },
-  listColumns: { index: true, cover: true, artist: true, album: true, added: true, addedBy: false, year: false, playcount: true, plays: false, lastPlayed: false, like: true, duration: true },
+  listColumns: { index: true, cover: true, artist: true, album: true, added: true, addedBy: false, year: false, playcount: true, plays: false, lastPlayed: false, offline: false, lists: true, like: true, duration: true },
+  listColumnOrder: [...TRACK_COLUMNS],
   listDensity: "normal",
   searchLayout: "cards",
   searchSections: [...SEARCH_SECTIONS],
@@ -825,6 +834,7 @@ export function validateConfig(raw: unknown): Config {
     pageViews: flags(PAGE_VIEWS, s.pageViews, d.pageViews),
     listLayouts: Object.fromEntries(LIST_KINDS.map((k) => [k, pick((s.listLayouts as any)?.[k], ENUMS.listLayout, d.listLayouts[k])])) as Config["listLayouts"],
     listColumns: flags(TRACK_COLUMNS, s.listColumns, d.listColumns),
+    listColumnOrder: columnOrder(s.listColumnOrder),
     listDensity: pick(s.listDensity, ENUMS.listDensity, d.listDensity),
     searchLayout: pick(s.searchLayout, ENUMS.searchLayout, d.searchLayout),
     searchSections: Array.isArray(s.searchSections) ? [...new Set(s.searchSections as unknown[])].filter((k): k is SearchSection => SEARCH_SECTIONS.includes(k as SearchSection)) : [...d.searchSections],
@@ -949,7 +959,7 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   sidebar: ["sidebarSection"],
   library: ["libraryOwn", "libraryRail", "librarySort", "libraryMode", "libraryArtwork", "hidePodcasts", "density", "lib"],
   pages: ["pageViews"],
-  lists: ["listLayouts", "listColumns", "listDensity"],
+  lists: ["listLayouts", "listColumns", "listColumnOrder", "listDensity"],
   headers: ["artistHeader", "albumHeader", "playlistHeader"],
   search: ["searchOwn", "searchLayout", "searchSections"],
   dock: ["dockEnabled", ...DOCK_LOOK_KEYS, "timeDisplay", "artworkClickAction"],

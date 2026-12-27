@@ -29,8 +29,16 @@ export const validateMacros = (raw: unknown): Macro[] => list(raw, 40).map((r) =
 // ---------------------------------------------------------------- top bar
 
 export const TOP_ITEMS = ["back", "forward", "home", "search", "browse", "marketplace", "library", "panel", "palette", "insights", "history", "downloads", "cinematic", "profiles", "theme", "settings", "notifications", "friends", "account"] as const;
-export interface TopbarCfg { own: boolean; left: string[]; center: string[]; right: string[]; icon: number; gap: number; compact: boolean; controls: "auto" | "native" | "own" }
-export const DEFAULT_TOPBAR: TopbarCfg = { own: true, left: ["back", "forward", "marketplace"], center: ["home", "search"], right: ["library", "panel", "sep", "palette", "cinematic", "sep", "notifications", "friends", "settings", "account"], icon: 20, gap: 2, compact: false, controls: "auto" };
+export interface TopbarCfg { own: boolean; left: string[]; center: string[]; right: string[]; icon: number; gap: number; compact: boolean; controls: "auto" | "native" | "own"; priority: Record<string, TopPriority>; rev: number }
+/** How long an item stays in a narrowing bar; "menu" means it lives in the "…" menu by the user's choice. */
+export const TOP_PRIORITIES = ["critical", "high", "normal", "low", "menu"] as const;
+export type TopPriority = (typeof TOP_PRIORITIES)[number];
+/** Basic navigation: outside the hiding mechanism altogether, whatever a saved priority says. The search field and window buttons are too. */
+export const TOP_FIXED: readonly string[] = ["back", "forward", "home", "browse", "more"];
+const PRIORITY: Record<string, TopPriority> = { account: "high", downloads: "high", settings: "high", library: "low", panel: "low", cinematic: "low", theme: "low", profiles: "low", history: "low", insights: "low" };
+export const topPriority = (c: Pick<TopbarCfg, "priority">, id: string): TopPriority => (TOP_FIXED.includes(id) ? "critical" : c.priority[id] ?? PRIORITY[id] ?? "normal");
+export const DEFAULT_TOPBAR: TopbarCfg = { own: true, left: ["back", "forward", "marketplace"], center: ["home", "search"], right: ["palette", "cinematic", "sep", "notifications", "friends", "settings", "account"], icon: 20, gap: 2, compact: false, controls: "auto", priority: {}, rev: 2 };
+const OLD_RIGHT = "library,panel,sep,palette,cinematic,sep,notifications,friends,settings,account";
 /** "sep" and "space" may repeat; "do:<action>" is a button of the user's own. */
 const topItem = (v: unknown): v is string => v === "sep" || v === "space" || (TOP_ITEMS as readonly unknown[]).includes(v) || (typeof v === "string" && v.startsWith("do:") && isRef(v.slice(3)));
 export function placeOnce(zones: unknown[][], ok: (v: unknown) => v is string, max = 24): string[][] {
@@ -40,11 +48,14 @@ export function placeOnce(zones: unknown[][], ok: (v: unknown) => v is string, m
 export function validateTopbar(raw: unknown): TopbarCfg {
   const o = obj(raw), d = DEFAULT_TOPBAR, has = ["left", "center", "right"].some((k) => Array.isArray(o[k]));
   const [left, center, right] = has ? placeOnce([list(o.left, 40), list(o.center, 40), list(o.right, 40)], topItem) : [d.left, d.center, d.right].map((x) => [...x]);
+  // the two width buttons left the default bar; only an untouched old default is moved along, once
+  if (Number(o.rev ?? 0) < 2 && right.join() === OLD_RIGHT) right.splice(0, 3);
+  const priority = Object.fromEntries(Object.entries(obj(o.priority)).filter(([k, v]) => topItem(k) && (TOP_PRIORITIES as readonly unknown[]).includes(v))) as Record<string, TopPriority>;
   // the search field is anchored to the middle of the bar
   for (const z of [left, right]) { const i = z.indexOf("search"); if (i >= 0) { z.splice(i, 1); center.push("search"); } }
   // the search field has a Browse button of its own
   if (center.includes("search")) for (const z of [left, center, right]) { const i = z.indexOf("browse"); if (i >= 0) z.splice(i, 1); }
-  return { own: flag(o.own, d.own), left, center, right, icon: int(o.icon, 16, 24, d.icon), gap: int(o.gap, 0, 12, d.gap), compact: flag(o.compact, d.compact), controls: one(o.controls, ["auto", "native", "own"], d.controls) };
+  return { own: flag(o.own, d.own), left, center, right, icon: int(o.icon, 16, 24, d.icon), gap: int(o.gap, 0, 12, d.gap), compact: flag(o.compact, d.compact), controls: one(o.controls, ["auto", "native", "own"], d.controls), priority, rev: 2 };
 }
 
 // ---------------------------------------------------------------- islands

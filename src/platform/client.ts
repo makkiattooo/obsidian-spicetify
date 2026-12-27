@@ -17,17 +17,20 @@ export interface Friend { uri: string; name: string; image: string; at: number; 
 export interface ProfileInfo { uri: string; name: string; image: string; followers: number | null; following: number | null; playlists: { uri: string; name: string; image: string; followers: number | null; owner: string }[]; self: boolean; isFollowing: boolean | null }
 export interface Person { uri: string; name: string; image: string; followers: number | null; following: boolean | null }
 export type Offline = "no" | "waiting" | "downloading" | "yes";
+export interface DownloadProgress { syncing: boolean; percentage: number; currentItem: number; totalItems: number }
 export interface DownloadEntry { uri: string; name: string; by: string; image: string; state: Offline; kind: string }
+export interface DownloadSummary { active: number; waiting: number; done: number; failed: number; percent: number | null; currentItem: number; totalItems: number }
 
 export class ClientServices {
-  readonly events = new Emitter<{ private: boolean; downloads: { uri: string; state: Offline } | null; progress: { done: number; total: number } | null; downloadError: string }>();
+  readonly events = new Emitter<{ private: boolean; downloads: { uri: string; state: Offline } | null; progress: { done: number; total: number; percent: number } | null; downloadError: string }>();
   private scope = new Scope("client");
   private privateOn: boolean | null = null;
   private seen = new Map<string, Offline>();
   /** Lists that are kept offline, from Spotify's own overview. */
   private lists = new Set<string>();
   private watched = new Set<string>();
-  private progress = new Map<string, number>();
+  private progress = new Map<string, DownloadProgress>();
+  private totalProg: DownloadProgress | null = null;
   private failed = new Set<string>();
   private spotify: SpotifyPlatform;
   constructor(spotify: SpotifyPlatform) { this.spotify = spotify; }
@@ -53,7 +56,13 @@ export class ClientServices {
     if (typeof ev?.addListener !== "function") return false;
     const on = (type: string, fn: (d: any) => void) => { const f = (e: any) => fn(e?.data ?? e); ev.addListener(type, f); this.scope.add(() => ev.removeListener?.(type, f)); };
     void this.refreshLists();
-    on("update_total_progress", (d) => { const x = d?.progress, total = Number(x?.totalItems) || 0; this.events.emit("progress", x?.syncing && total ? { done: Number(x.currentItem) || 0, total } : null); });
+    on("update_total_progress", (d) => {
+      const x = d?.progress, total = Number(x?.totalItems) || 0, done = Number(x?.currentItem) || 0;
+      const pct = Number.isFinite(Number(x?.percentage)) ? Math.round(Number(x.percentage)) : total ? Math.round((done / total) * 100) : 0;
+      const syncing = !!x?.syncing && (total > 0 || pct < 100);
+      this.totalProg = syncing ? { syncing: true, percentage: pct, currentItem: done, totalItems: total } : null;
+      this.events.emit("progress", syncing ? { done, total, percent: pct } : null);
+    });
     on("error", (d) => { if (d?.uri) this.failed.add(d.uri); this.events.emit("downloadError", String(d?.uri ?? "")); });
     return true;
   }
@@ -142,8 +151,43 @@ export class ClientServices {
     try { now = this.norm(P()?.OfflineAPI?.getAvailabilitySync?.(uri)); } catch { /* not in this version */ }
     return now === "no" && this.lists.has(uri) && !this.watched.has(uri) ? "yes" : now;
   }
+  /** Offline availability of a single track/episode directly from Spotify's sync cache. */
+  trackOffline(uri: string): Offline {
+    try { return this.norm(P()?.OfflineAPI?.getAvailabilitySync?.(uri)); } catch { return "no"; }
+  }
   /** Percentage of a running download, when Spotify reports one. */
-  percent(uri: string): number | null { return this.offline(uri) === "downloading" ? this.progress.get(uri) ?? null : null; }
+  percent(uri: string): number | null {
+    if (this.offline(uri) !== "downloading") return null;
+    const p = this.progress.get(uri);
+    return p ? p.percentage : null;
+  }
+  /** Detailed native progress (percentage + currentItem / totalItems) for a downloading context. */
+  contextProgress(uri: string): DownloadProgress | null {
+    const st = this.offline(uri);
+    if (st !== "downloading" && st !== "waiting") return null;
+    return this.progress.get(uri) ?? null;
+  }
+  totalProgress(): DownloadProgress | null { return this.totalProg; }
+  downloadSummary(): DownloadSummary {
+    let active = 0, waiting = 0, done = 0;
+    const uris = new Set([...this.lists, ...this.seen.keys()]);
+    for (const u of uris) {
+      const s = this.offline(u);
+      if (s === "downloading") active++;
+      else if (s === "waiting") waiting++;
+      else if (s === "yes") done++;
+    }
+    const tp = this.totalProg;
+    return {
+      active,
+      waiting,
+      done,
+      failed: this.failed.size,
+      percent: tp ? tp.percentage : null,
+      currentItem: tp?.currentItem ?? 0,
+      totalItems: tp?.totalItems ?? 0,
+    };
+  }
   /** Spotify reports the state of a list only to listeners that name it. One listener per list, kept for the session. */
   watch(uri: string): void {
     const ev = P()?.OfflineAPI?.getEvents?.();
@@ -155,14 +199,19 @@ export class ClientServices {
       const now = this.norm(d.availability);
       if (now === last) return;
       last = now; this.seen.set(uri, now);
-      if (now === "yes") this.lists.add(uri); else if (now === "no") this.lists.delete(uri);
+      if (now === "yes") { this.lists.add(uri); this.progress.delete(uri); } else if (now === "no") { this.lists.delete(uri); this.progress.delete(uri); }
       if (now !== "no") this.failed.delete(uri);
       this.events.emit("downloads", { uri, state: now });
     };
     const share = (e: any) => {
-      const d = e?.data ?? e, x = Number(d?.progress?.percentage);
-      if (d?.uri !== uri || !Number.isFinite(x) || this.progress.get(uri) === Math.round(x)) return;
-      this.progress.set(uri, Math.round(x));
+      const d = e?.data ?? e, p = d?.progress;
+      if (d?.uri !== uri || !p) return;
+      const pct = Number(p.percentage), cur = Number(p.currentItem) || 0, tot = Number(p.totalItems) || 0;
+      if (!Number.isFinite(pct)) return;
+      const next: DownloadProgress = { syncing: !!p.syncing, percentage: Math.round(pct), currentItem: cur, totalItems: tot };
+      const prev = this.progress.get(uri);
+      if (prev && prev.percentage === next.percentage && prev.currentItem === next.currentItem && prev.totalItems === next.totalItems) return;
+      this.progress.set(uri, next);
       this.events.emit("downloads", { uri, state: this.offline(uri) });
     };
     const o = { uri };

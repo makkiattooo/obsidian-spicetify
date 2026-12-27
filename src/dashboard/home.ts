@@ -16,6 +16,8 @@ import { openPopoverMenu } from "../components/ui.ts";
 import { openHomeDialog } from "./dialog.ts";
 import { HomeHeader } from "../home/header.ts";
 import { openModuleLibrary } from "./picker.ts";
+import { fitBody } from "./fit.ts";
+import { applyLook, overflowOf } from "./look.ts";
 import { configForm, livePreview, type Draft, type Size } from "./form.ts";
 import { CHROMELESS, instanceName, moduleName } from "./modules/shared.ts";
 import {
@@ -24,10 +26,13 @@ import {
   findNextOpenSlot,
   projectLayoutForColumns,
   resolveCollisions,
+  placementFree,
+  settleModule,
   responsiveColumns,
   UndoRedoStack,
   validateAndMigrateLayout,
 } from "./grid.ts";
+import type { GridRect } from "./types.ts";
 import { BUILTIN_DASHBOARD_PRESETS, LEGACY_MINIMAL_SIGNATURE, createPresetLayout, layoutSignature } from "./presets.ts";
 import { createDefaultRegistry } from "./modules/index.ts";
 import type {
@@ -364,6 +369,7 @@ export class ObsidianHome {
             h("button", { className: "oh-btn oh-btn-secondary", type: "button", onClick: () => this.openModulePicker() }, icon("add", { size: 16 }), h("span", {}, t("home.addModule"))),
             h("button", { className: "oh-icon-btn", type: "button", "aria-label": t("home.edit.undo"), title: t("home.edit.undo"), disabled: !this.undoStack.canUndo, onClick: () => this.undo() }, icon("undo", { size: 20 })),
             h("button", { className: "oh-icon-btn oh-flip", type: "button", "aria-label": t("home.edit.redo"), title: t("home.edit.redo"), disabled: !this.undoStack.canRedo, onClick: () => this.redo() }, icon("undo", { size: 20 })),
+            h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => this.tidyLayout() }, t("home.edit.tidy")),
             h("button", { className: "oh-btn oh-btn-ghost", type: "button", onClick: () => this.setEditMode(false, false) }, t("cancel")),
             h("button", { className: "oh-btn oh-btn-primary", type: "button", onClick: () => this.setEditMode(false, true) }, icon("check", { size: 16 }), h("span", {}, t("home.doneEditing")))))
       : null;
@@ -479,6 +485,7 @@ export class ObsidianHome {
     card.style.gridRow = `${r.y + 1} / span ${r.h}`;
     card.classList.toggle("is-narrow", r.w <= 3);
     card.classList.toggle("is-short", r.h <= 2);
+    card.classList.toggle("is-tiny", r.h <= 1);
   }
 
   private mountModule(inst: ModuleInstance, sig: string, layoutLocked: boolean): MountedModule {
@@ -487,7 +494,7 @@ export class ObsidianHome {
     const body = h("div", { className: `oh-card-body oh-p-${def.pattern ?? "utility"}` });
     const canMove = this.isEditing && !inst.locked && !layoutLocked;
     const card = h("article", {
-      className: `oh-card${inst.hidden ? " is-hidden" : ""}${inst.locked ? " is-locked" : ""}${CHROMELESS.has(inst.type) && !this.isEditing ? " is-chromeless" : ""}${inst.config.surface === "plain" ? " is-plain" : ""}`,
+      className: `oh-card${inst.hidden ? " is-hidden" : ""}${inst.locked ? " is-locked" : ""}${CHROMELESS.has(inst.type) && !this.isEditing ? " is-chromeless" : ""}`,
       "data-mod-id": inst.id, "data-mod-type": inst.type, "data-pattern": def.pattern ?? "utility",
       tabIndex: this.isEditing ? 0 : undefined,
       "aria-label": this.isEditing ? t("home.edit.cardLabel", { name }) : name,
@@ -497,6 +504,7 @@ export class ObsidianHome {
         h("h2", { className: "oh-card-title" }, h("span", {}, name)),
         this.isEditing ? null : this.rangeChip(inst, def)),
       body);
+    applyLook(card, inst.config);
     const m: MountedModule = { inst, sig, card, dispose: null };
     if (this.isEditing) card.querySelector(".oh-card-head")?.append(this.buildEditControls(m, def, name));
     if (canMove) {
@@ -504,15 +512,19 @@ export class ObsidianHome {
       card.addEventListener("keydown", (e) => this.handleCardKeydown(e, m.inst, def));
     }
     this.modStats.set(inst.id, { type: inst.type, deps: def.dataDependencies, mountedAt: Date.now(), refreshes: 0, lastAt: 0, lastMs: 0 });
+    const unfit = fitBody(body, { title: name, mode: () => overflowOf(inst.config) });
     try {
       const d = def.render({
         container: body, instance: inst, deps: this.deps, isEditing: this.isEditing,
         onConfigChange: (patch) => this.updateModuleConfig(inst.id, patch),
         touch: (ms) => { const s = this.modStats.get(inst.id); if (s) { s.refreshes++; s.lastAt = Date.now(); s.lastMs = ms; } },
       });
-      if (typeof d === "function") m.dispose = d;
+      m.dispose = () => { unfit(); if (typeof d === "function") d(); };
     } catch (err) {
-      replace(body, h("div", { className: "oh-empty is-error", role: "alert" }, icon("warning", { size: 28 }), h("p", {}, t("home.state.error")), h("code", {}, err instanceof Error ? err.message : "")));
+      unfit();
+      console.error(`[Obsidian] module "${inst.type}" failed`, err);
+      replace(body, h("div", { className: "oh-empty is-error", role: "alert" }, icon("warning", { size: 28 }), h("p", {}, t("home.state.error")), h("code", {}, err instanceof Error ? err.message : ""),
+        h("button", { className: "oh-btn oh-btn-secondary", type: "button", onClick: () => { this.dropModule(inst.id); this.renderGrid(); } }, t("home.state.retry"))));
     }
     return m;
   }
@@ -564,7 +576,8 @@ export class ObsidianHome {
       e.stopPropagation();
       const { cw, rh } = metrics();
       const inst = m.inst;
-      const sx = e.clientX, sy = e.clientY;
+      const sx = e.clientX, sy = e.clientY, top = gridEl.getBoundingClientRect().top;
+      const others = projectLayoutForColumns(this.getActiveLayout().modules, this.activeCols, this.getActiveLayout().columns);
       const ox = inst.x, oy = inst.y, ow = inst.w, oh = inst.h;
       let cur = { x: ox, y: oy, w: ow, h: oh };
       const ghost = h("div", { className: "oh-drop", "aria-hidden": "true" });
@@ -577,7 +590,8 @@ export class ObsidianHome {
       try { target.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
 
       const onMove = (ev: PointerEvent) => {
-        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        // the page may scroll under a gesture: the grid's own movement counts too
+        const dx = ev.clientX - sx, dy = ev.clientY - sy - (gridEl.getBoundingClientRect().top - top);
         if (mode === "move") {
           card.style.transform = `translate(${dx}px, ${dy}px)`;
           cur = { x: Math.max(0, Math.min(this.activeCols - ow, ox + Math.round(dx / cw))), y: Math.max(0, oy + Math.round(dy / rh)), w: ow, h: oh };
@@ -589,6 +603,7 @@ export class ObsidianHome {
         }
         ghost.style.gridColumn = `${cur.x + 1} / span ${cur.w}`;
         ghost.style.gridRow = `${cur.y + 1} / span ${cur.h}`;
+        ghost.classList.toggle("is-invalid", !placementFree(others, inst.id, cur));
       };
       const finish = (apply: boolean) => {
         target.removeEventListener("pointermove", onMove);
@@ -601,7 +616,7 @@ export class ObsidianHome {
         document.dispatchEvent(new Event("oh-gesture-end"));
         card.classList.remove("is-dragging", "is-resizing");
         card.style.transform = "";
-        if (apply && (cur.x !== ox || cur.y !== oy || cur.w !== ow || cur.h !== oh)) { this.pendingFocus = inst.id; this.commitModuleRect(inst.id, cur); }
+        if (apply && (cur.x !== ox || cur.y !== oy || cur.w !== ow || cur.h !== oh)) { this.pendingFocus = inst.id; this.commitModuleRect(inst.id, this.toLayoutRect(cur, this.getActiveLayout().columns)); }
         else { card.style.gridColumn = `${ox + 1} / span ${ow}`; card.style.gridRow = `${oy + 1} / span ${oh}`; }
       };
       const onUp = () => finish(true);
@@ -632,15 +647,30 @@ export class ObsidianHome {
     e.preventDefault();
     const c = clampModuleBounds({ ...inst, x, y, w, h: height }, def, this.activeCols);
     this.pendingFocus = inst.id;
-    this.commitModuleRect(inst.id, { x: c.x, y: c.y, w: c.w, h: c.h });
+    this.commitModuleRect(inst.id, this.toLayoutRect({ x: c.x, y: c.y, w: c.w, h: c.h }, this.getActiveLayout().columns));
     this.announce(t("home.edit.moved", { name: moduleName(def), x: c.x + 1, y: c.y + 1, w: c.w, h: c.h }));
   }
 
   private commitModuleRect(id: string, rect: { x: number; y: number; w: number; h: number }): void {
     const layout = this.getActiveLayout();
     const updated = layout.modules.map((m) => (m.id === id ? { ...m, ...rect } : m));
-    const resolved = resolveCollisions(updated, id, layout.columns);
-    layout.modules = layout.autoCompact ? compactLayout(resolved, layout.columns) : resolved;
+    // nothing else ever moves; a taken place is simply refused
+    const moved = updated.find((m) => m.id === id);
+    if (!moved || !placementFree(updated, id, moved)) { this.renderGrid(); return; }
+    layout.modules = updated;
+    this.saveLayout(layout, true);
+  }
+
+  /** A place seen in a narrower window, back in the layout's own columns. */
+  private toLayoutRect(r: GridRect, columns: number): GridRect {
+    if (this.activeCols >= columns) return r;
+    const k = columns / this.activeCols, x = Math.round(r.x * k), w = Math.max(1, Math.min(columns - x, Math.round((r.x + r.w) * k) - x));
+    return { ...r, x, w };
+  }
+
+  private tidyLayout(): void {
+    const layout = this.getActiveLayout();
+    layout.modules = compactLayout(layout.modules, layout.columns);
     this.saveLayout(layout, true);
   }
 
@@ -667,7 +697,6 @@ export class ObsidianHome {
   private removeModule(id: string): void {
     const layout = this.getActiveLayout();
     layout.modules = layout.modules.filter((m) => m.id !== id);
-    if (layout.autoCompact) layout.modules = compactLayout(layout.modules, layout.columns);
     this.saveLayout(layout, true);
     this.announce(t("home.edit.removed"));
   }
@@ -716,8 +745,7 @@ export class ObsidianHome {
       return { ...m, x: c.x, w: c.w, h: c.h, config };
     });
     if (moved) {
-      layout.modules = resolveCollisions(layout.modules, id, layout.columns);
-      if (layout.autoCompact) layout.modules = compactLayout(layout.modules, layout.columns);
+      layout.modules = settleModule(layout.modules, id);
     }
     this.saveLayout(layout, true);
   }

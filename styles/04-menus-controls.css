@@ -81,8 +81,8 @@
   flex-direction: column;
   gap: 2px;
   padding: var(--ob-s1);
-  min-width: 200px;
-  max-width: min(320px, calc(100vw - 16px));
+  min-width: 220px;
+  max-width: min(360px, calc(100vw - 16px));
   overflow-x: hidden;
   overflow-y: auto;
   background-color: color-mix(in srgb, var(--ob-menu) var(--ob-glass), transparent);

@@ -97,7 +97,8 @@ export const browseSection = (p: SpotifyPlatform, uri: string, offset = 0): Prom
 
 /** Spotify's own home feed: what the client recommends this account right now. Sections with one title become one. */
 export const homeFeed = (p: SpotifyPlatform): Promise<{ id: string; title: string; cards: SpotifyEntity[] }[]> => p.remote.get("home-feed", 30 * 60_000, async () => {
-  const res = await p.query("home", { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, sp_t: "", facet: "", sectionItemsLimit: 20, homeEndUserIntegration: "INTEGRATION_DESKTOP", includeEpisodeContentRatingsV2: false });
+  // the query definition arrives with the native home code, which may still be loading at start-up
+  const res = await p.queryWhenReady("home", { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, sp_t: "", facet: "", sectionItemsLimit: 20, homeEndUserIntegration: "INTEGRATION_DESKTOP", includeEpisodeContentRatingsV2: false }, 15_000);
   const by = new Map<string, { id: string; title: string; cards: SpotifyEntity[] }>();
   for (const s of res?.home?.sectionContainer?.sections?.items ?? []) {
     const title = sanitizeText(s?.data?.title?.transformedLabel ?? s?.data?.title?.text, 200), cards = gqlCards(s?.sectionItems?.items);

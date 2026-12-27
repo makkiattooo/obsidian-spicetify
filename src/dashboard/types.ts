@@ -29,8 +29,10 @@ export interface ModuleConfigField {
   /** Choices only Spotify knows (names are shown as they are). */
   load?: (deps: DashboardRuntimeDeps) => Promise<{ value: string; label: string }[]>;
   placeholder?: string;
-  /** Offered by every module: title and surface. */
+  /** Offered by every module: title and appearance. */
   common?: boolean;
+  /** Shown only while it changes something. */
+  when?: (config: Record<string, unknown>) => boolean;
 }
 
 export interface GridRect {
