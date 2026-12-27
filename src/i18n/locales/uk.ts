@@ -626,7 +626,7 @@ export const uk: TranslationDict = {
   update_step_install: "Зберегти поточну версію та встановити нову",
   update_step_restart: "Spotify перезапуститься, а Obsidian підтвердить нову версію",
   update_copy_cmd: "Копіювати команду",
-  update_retry: "Якщо не вдасться, залишиться поточна версія; запустіть команду ще раз. Щоб повернутися, додайте в кінці -Rollback.",
+  update_retry: "Якщо не вдасться, залишиться поточна версія; запустіть команду ще раз. Повернутися до попередньої версії: {cmd}",
   update_market: "Перезавантаження Spotify завантажує нову версію з Marketplace. Стилі можуть запізнитися до 12 годин.",
   update_other_os: "Завантажте архів, скопіюйте user.css, theme.js, color.ini та manifest.json у Themes/Obsidian і виконайте spicetify apply.",
   update_mismatch: "Стилі досі {css}, а Obsidian — {v}.",

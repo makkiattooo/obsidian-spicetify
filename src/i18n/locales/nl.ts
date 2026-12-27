@@ -626,7 +626,7 @@ export const nl: TranslationDict = {
   update_step_install: "Back-up van de huidige versie en de nieuwe installeren",
   update_step_restart: "Spotify start opnieuw en Obsidian bevestigt de nieuwe versie",
   update_copy_cmd: "Opdracht kopiëren",
-  update_retry: "Mislukt het, dan blijft je huidige versie; voer de opdracht opnieuw uit. Voeg -Rollback toe om terug te gaan.",
+  update_retry: "Mislukt het, dan blijft je huidige versie; voer de opdracht opnieuw uit. Terug naar de vorige versie: {cmd}",
   update_market: "Spotify herladen downloadt de nieuwe versie uit Marketplace. Het stylesheet kan tot 12 uur later volgen.",
   update_other_os: "Download het archief, kopieer user.css, theme.js, color.ini en manifest.json naar Themes/Obsidian en voer spicetify apply uit.",
   update_mismatch: "Het stylesheet is nog {css} terwijl Obsidian {v} is.",

@@ -626,7 +626,7 @@ export const id: TranslationDict = {
   update_step_install: "Cadangkan versi saat ini dan pasang yang baru",
   update_step_restart: "Spotify dimulai ulang dan Obsidian mengonfirmasi versi baru",
   update_copy_cmd: "Salin perintah",
-  update_retry: "Jika gagal, versi saat ini tetap ada; jalankan perintah lagi. Untuk kembali, tambahkan -Rollback di akhir.",
+  update_retry: "Jika gagal, versi saat ini tetap ada; jalankan perintah lagi. Kembali ke versi sebelumnya: {cmd}",
   update_market: "Memuat ulang Spotify mengunduh versi baru dari Marketplace. Lembar gaya bisa menyusul hingga 12 jam.",
   update_other_os: "Unduh arsip, salin user.css, theme.js, color.ini, dan manifest.json ke Themes/Obsidian, lalu jalankan spicetify apply.",
   update_mismatch: "Lembar gaya masih {css} sementara Obsidian {v}.",

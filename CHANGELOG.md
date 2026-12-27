@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.1.2 — Short Update Address
+
+### Short update address
+**Changed**
+- The update command is now `irm https://obsidian.jamrelay.com/u | iex`; `.../r` restores the previous version. The address redirects to `u.txt` and `r.txt` of this repository, which run `update.ps1` of the latest release.
+
 ## 7.1.1 — Update Hotfix
 
 ### Updating from inside the app

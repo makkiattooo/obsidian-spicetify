@@ -626,7 +626,7 @@ export const ptBR: TranslationDict = {
   update_step_install: "Fazer backup da versão atual e instalar a nova",
   update_step_restart: "O Spotify reinicia e o Obsidian confirma a nova versão",
   update_copy_cmd: "Copiar comando",
-  update_retry: "Se falhar, sua versão atual permanece; execute o comando de novo. Para voltar, adicione -Rollback no final.",
+  update_retry: "Se falhar, sua versão atual permanece; execute o comando de novo. Para voltar à versão anterior: {cmd}",
   update_market: "Recarregar o Spotify baixa a nova versão do Marketplace. A folha de estilo pode levar até 12 horas.",
   update_other_os: "Baixe o arquivo, copie user.css, theme.js, color.ini e manifest.json para Themes/Obsidian e execute spicetify apply.",
   update_mismatch: "A folha de estilo ainda é {css}, mas o Obsidian é {v}.",

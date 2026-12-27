@@ -626,7 +626,7 @@ export const tr: TranslationDict = {
   update_step_install: "Mevcut sürümü yedekle ve yenisini kur",
   update_step_restart: "Spotify yeniden başlar ve Obsidian yeni sürümü onaylar",
   update_copy_cmd: "Komutu kopyala",
-  update_retry: "Başarısız olursa mevcut sürüm kalır; komutu yeniden çalıştırın. Geri dönmek için sona -Rollback ekleyin.",
+  update_retry: "Başarısız olursa mevcut sürüm kalır; komutu yeniden çalıştırın. Önceki sürüme dönmek için: {cmd}",
   update_market: "Spotify’ı yeniden yüklemek yeni sürümü Marketplace’ten indirir. Stil dosyası 12 saate kadar gecikebilir.",
   update_other_os: "Arşivi indirin; user.css, theme.js, color.ini ve manifest.json dosyalarını Themes/Obsidian içine kopyalayıp spicetify apply çalıştırın.",
   update_mismatch: "Stil dosyası hâlâ {css}, Obsidian ise {v}.",

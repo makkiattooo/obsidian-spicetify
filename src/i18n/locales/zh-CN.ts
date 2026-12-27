@@ -626,7 +626,7 @@ export const zhCN: TranslationDict = {
   update_step_install: "备份当前版本并安装新版本",
   update_step_restart: "Spotify 重启，Obsidian 确认新版本",
   update_copy_cmd: "复制命令",
-  update_retry: "若失败，当前版本保持不变；请再次运行命令。要回退，请在末尾加 -Rollback。",
+  update_retry: "若失败，当前版本保持不变；请再次运行命令。回退到上一版本：{cmd}",
   update_market: "重新加载 Spotify 会从 Marketplace 下载新版本。样式表最多可能延迟 12 小时。",
   update_other_os: "下载压缩包，将 user.css、theme.js、color.ini 和 manifest.json 复制到 Themes/Obsidian，然后运行 spicetify apply。",
   update_mismatch: "样式表仍是 {css}，而 Obsidian 是 {v}。",

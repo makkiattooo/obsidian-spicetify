@@ -1,0 +1,8 @@
+# Restores the version from before the last update (manual install, Windows). Source: github.com/makkiattooo/obsidian-spicetify
+& {
+  $ErrorActionPreference = 'Stop'
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  $file = Join-Path $env:TEMP 'obsidian-update.ps1'
+  Invoke-WebRequest -UseBasicParsing 'https://github.com/makkiattooo/obsidian-spicetify/releases/latest/download/update.ps1' -OutFile $file
+  powershell -NoProfile -ExecutionPolicy Bypass -File $file -Rollback
+}

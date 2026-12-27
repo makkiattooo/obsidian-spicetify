@@ -282,7 +282,7 @@ const groups = {
     await b.evaluate(() => document.querySelector("[role=menuitem]").click());
     await b.sleep(400);
     const d = await b.evaluate(() => ({ cmd: document.querySelector(".ob-update-cmd")?.textContent ?? "", same: window.__same === true }));
-    check("update: dialog shows the command of that release", d.cmd.includes("/v99.0.0/update.ps1") && d.cmd.includes("-ExecutionPolicy Bypass") && d.same, JSON.stringify(d));
+    check("update: dialog shows the command of that release", d.cmd === "irm https://obsidian.jamrelay.com/u | iex" && d.same, JSON.stringify(d));
     if (process.env.SHOTS) await b.shot(`${process.env.SHOTS}/update.png`);
   },
   async layout(b, check) {

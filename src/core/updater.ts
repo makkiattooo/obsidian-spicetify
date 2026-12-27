@@ -157,6 +157,6 @@ export function stylesheetVersion(doc: Document = document): string | null {
 /** An update is pending until the running code is at least the latest release and the stylesheet is of the same version. */
 export const updatePending = (latest: string | null, running: string, css: string | null): boolean =>
   (!!latest && compareSemver(latest, running) > 0) || (css !== null && css !== running);
-/** One PowerShell line: fetch the update script of that release and run it. */
-export const updateCommand = (url: string, rollback = false): string =>
-  `$f="$env:TEMP\\obsidian-update.ps1"; iwr -UseBasicParsing "${url}" -OutFile $f; powershell -ExecutionPolicy Bypass -File $f${rollback ? " -Rollback" : ""}`;
+/** One PowerShell line each: u.txt and r.txt of this repository (GitHub Pages), behind a short address. */
+export const UPDATE_COMMAND = "irm https://obsidian.jamrelay.com/u | iex";
+export const ROLLBACK_COMMAND = "irm https://obsidian.jamrelay.com/r | iex";

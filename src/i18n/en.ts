@@ -624,7 +624,7 @@ export const en: Record<string, string> = {
   update_step_install: "Back up the current version and install the new one",
   update_step_restart: "Spotify restarts and Obsidian confirms the new version",
   update_copy_cmd: "Copy command",
-  update_retry: "If it fails, your current version stays; run the command again. To go back, add -Rollback at the end.",
+  update_retry: "If it fails, your current version stays; run the command again. To go back to the previous version: {cmd}",
   update_market: "Reloading Spotify downloads the new version from Marketplace. The stylesheet can take up to 12 hours to follow.",
   update_other_os: "Download the archive, copy user.css, theme.js, color.ini and manifest.json into Themes/Obsidian, then run spicetify apply.",
   update_mismatch: "The stylesheet is still {css} while Obsidian is {v}.",

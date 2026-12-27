@@ -626,7 +626,7 @@ export const ja: TranslationDict = {
   update_step_install: "現在のバージョンをバックアップして新版をインストール",
   update_step_restart: "Spotify が再起動し、Obsidian が新しいバージョンを確認します",
   update_copy_cmd: "コマンドをコピー",
-  update_retry: "失敗した場合は現在のバージョンが残ります。もう一度実行してください。元に戻すには末尾に -Rollback を付けます。",
+  update_retry: "失敗した場合は現在のバージョンが残ります。もう一度実行してください。前のバージョンに戻すには: {cmd}",
   update_market: "Spotify を再読み込みすると Marketplace から新版が取得されます。スタイルシートの反映は最大 12 時間遅れることがあります。",
   update_other_os: "アーカイブをダウンロードし、user.css、theme.js、color.ini、manifest.json を Themes/Obsidian にコピーして spicetify apply を実行します。",
   update_mismatch: "スタイルシートは {css} のままですが、Obsidian は {v} です。",

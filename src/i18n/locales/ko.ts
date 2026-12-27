@@ -626,7 +626,7 @@ export const ko: TranslationDict = {
   update_step_install: "현재 버전 백업 후 새 버전 설치",
   update_step_restart: "Spotify가 다시 시작되고 Obsidian이 새 버전을 확인합니다",
   update_copy_cmd: "명령 복사",
-  update_retry: "실패하면 현재 버전이 유지됩니다. 명령을 다시 실행하세요. 되돌리려면 끝에 -Rollback을 붙이세요.",
+  update_retry: "실패하면 현재 버전이 유지됩니다. 명령을 다시 실행하세요. 이전 버전으로 되돌리기: {cmd}",
   update_market: "Spotify를 새로고침하면 Marketplace에서 새 버전을 받습니다. 스타일시트는 최대 12시간 늦을 수 있습니다.",
   update_other_os: "압축 파일을 받아 user.css, theme.js, color.ini, manifest.json을 Themes/Obsidian에 복사한 뒤 spicetify apply를 실행하세요.",
   update_mismatch: "스타일시트는 아직 {css}이고 Obsidian은 {v}입니다.",
