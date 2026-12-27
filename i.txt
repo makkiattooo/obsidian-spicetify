@@ -1,0 +1,8 @@
+# Sets up Obsidian on Windows: Spicetify if missing, then the latest release. Source: github.com/makkiattooo/obsidian-spicetify
+& {
+  $ErrorActionPreference = 'Stop'
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  $file = Join-Path $env:TEMP 'obsidian-setup.ps1'
+  Invoke-WebRequest -UseBasicParsing 'https://github.com/makkiattooo/obsidian-spicetify/releases/latest/download/setup.ps1' -OutFile $file
+  powershell -NoProfile -ExecutionPolicy Bypass -File $file
+}

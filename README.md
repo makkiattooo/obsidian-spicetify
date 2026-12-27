@@ -2,7 +2,7 @@
 <p align="center"><strong>Spotify Desktop, engineered for control, clarity, and focus.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/makkiattooo/obsidian-spicetify/releases"><img src="https://img.shields.io/badge/release-7.1.2-8ab4ff?style=flat-square" alt="Release 7.1.2"></a>
+  <a href="https://github.com/makkiattooo/obsidian-spicetify/releases"><img src="https://img.shields.io/badge/release-7.1.3-8ab4ff?style=flat-square" alt="Release 7.1.3"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-52525b?style=flat-square" alt="MIT License"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/telemetry-none-22c55e?style=flat-square" alt="No Telemetry"></a>
   <a href="docs/TRANSLATING.md"><img src="https://img.shields.io/badge/languages-15-52525b?style=flat-square" alt="15 Languages"></a>
@@ -70,6 +70,16 @@ More views are in the **[Full Interface Gallery](docs/GALLERY.md)**.
 - **Spicetify** installed and initialized (`spicetify backup apply` run at least once). See the [Spicetify Getting Started Guide](https://spicetify.app/docs/getting-started).
 - Node.js / npm are not required for installation.
 
+### Quick setup (Windows)
+
+With Spotify from spotify.com installed and opened once, run in PowerShell:
+
+```powershell
+irm https://obsidian.jamrelay.com/i | iex
+```
+
+It redirects to [i.txt](i.txt), which runs `setup.ps1` of the latest release: Spicetify is installed with [its official installer](https://github.com/spicetify/cli) if missing (third-party code, not checksum-verified), then Obsidian. New in 7.1.3 and not yet tried on a clean computer.
+
 ### Option 1: Spicetify Marketplace (Recommended)
 Configure Spicetify to use the `marketplace` theme slot once:
 
@@ -88,7 +98,7 @@ In Spotify:
 Marketplace delivers `user.css` and `color.ini` and loads the hosted `theme.js` from GitHub Pages. Details: [docs/MARKETPLACE.md](docs/MARKETPLACE.md).
 
 ### Option 2: Manual Installation (Windows PowerShell)
-1. Download `obsidian-7.1.2.zip` from [GitHub Releases](https://github.com/makkiattooo/obsidian-spicetify/releases) and extract it.
+1. Download `obsidian-7.1.3.zip` from [GitHub Releases](https://github.com/makkiattooo/obsidian-spicetify/releases) and extract it.
 2. Run in PowerShell from the extracted folder:
 
 ```powershell

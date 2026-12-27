@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.1.3 — One-Command Setup
+
+### One-command setup
+**Added**
+- `irm https://obsidian.jamrelay.com/i | iex` (Windows): installs Spicetify with its official installer if it is missing, then the latest Obsidian release, checked by SHA-256. An existing install is only updated.
+
 ## 7.1.2 — Short Update Address
 
 ### Short update address

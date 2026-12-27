@@ -23,7 +23,7 @@ const zip = join(root, "dist", `${name}.zip`);
 // On Windows use the bundled bsdtar (a GNU tar earlier on PATH, e.g. from Git Bash, cannot write zip files).
 const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
 execFileSync(tar, ["-a", "-c", "-f", zip, "-C", join(root, "dist"), name], { stdio: "inherit" });
-cpSync(join(root, "install", "update.ps1"), join(root, "dist", "update.ps1")); // also a release asset of its own
+for (const f of ["update.ps1", "setup.ps1"]) cpSync(join(root, "install", f), join(root, "dist", f)); // also release assets of their own
 const sha = createHash("sha256").update(readFileSync(zip)).digest("hex");
 console.log(`\n${zip}\n  size ${statSync(zip).size} bytes\n  sha256 ${sha}`);
 for (const f of ["user.css", "theme.js"]) console.log(`  ${f}: ${statSync(join(out, f)).size} bytes`);
