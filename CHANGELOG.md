@@ -1,6 +1,6 @@
 # Changelog
 
-## 8.0.0-beta.1 — Obsidian Radar
+## 8.0.0 — Obsidian Radar
 
 - Artist page: three tabs (Overview, Discography, About) instead of one long page.
 - Radar: Music DNA, a graph of the artist's collaborators and similar artists that unfolds on click.
