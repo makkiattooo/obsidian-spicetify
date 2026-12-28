@@ -140,6 +140,7 @@ export const ICON_MAP = {
   paste: "content_paste",
   eyedropper: "colorize",
   text: "title",
+  radar: "radar",
 } as const;
 
 export type IconName = keyof typeof ICON_MAP;

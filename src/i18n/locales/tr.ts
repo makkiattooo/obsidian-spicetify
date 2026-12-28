@@ -1,3 +1,4 @@
+import { radarStrings } from "../radar.ts";
 import type { TranslationDict } from "../types.ts";
 
 export const tr: TranslationDict = {
@@ -2704,4 +2705,6 @@ export const tr: TranslationDict = {
   "top.options": "Düğme seçenekleri",
   "top.moveTo": "Taşı",
   "top.prioReset": "Varsayılan öncelik",
+  // Obsidian Radar
+  ...radarStrings("tr-TR"),
 };

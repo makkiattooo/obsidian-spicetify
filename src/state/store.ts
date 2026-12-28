@@ -95,6 +95,11 @@ export class ConfigStore {
     return this.state;
   }
 
+  /** The storage behind the configuration, for features that keep their own bounded records. */
+  get storage(): KV {
+    return this.kv;
+  }
+
   update(patch: Partial<Config> | ((c: Config) => Partial<Config>)): void {
     const prev = this.state;
     const p = typeof patch === "function" ? patch(prev) : patch;

@@ -1,3 +1,4 @@
+import { radarStrings } from "../radar.ts";
 import type { TranslationDict } from "../types.ts";
 
 export const uk: TranslationDict = {
@@ -2716,4 +2717,6 @@ export const uk: TranslationDict = {
   "top.options": "Параметри кнопки",
   "top.moveTo": "Перемістити до",
   "top.prioReset": "Типовий пріоритет",
+  // Obsidian Radar
+  ...radarStrings("uk-UA"),
 };

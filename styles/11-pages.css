@@ -44,7 +44,7 @@ html[data-ob-page] .Root__main-view .main-view-container__scroll-node > * { disp
 .ob-hero.is-compact { min-height: 0; padding-top: 24px; padding-bottom: 16px; align-items: center; gap: 20px; }
 .ob-hero.is-compact .ob-hero-art { width: 96px; }
 .ob-hero.is-compact h1 { font-size: calc(clamp(22px, 2.8cqi, 34px) * var(--ob-font-scale)); -webkit-line-clamp: 2; }
-.ob-hero.has-photo:not(.is-compact) { min-height: clamp(320px, 42vh, 460px); }
+.ob-hero.has-photo:not(.is-compact) { min-height: clamp(240px, 30vh, 340px); }
 .ob-hero-photo { position: absolute; inset: 0; z-index: -2; background: center 22% / cover; }
 .ob-hero.has-photo::before { background: linear-gradient(180deg, transparent 20%, color-mix(in srgb, var(--ob-bg) 72%, transparent) 72%, var(--ob-bg)); }
 .ob-hero.has-photo.is-monochrome .ob-hero-photo { filter: grayscale(1); }
@@ -236,6 +236,11 @@ button.ob-sum-bar:hover, .ob-sum-bar.is-on { background: var(--ob-surface-2); }
 .ob-amine > .ob-psec { display: grid; gap: 14px; }
 .ob-amine .ob-psec-head { margin: 0; }
 .ob-amine-rec { display: flex; flex-wrap: wrap; gap: 8px; }
+.ob-atabs { display: flex; gap: 24px; margin: 0 var(--pg-x) 4px; border-bottom: 1px solid var(--line); }
+.ob-atabs button { padding: 10px 0; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--ob-subtext); font-weight: 650; cursor: pointer; }
+.ob-atabs button:hover { color: var(--ob-text); }
+.ob-atabs button.is-on { color: var(--ob-text); border-bottom-color: var(--ob-accent); }
+.ob-abody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 12px; }
 .ob-about { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 32px 48px; align-items: start; }
 .ob-about aside { display: grid; gap: 24px; }
 .ob-about-gal { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 20px; }

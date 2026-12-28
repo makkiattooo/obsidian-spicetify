@@ -2,7 +2,7 @@
 import { h, replace, safeImageUrl, sanitizeText, setAttr } from "../core/dom.ts";
 import { formatDuration, formatNumber, formatRelative } from "../core/format.ts";
 import { icon, setIcon } from "../icons/index.ts";
-import { locale, t, tp } from "../i18n/index.ts";
+import { locale, t } from "../i18n/index.ts";
 import { IconButton, openPopoverMenu } from "../components/ui.ts";
 import { entityMenuItems } from "../components/entityMenu.ts";
 import type { SpotifyEntity } from "../platform/spotify.ts";
@@ -12,8 +12,10 @@ import { DEFAULT_SORT, type Row, type Stats } from "./model.ts";
 import { TrackList, type ListOptions } from "./list.ts";
 import { membership } from "../playlists/membership.ts";
 import { change, openRowMenu, pickPlaylist, setSaved } from "./actions.ts";
-import { cardGrid, expandable, navRow, section } from "./cards.ts";
+import { cardGrid, expandable, section } from "./cards.ts";
 import type { PageContext } from "./view.ts";
+import { overviewRaw } from "../radar/service.ts";
+import { radarButton } from "../radar/entry.ts";
 
 interface Artist {
   name: string; image: string; header: string; verified: boolean; listeners: number | null; followers: number | null; rank: number | null; bio: string[]; links: { name: string; url: string }[];
@@ -52,7 +54,7 @@ export function mountArtist(ctx: PageContext): void {
   const likes = new Map<string, boolean>();
   const here = (): boolean => platform.snapshot().contextUri === uri;
 
-  const opts = (): ListOptions => ({ layout: "classic", density: store.get().listDensity, album: false, reorder: false, columns: { ...Object.fromEntries(TRACK_COLUMNS.map((k) => [k, false])) as ListOptions["columns"], index: true, cover: true, album: !!data?.top.some((r) => r.album), playcount: true, plays: stats.size > 0, lists: true, like: true, duration: true } });
+  const opts = (): ListOptions => ({ layout: "classic", density: store.get().listDensity, album: false, reorder: false, columns: { ...Object.fromEntries(TRACK_COLUMNS.map((k) => [k, false])) as ListOptions["columns"], index: true, cover: true, playcount: true, lists: true, like: true, duration: true } });
   const list = new TrackList(root, opts(), {
     membership: membership(platform), onLists: (rows, anchor) => pickPlaylist(anchor, ctx, rows.map((r) => r.uri)),
     stats: () => stats, liked: (u) => likes.get(u) ?? null, sort: () => DEFAULT_SORT, onSort: () => {},
@@ -86,15 +88,13 @@ export function mountArtist(ctx: PageContext): void {
   const mine = h("div", { class: "ob-amine", hidden: true });
   async function paintMine(): Promise<void> {
     if (!data) return;
-    const [s, recent] = await Promise.all([history.getArtistStats(data.name, "all").catch(() => null), history.getRecentByArtist(data.name, 5).catch(() => [])]);
+    const s = await history.getArtistStats(data.name, "all").catch(() => null);
     if (scope.isDisposed) return;
     mine.hidden = !s?.listens;
     if (!s?.listens) return;
     const loc = locale(), kpi = (v: string, l: string) => h("div", { class: "ob-sum-kpi" }, h("strong", null, v), h("span", null, l));
     replace(mine, section("mine", t("artist.mine"), [
       h("div", { class: "ob-sum-kpis" }, kpi(formatNumber(s.qualifiedPlays, loc), t("sum.plays")), kpi(formatDuration(s.totalMs, loc), t("sum.time")), s.rank ? kpi(`#${s.rank}`, t("artist.myRank", { n: s.ofArtists ?? 0 })) : null, s.lastTs ? kpi(formatRelative(s.lastTs, Date.now(), loc), t("artist.last")) : null),
-      recent.length ? h("div", { class: "ob-amine-rec" }, ...recent.map((r) => h("button", { type: "button", class: "ob-chip2", onClick: () => platform.play(r.uri) }, icon("play", { size: 16, fill: true }), r.title, h("small", null, tp("plays", r.plays))))) : null,
-      h("p", { class: "ob-hint" }, t("sum.source")),
     ]));
     list.invalidateOffset();
   }
@@ -129,25 +129,36 @@ export function mountArtist(ctx: PageContext): void {
   function build(d: Artist): void {
     const loc = locale(), style = store.get().artistHeader, wide = d.header || "";
     const more = d.top.length > 5 ? h("button", { type: "button", class: "ob-plink", onClick: () => { all = !all; list.setRows(d.top.slice(0, all ? 10 : 5)); more!.textContent = t(all ? "page.showLess" : "page.showMore"); } }, t("page.showMore")) : null;
-    const secs = [
-      d.top.length ? section("top", t("artist.top"), list.el, more) : null, mine, discography(d),
-      expandable(ctx, "videos", t("artist.videos"), d.videos, { wide: true }), expandable(ctx, "feat", t("artist.featuring", { name: d.name }), [...d.playlists, ...d.featuring].filter((e, i, l) => l.findIndex((x) => x.uri === e.uri) === i)),
-      expandable(ctx, "related", t("artist.related"), d.related), expandable(ctx, "appears", t("artist.appears"), d.appears), about(d),
-    ].filter((x): x is HTMLElement => !!x);
-    const nav = h("nav", { class: "ob-page-nav", "aria-label": t("artist.sections") }, ...secs.filter((s) => s.id).map((s) => h("button", { type: "button", onClick: () => { root.scrollTop += s.getBoundingClientRect().top - root.getBoundingClientRect().top - 76; } }, s.getAttribute("aria-label"))));
+    type Tab = "overview" | "music" | "about";
+    const present = (l: (HTMLElement | null)[]) => l.filter((x): x is HTMLElement => !!x);
+    const panes: Record<Tab, () => HTMLElement[]> = {
+      overview: () => present([d.top.length ? section("top", t("artist.top"), list.el, more) : null, mine,
+        expandable(ctx, "latest", t("artist.popular"), d.releases.popular), expandable(ctx, "related", t("artist.related"), d.related)]),
+      music: () => present([discography(d), expandable(ctx, "videos", t("artist.videos"), d.videos, { wide: true }), expandable(ctx, "appears", t("artist.appears"), d.appears)]),
+      about: () => present([about(d), expandable(ctx, "feat", t("artist.featuring", { name: d.name }), [...d.playlists, ...d.featuring].filter((e, i, l) => l.findIndex((x) => x.uri === e.uri) === i))]),
+    };
+    const labels: Record<Tab, string> = { overview: t("radar.tab.overview"), music: t("artist.discography"), about: t("artist.about") };
+    const body = h("div", { class: "ob-abody" }), tabs = h("div", { class: "ob-atabs", role: "tablist" });
+    const show = (tab: Tab) => {
+      replace(tabs, ...(Object.keys(panes) as Tab[]).map((k) => h("button", { type: "button", role: "tab", "aria-selected": String(k === tab), class: k === tab ? "is-on" : "", onClick: () => show(k) }, labels[k])));
+      replace(body, ...panes[tab]());
+      list.invalidateOffset();
+    };
     const hero = h("header", { class: `ob-hero is-artist is-${style}${wide ? " has-photo" : ""}` },
       wide ? h("div", { class: "ob-hero-photo", style: `background-image:url("${wide}")`, "aria-hidden": "true" }) : null,
       !wide || style === "compact" ? h("div", { class: "ob-hero-art is-round" }, d.image ? h("img", { src: d.image, alt: "" }) : icon("artist", { size: 40 })) : null,
       h("div", { class: "ob-hero-txt" }, d.verified ? h("span", { class: "ob-hero-kind" }, icon("verified", { size: 20, fill: true }), t("artist.verified")) : h("span", { class: "ob-hero-kind" }, t("artist.artist")),
         h("h1", { class: d.name.length > 24 ? "is-mid" : "" }, d.name), d.listeners ? h("div", { class: "ob-hero-facts" }, h("span", null, t("artist.listeners", { n: formatNumber(d.listeners, loc) }))) : null));
     const moreBtn = IconButton("more", t("dock_overflow"), () => openPopoverMenu(moreBtn, [...entityMenuItems(ctx, uri, undefined, { name: d.name, image: d.image }).filter((i) => i.iconName !== "openNew"), { label: t("page.radio"), iconName: "queueAuto", onSelect: () => platform.play(`spotify:station:artist:${uri.split(":")[2]}`) }, { label: t("page.native"), iconName: "swap", onSelect: () => store.update({ pageViews: { ...store.get().pageViews, artist: false } }) }]), { size: 24, className: "ob-page-ic" });
-    replace(root, hero, h("div", { class: "ob-page-bar" }, playBtn, IconButton("shuffle", t("page.shufflePlay"), () => { platform.setShuffle(true); platform.play(uri); }, { size: 24, className: "ob-page-ic" }), follow, moreBtn, navRow(nav)), ...secs);
+    replace(root, hero, h("div", { class: "ob-page-bar" }, playBtn, IconButton("shuffle", t("page.shufflePlay"), () => { platform.setShuffle(true); platform.play(uri); }, { size: 24, className: "ob-page-ic" }), follow, store.get().radar.enabled && store.get().radar.entry ? radarButton(platform, uri) : null, moreBtn), tabs, body);
     list.setOptions(opts());
-    list.setRows(d.top.slice(0, 5));
+    list.setRows(d.top.slice(0, all ? 10 : 5));
+    show("overview");
     scope.resize(hero, () => list.invalidateOffset());
   }
 
-  platform.remote.get(`page:${uri}`, 30 * 60_000, () => platform.query("queryArtistOverview", { uri, locale: "", preReleaseV2: false }).then((r) => parseArtist(r?.artistUnion))).then((d) => {
+  // the same request and cache entry Radar reads, so opening Radar from here costs nothing
+  overviewRaw(platform.remote, uri, platform.spotifyLocale() ?? "", 30 * 60_000).then((raw) => parseArtist(raw.data?.artistUnion)).then((d) => {
     if (scope.isDisposed) return;
     if (!d) { ctx.giveUp("no data"); return; }
     data = d; saved = d.saved;

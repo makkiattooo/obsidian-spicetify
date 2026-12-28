@@ -87,3 +87,11 @@ Obsidian/
 - `src/dashboard/fit.ts` and `look.ts`: how every Home module uses its space and appearance options ([docs/widgets.md](docs/widgets.md)).
 - `src/playback/shuffleMenu.ts`: the three-mode shuffle selector.
 - Compatibility with Spotify functions: [docs/functional-parity.md](docs/functional-parity.md) (Polish).
+
+## 8.0.0 additions
+
+**Obsidian Radar** (`src/radar/`) is one feature module with a single entry from the page host (`?radar=<section>` on an artist route).
+- `api.ts` is the only Radar GraphQL caller: definitions from Spicetify first, persisted hashes as fallback, three requests at once, timeout, errors classified from the response body.
+- `parse.ts` turns answers into the models of `types.ts`; a part with an unexpected shape is marked broken, not empty.
+- `service.ts` caches through the shared `RemoteCache`; `store.ts` persists a bounded cache and snapshots; `changes.ts` compares two real reads and treats the first as a baseline.
+- `providers.ts` holds the optional external sources; `ui/` renders, with one clock for all countdowns and one `Scope` per section.

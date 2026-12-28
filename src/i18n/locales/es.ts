@@ -1,3 +1,4 @@
+import { radarStrings } from "../radar.ts";
 import type { TranslationDict } from "../types.ts";
 
 export const es: TranslationDict = {
@@ -2704,4 +2705,6 @@ export const es: TranslationDict = {
   "top.options": "Opciones del botón",
   "top.moveTo": "Mover a",
   "top.prioReset": "Prioridad predeterminada",
+  // Obsidian Radar
+  ...radarStrings("es-ES"),
 };

@@ -16,6 +16,10 @@ npm run dist      # build, verify and package dist/obsidian-<version>.zip
 
 Mocked tests do not replace verification inside Spotify.
 
+## Obsidian Radar
+
+`tests/unit/radar-*.test.ts` cover parsing, errors, countdown, merging, prices, changes, storage, caching and external sources. `node tests/harness/scenarios.mjs radar` checks in a browser that nothing Radar-specific is requested before opening, every section renders, a quick artist switch shows no old data and repeated open/close leaves no elements behind. Radar tests never control playback.
+
 ## Manual Spotify Desktop Runtime Verification Checklist
 
 Automated tests use mocked Spicetify APIs and do **not** replace live verification inside Spotify Desktop on Windows 11. After running `spicetify apply`, verify:

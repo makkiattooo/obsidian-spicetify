@@ -1,3 +1,4 @@
+import { radarStrings } from "../radar.ts";
 import type { TranslationDict } from "../types.ts";
 
 export const ko: TranslationDict = {
@@ -2704,4 +2705,6 @@ export const ko: TranslationDict = {
   "top.options": "버튼 옵션",
   "top.moveTo": "이동",
   "top.prioReset": "기본 우선순위",
+  // Obsidian Radar
+  ...radarStrings("ko-KR"),
 };

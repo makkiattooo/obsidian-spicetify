@@ -9,6 +9,66 @@ import { sweep } from "./sweep.mjs";
 
 const OPEN = "document.querySelectorAll('.oh-card').length > 3";
 const groups = {
+  async radar(b, check) {
+    const id = (n) => ("ar000" + n + "Aa0Bb1Cc2Dd3Ee4Ff5Gg6Hh7").slice(0, 22);
+    const ops = () => b.evaluate(() => __mock.requests.filter((r) => r.kind === "graphql").map((r) => r.detail.split(" ")[0]).filter((o) => !["getTrack", "getAlbum", "searchModalResults", "queryWhatsNewFeed"].includes(o)));
+    const own = () => b.evaluate((x) => __mock.requests.filter((r) => r.kind === "graphql" && r.detail.includes(x)).map((r) => r.detail.split(" ")[0]), id(0));
+    const go = (path) => b.evaluate((p) => Spicetify.Platform.History.push(p), path);
+    const shot = async (n) => { if (process.env.SHOTS) await b.shot(`${process.env.SHOTS}/radar-${n}.png`); };
+    const text = () => b.evaluate(() => document.querySelector(".ob-page")?.innerText ?? "");
+    await b.open("?tracks=20&library=12", OPEN); await b.sleep(900);
+    const radarOnly = (l) => l.filter((o) => /ArtistConcerts|albumPreRelease|queryAlbumMerch|Discography|^concert$/.test(o));
+    check("start makes no Radar request", !radarOnly(await ops()).length, await ops());
+    // Home reads an artist of its own; only what comes after is counted
+    const before = (await own()).length, added = async () => (await own()).slice(before);
+    await go("/artist/" + id(0)); await b.waitFor("document.querySelector('.obr-entry')"); await b.sleep(400);
+    check("the artist page reads at most the overview", (await added()).every((o) => o === "queryArtistOverview") && (await added()).length <= 1 && !radarOnly(await ops()).length, await added());
+    const page = (await added()).length;
+    await shot("artist");
+    await b.evaluate(() => document.querySelector(".obr-entry").click()); await b.waitFor("document.querySelector('.obr-hero')"); await b.sleep(900);
+    check("opening Radar reuses that overview", (await added()).filter((o) => o === "queryArtistOverview").length === page, await added());
+    const a = await b.evaluate(() => document.querySelector(".obr-count-cell [data-unit=seconds]")?.textContent ?? document.querySelector(".obr-count")?.textContent); await b.sleep(1300);
+    const c = await b.evaluate(() => document.querySelector(".obr-count-cell [data-unit=seconds]")?.textContent ?? document.querySelector(".obr-count")?.textContent);
+    check("the countdown ticks", a !== c, [a, c]);
+    const raw = async (tab) => {
+      const s = await b.evaluate(() => ({ body: document.querySelector(".obr-body")?.innerText ?? "", over: (() => { const p = document.querySelector(".ob-page"); return p.scrollWidth - p.clientWidth; })() }));
+      check(`${tab}: content, no raw keys or values, nothing sideways`, s.body.length > 20 && !/radar\.|undefined|\[object|NaN|\{\w+\}/.test(s.body) && s.over <= 1, { over: s.over, body: s.body.slice(0, 400) });
+    };
+    for (const tab of ["overview", "upcoming", "live", "merch", "analytics", "history", "activity", "external", "changes"]) {
+      await go(`/artist/${id(0)}?radar=${tab}`); await b.sleep(800); await raw(tab); await shot(tab);
+    }
+    check("no request goes outside Spotify while external sources are off", !b.external.some((u) => /wikidata|itunes/.test(u)), b.external);
+    await b.resize(720, 900);
+    for (const tab of ["overview", "live", "merch", "analytics", "history"]) { await go(`/artist/${id(0)}?radar=${tab}`); await b.sleep(500); await raw(tab + " narrow"); await shot(tab + "-narrow"); }
+    await b.resize(1440, 900);
+    await b.evaluate("__mock.net.latency = 600");
+    await go(`/artist/${id(1)}?radar=overview`); await b.sleep(150);
+    check("while the next artist loads, nothing of the previous one shows", !(await text()).includes("Mira Vale"), (await text()).slice(0, 200));
+    await go(`/artist/${id(2)}?radar=overview`); await b.sleep(1600);
+    const t = await text();
+    check("a quick switch ends on the last artist only", t.includes("Kite Theory") && !t.includes("Northbound\nRadar"), t.slice(0, 200));
+    await b.evaluate("__mock.net.latency = 40");
+    const count = () => b.evaluate(() => document.querySelectorAll("*").length);
+    const cycle = async () => { for (let i = 0; i < 6; i++) { await go(`/artist/${id(0)}?radar=overview`); await b.sleep(150); await go("/"); await b.sleep(150); } await b.sleep(400); return count(); };
+    const first = await cycle(), second = await cycle();
+    check("repeated open and close leaves no extra elements", second - first < 30, [first, second]);
+    await b.evaluate((x) => __OBSIDIAN__.openSettings(x), "radar"); await b.sleep(500);
+    const toggleFirst = () => b.evaluate(() => { const s = [...document.querySelectorAll(".ob-ws-container [role=switch]")].find((e) => e.offsetParent); s?.click(); return !!s; });
+    await shot("settings"); check("Radar has its settings page", await toggleFirst());
+    await b.key("Escape"); await b.sleep(300); await go("/artist/" + id(0)); await b.sleep(700);
+    check("turned off: the button is gone without a restart", await b.evaluate(() => !document.querySelector(".obr-entry")));
+    await go(`/artist/${id(0)}?radar=live`); await b.sleep(500);
+    check("turned off: the address opens no Radar", await b.evaluate(() => !document.querySelector(".obr-head")));
+    await b.evaluate((x) => __OBSIDIAN__.openSettings(x), "radar"); await b.sleep(400); await toggleFirst(); await b.sleep(200); await b.key("Escape"); await b.sleep(300);
+    // failures: no stored answer, the service errors, a retry after it recovers
+    await b.reset(); await b.open("?tracks=20&library=12", OPEN); await b.sleep(700); b.errors.length = 0;
+    await b.evaluate("__mock.net.fail = 500"); await go(`/artist/${id(3)}?radar=overview`); await b.sleep(900);
+    check("a failed read shows an error with retry", await b.evaluate(() => !!document.querySelector(".obr-empty.is-error button")), await text()); await shot("error");
+    await b.evaluate("__mock.net.fail = null"); await b.evaluate(() => document.querySelector(".obr-empty.is-error button").click()); await b.sleep(900);
+    check("retry recovers", await b.evaluate(() => !!document.querySelector(".obr-hero")), await text());
+    b.errors.length = 0;
+    check("no console errors", !b.errors.length, b.errors.slice(0, 3));
+  },
   async sync(b, check) {
     await b.open("?tracks=80&library=60", OPEN); await b.sleep(1200);
     const sent = () => b.evaluate("__mock.commands.length");
@@ -459,7 +519,7 @@ const groups = {
     const right = () => b.evaluate("document.documentElement.dataset.obRightCollapsed");
     await settings("appearance");
     const nav = () => b.evaluate(() => [...document.querySelectorAll(".ob-ws-nav-btn")].filter((e) => e.offsetParent).length);
-    check("Obsidian settings have eleven entries and fit without scrolling", await nav() === 11 && await b.evaluate(() => { const n = document.querySelector(".ob-ws-nav"); return n.scrollHeight <= n.clientHeight; }));
+    check("Obsidian settings have twelve entries and fit without scrolling", await nav() === 12 && await b.evaluate(() => { const n = document.querySelector(".ob-ws-nav"); return n.scrollHeight <= n.clientHeight; }));
     await b.evaluate(() => document.querySelector('.ob-ws-scopes [data-scope="spotify"]').click()); await b.sleep(200);
     check("Spotify settings are a group of six", await nav() === 6);
     await b.evaluate(() => { const i = document.querySelector(".ob-ws-sidebar input"); i.value = "o"; i.dispatchEvent(new Event("input", { bubbles: true })); }); await b.sleep(400);

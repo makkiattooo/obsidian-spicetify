@@ -1,7 +1,8 @@
 /**
  * One cache for every remote read (library, history, GraphQL, new releases).
  * - concurrent callers of a key share one request;
- * - a value past its TTL is returned immediately and revalidated in the background (stale-while-revalidate);
+ * - a value past its TTL is returned immediately and revalidated in the background (stale-while-revalidate),
+ *   unless the caller asks to `wait` for the fresh one;
  * - a failed refresh keeps the last good value; a key that never loaded rejects, so the UI can show a real error;
  * - failures back off per key, HTTP 429 pauses every key, and a request that never settles times out.
  */
@@ -37,7 +38,7 @@ export class RemoteCache {
     this.opts = { now: opts.now ?? Date.now, timeoutMs: opts.timeoutMs ?? 12_000, max: opts.max ?? 400, onRefresh: opts.onRefresh };
   }
 
-  get<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
+  get<T>(key: string, ttlMs: number, load: () => Promise<T>, opts: { wait?: boolean } = {}): Promise<T> {
     const now = this.opts.now();
     let e = this.entries.get(key);
     if (!e) {
@@ -50,6 +51,10 @@ export class RemoteCache {
     }
     if (e.has && now - e.at < ttlMs) { this.stats.hits++; return Promise.resolve(e.value as T); }
     const blocked = now < this.cooldownUntil ? "rate-limited" : now < e.retryAt ? "backoff" : null;
+    if (e.has && opts.wait) {
+      if (e.req) { this.stats.shared++; return e.req as Promise<T>; }
+      return blocked ? Promise.reject(new RemoteError(blocked)) : this.run(key, e, load, false);
+    }
     if (e.has) {
       this.stats.stale++;
       if (!e.req && !blocked) void this.run(key, e, load, true).catch(() => undefined);

@@ -13,6 +13,11 @@ Obsidian runs entirely inside your Spotify Desktop client. It has **no telemetry
 | `obsidian.jamrelay.com` | Never by the theme; only if you run the update command yourself | Cloudflare redirect to `u.txt` / `r.txt` / `i.txt` of this repository on GitHub Pages. |
 | `fonts.googleapis.com` / `fonts.gstatic.com` | **Only if you opt in**: you pick a Google font, paste a Google Fonts link, or press "Show previews" in Settings → Typography | Download the font stylesheet and files. Google can see your IP address. The default Cascadia Code font is bundled and needs no request. |
 
+| `www.wikidata.org` | **Only if you turn on Settings → Radar → External sources** and open that tab | Sends the Spotify artist id to find the same artist elsewhere. No cookies, no referrer, no account data. |
+| `itunes.apple.com` | Same, only when Wikidata knows the artist's Apple id | Sends the Apple artist id and your country code to list releases. |
+
+Radar's other reads go to Spotify through the client itself. The profile links it shows are opened only when you click them.
+
 No other hosts are contacted. `npm run verify` checks the production bundle against this list.
 
 ## What is stored locally
@@ -28,6 +33,8 @@ No other hosts are contacted. `npm run verify` checks the production bundle agai
 Spotify's storage lives in your Spotify user-data folder (on Windows: `%APPDATA%\Spotify`). To remove everything Obsidian stored: delete your history in Settings, reset settings, then `uninstall.ps1`. Spotify's own "clear cache" or reinstall also removes it.
 
 Links to your Spotify account and help pages open in your browser, only when you click them.
+
+**Obsidian Radar** keeps, only for artists whose Radar you opened: the last answers (up to 8 artists, can be turned off) and what it has seen, such as concert and product ids, listener counts per day and observed changes (up to 40 artists). Nothing in it leaves your computer.
 
 ## Imports
 

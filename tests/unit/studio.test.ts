@@ -21,7 +21,7 @@ describe("settings centre", () => {
     assert.deepEqual([...placed].sort(), [...SETTINGS_PAGES].sort());
     assert.equal(new Set(placed).size, placed.length);
     assert.deepEqual([...new Set(SETTINGS_NAV.map((n) => n.scope))], ["obsidian", "spotify"]);
-    assert.equal(SETTINGS_NAV.filter((n) => n.scope === "obsidian").length, 11);
+    assert.equal(SETTINGS_NAV.filter((n) => n.scope === "obsidian").length, 12);
     assert.equal(SETTINGS_NAV.filter((n) => n.scope === "spotify").length, 6);
   });
   it("pages and groups have names, without the repeated Spotify prefix", () => {

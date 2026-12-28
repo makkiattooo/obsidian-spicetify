@@ -1,5 +1,26 @@
 # Changelog
 
+## 8.0.0-beta.1 — Obsidian Radar
+
+- Artist page: three tabs (Overview, Discography, About) instead of one long page.
+- Radar: Music DNA, a graph of the artist's collaborators and similar artists that unfolds on click.
+
+### Obsidian Radar (Beta)
+**Added**
+- A **Radar** button on artist pages opens an information centre for that artist: upcoming release with a live countdown and tracklist, concerts with filters and calendar export, merchandise, statistics, release history, profile activity and a list of changes observed since your earlier visits.
+- Optional external sources (Wikidata, iTunes), **off by default**.
+- **Settings → Radar**: on/off, button, local cache and its lifetime, lazy loading, manual refresh, external sources, notifications, concert region.
+
+**Changed**
+- The artist page and Radar share one `queryArtistOverview` answer.
+
+Radar asks Spotify for nothing until you open it, and there is no background scanning. Existing settings are kept; the new ones start at their defaults.
+
+### Known limits
+- Radar uses undocumented Spotify operations. When Spotify changes one, that section says so and the others keep working.
+- Spotify exposes one announced release per artist, the overview lists ten concerts until the full list is opened, and it reports no stock, shipping or sale stage.
+- Changes are noticed only when you open Radar. A statistics chart needs measurements from at least two days.
+
 ## 7.1.3 — One-Command Setup
 
 ### One-command setup

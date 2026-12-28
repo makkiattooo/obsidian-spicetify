@@ -13,6 +13,7 @@ export const SELECTORS = {
   fullscreenButton: ["[data-testid='fullscreen-mode-button']", "button[data-testid*='fullscreen']"],
   miniplayerButton: ["[data-testid='pip-toggle-button']", "button[data-testid*='pip']"],
   searchInput: ["[data-testid='search-input']", "input[role='combobox'][type='search']", "form[role='search'] input"],
+  artistActions: ["[data-testid='action-bar-row']", ".main-actionBar-ActionBarRow"],
   nativeNpvButton: ["[data-testid='control-button-npv']"],
   nativeQueueButton: ["[data-testid='control-button-queue']"],
 } as const;

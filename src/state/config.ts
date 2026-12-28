@@ -5,8 +5,8 @@ import { DEFAULT_PERSONALIZATION, type PersonalizationPrefs } from "../home/cont
 import type { TimeRangePreset } from "../history/analytics.ts";
 import { DEFAULT_DOCK_EXTRA, DEFAULT_ISLANDS, DEFAULT_LIB, DEFAULT_SLOTS, DEFAULT_TOPBAR, DEFAULT_VIDEO, slotsFromItems, validateDockExtra, validateIslands, validateKeys, validateLib, validateMacros, validateProfiles, validateRules, validateSlots, validateThemeExtra, validateTopbar, validateVideo, type DockExtra, type DockSlots, type IslandsCfg, type KeyMap, type LibCfg, type Macro, type ThemeExtra, type ThemeRule, type TopbarCfg, type UiProfile, type VideoCfg, PROFILE_PARTS, type ProfilePart } from "./studio.ts";
 
-export const VERSION = "7.1.3";
-export const RELEASE_NAME = "Complete Interface";
+export const VERSION = "8.0.0-beta.1";
+export const RELEASE_NAME = "Obsidian Radar";
 export const SCHEMA_VERSION = 9;
 export const STORAGE_KEY = "obsidian:config:v9";
 export const BACKUP_KEY = "obsidian:config:backup";
@@ -266,6 +266,32 @@ function cineFromFlat(o: Record<string, any>): CineLook | null {
   return validateCine({ ...base, ...defined }, CINE_BASE);
 }
 
+/** Obsidian Radar (Beta). There is no background scanning: Radar reads only while it is open. */
+export interface RadarCfg {
+  enabled: boolean;
+  /** The button on artist pages. */
+  entry: boolean;
+  /** Keeps the last answers on this computer. */
+  cache: boolean;
+  /** Loads details and more merchandise only when asked for. */
+  lazy: boolean;
+  /** The refresh button. */
+  refresh: boolean;
+  ttlMin: number;
+  external: boolean;
+  notifications: boolean;
+  region: "worldwide" | "nearby";
+}
+export const RADAR_TTLS = [5, 15, 30, 60, 180, 720] as const;
+export const DEFAULT_RADAR: RadarCfg = { enabled: true, entry: true, cache: true, lazy: true, refresh: true, ttlMin: 30, external: false, notifications: false, region: "worldwide" };
+export function validateRadar(raw: unknown): RadarCfg {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const b = (k: "enabled" | "entry" | "cache" | "lazy" | "refresh" | "external" | "notifications") => (typeof o[k] === "boolean" ? (o[k] as boolean) : DEFAULT_RADAR[k]);
+  const ttl = Number(o.ttlMin);
+  return { enabled: b("enabled"), entry: b("entry"), cache: b("cache"), lazy: b("lazy"), refresh: b("refresh"), external: b("external"), notifications: b("notifications"),
+    ttlMin: Number.isFinite(ttl) && ttl > 0 ? Math.round(Math.min(1440, Math.max(5, ttl))) : DEFAULT_RADAR.ttlMin, region: o.region === "nearby" ? "nearby" : "worldwide" };
+}
+
 export interface Pin { uri: string; name: string; subtitle: string; image: string }
 
 export interface Config {
@@ -403,6 +429,7 @@ export interface Config {
   themeFavourites: string[];
   themeRules: ThemeRule[];
   uiProfiles: Record<string, UiProfile>;
+  radar: RadarCfg;
   unknown: Record<string, unknown>;
 }
 
@@ -539,6 +566,7 @@ export const DEFAULT_CONFIG: Config = {
   themeFavourites: [],
   themeRules: [],
   uiProfiles: {},
+  radar: DEFAULT_RADAR,
   unknown: {},
 };
 
@@ -937,6 +965,7 @@ export function validateConfig(raw: unknown): Config {
     islands: validateIslands(s.islands),
     lib,
     video: validateVideo(s.video),
+    radar: validateRadar(s.radar),
     themeExtras: Object.fromEntries(Object.entries((s.themeExtras && typeof s.themeExtras === "object" ? s.themeExtras : {}) as Record<string, unknown>).filter(([k]) => k in customPresets).map(([k, v]) => [k, validateThemeExtra(v)])),
     themeFavourites: Array.isArray(s.themeFavourites) ? [...new Set(s.themeFavourites as unknown[])].filter((k): k is string => typeof k === "string" && names.includes(k)) : [],
     themeRules: validateRules(s.themeRules).filter((r) => !r.preset || names.includes(r.preset)),
@@ -952,6 +981,7 @@ export const CATEGORY_KEYS: Record<string, (keyof Config)[]> = {
   islands: ["islands", "panelGap", "borders"],
   topbar: ["topbar"],
   video: ["video"],
+  radar: ["radar"],
   palette: ["palettePreview"],
   typography: ["typography", "fontScale", "customFont", "fontEverywhere", "fontFamily", "fontCssUrl"],
   daynight: ["appearanceMode", "dayPreset", "nightPreset", "dayStartHour", "nightStartHour"],

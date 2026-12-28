@@ -9,8 +9,9 @@ import { fold } from "../pages/model.ts";
 import { deviceList } from "../playback/devices.ts";
 import type { IconName } from "../icons/map.ts";
 import { LOCALE_LABELS, SUPPORTED_LOCALES, t } from "../i18n/index.ts";
-import { BUILTIN_PRESETS, CATEGORY_KEYS, LIST_KINDS, PAGE_VIEWS, SEARCH_SECTIONS, TRACK_COLUMNS, DEFAULT_CONFIG, ENUMS, RELEASE_NAME, VERSION, resetCategory, resolvePreset, sanitizePresetName, validateConfig, validatePreset, type Config } from "../state/config.ts";
+import { BUILTIN_PRESETS, CATEGORY_KEYS, LIST_KINDS, PAGE_VIEWS, RADAR_TTLS, SEARCH_SECTIONS, TRACK_COLUMNS, DEFAULT_CONFIG, ENUMS, RELEASE_NAME, VERSION, resetCategory, resolvePreset, sanitizePresetName, validateConfig, validatePreset, type Config } from "../state/config.ts";
 import type { ConfigStore } from "../state/store.ts";
+import { RadarStore } from "../radar/store.ts";
 import type { SpotifyPlatform } from "../platform/spotify.ts";
 import type { HistoryService } from "../history/service.ts";
 import type { ThemeEngine } from "../design-system/theme.ts";
@@ -61,6 +62,7 @@ const SECTIONS: [string, string[]][] = [
   ["player", ["dock", "sleep", "shuffle", "audio"]],
   ["panel", ["center"]],
   ["video", ["video"]],
+  ["radar", ["radar"]],
   ["cinematic", ["cinematic"]],
   ["widgets", ["header", "home", "greeting"]],
   ["insights", ["history", "privacy"]],
@@ -85,6 +87,7 @@ const NAV: { id: string; icon: IconName; scope: SettingsScope; pages: string[] }
   { id: "library", icon: "library", scope: "obsidian", pages: ["library", "lists", "search"] },
   { id: "player", icon: "dock", scope: "obsidian", pages: ["player", "panel", "connect"] },
   { id: "media", icon: "video", scope: "obsidian", pages: ["video", "cinematic"] },
+  { id: "radar", icon: "radar", scope: "obsidian", pages: ["radar"] },
   { id: "widgets", icon: "homePage", scope: "obsidian", pages: ["widgets"] },
   { id: "insights", icon: "insights", scope: "obsidian", pages: ["insights"] },
   { id: "shortcuts", icon: "keyboard", scope: "obsidian", pages: ["shortcuts"] },
@@ -124,6 +127,20 @@ function greetingPreview(prefs: PersonalizationPrefs): HTMLElement {
     const now = new Date(2026, 0, 14, hours[p], 0, 0);
     return h("div", { className: "oh-pers-row" }, h("span", { className: "oh-pers-when" }, t(`home.period.${p}`)), h("span", { className: "oh-pers-text" }, buildGreeting({ now, prefs, spotifyName: prefs.displayName.trim(), picker })));
   }));
+}
+
+function radarRows(c: Config, store: ConfigStore, save: (p: Partial<Config>) => void): SettingRow[] {
+  const r = c.radar;
+  const set = (patch: Partial<Config["radar"]>) => save({ radar: { ...store.get().radar, ...patch } });
+  const toggle = (k: "enabled" | "entry" | "cache" | "lazy" | "refresh" | "external" | "notifications", desc?: string): SettingRow => ({
+    cat: "radar", label: t(`radar.set.${k}`), desc, render: () => Switch(r[k], t(`radar.set.${k}`), (v) => { set({ [k]: v }); if (k === "cache" && !v) new RadarStore(store.storage).clearCache(); }),
+  });
+  return [
+    toggle("enabled", t("radar.set.enabled_desc")), toggle("entry"), toggle("cache", t("radar.set.cache_desc")),
+    { cat: "radar", label: t("radar.set.ttl"), render: () => Select(String(r.ttlMin), [...new Set([...RADAR_TTLS, r.ttlMin])].sort((a, b) => a - b).map((n) => [String(n), t("radar.set.minutes", { n })] as [string, string]), t("radar.set.ttl"), (v) => set({ ttlMin: Number(v) })) },
+    toggle("lazy", t("radar.set.lazy_desc")), toggle("refresh"), toggle("external", t("radar.set.external_desc")), toggle("notifications", t("radar.set.notifications_desc")),
+    { cat: "radar", label: t("radar.set.region"), desc: t("radar.set.region_desc"), render: () => Select(r.region, [["worldwide", t("radar.worldwide")], ["nearby", t("radar.set.nearby")]], t("radar.set.region"), (v) => set({ region: v })) },
+  ];
 }
 
 /** Ids of the groups, for actions that open one of them. */
@@ -396,6 +413,7 @@ export function mountSettingsWorkspace(host: HTMLElement, deps: SettingsDeps): {
       { cat: "accessibility", label: t("s_focusRing"), render: () => Segmented(c.focusRing, [["normal", t("opt_standard")], ["high", t("opt_high")]], (v) => u({ focusRing: v })) },
       { cat: "accessibility", label: t("s_scrollbar"), render: () => Segmented(c.scrollbarStyle, [["thin", t("opt_thin")], ["minimal", t("opt_minimal")], ["native", t("opt_native")]], (v) => u({ scrollbarStyle: v })) },
       // Performance
+      ...radarRows(c, deps.store, u),
       { cat: "performance", label: t("s_perfMode"), desc: t("s_perfMode_desc"), render: () => Select(c.performanceMode, ENUMS.performanceMode.map((m) => [m, t(`opt_perf_${m}`)] as [Config["performanceMode"], string]), t("s_perfMode"), (v) => u({ performanceMode: v })) },
       { cat: "performance", label: t("s_profiling"), desc: t("s_profiling_desc"), render: () => Switch(c.profiling, t("s_profiling"), (v) => u({ profiling: v })) },
       // Language

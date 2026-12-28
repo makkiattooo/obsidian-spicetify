@@ -1,3 +1,4 @@
+import { radarStrings } from "../radar.ts";
 import type { TranslationDict } from "../types.ts";
 
 export const zhCN: TranslationDict = {
@@ -2704,4 +2705,6 @@ export const zhCN: TranslationDict = {
   "top.options": "按钮选项",
   "top.moveTo": "移至",
   "top.prioReset": "默认优先级",
+  // Obsidian Radar
+  ...radarStrings("zh-CN"),
 };

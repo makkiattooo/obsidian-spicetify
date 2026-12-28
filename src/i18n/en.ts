@@ -1,3 +1,4 @@
+import { radarStrings } from "./radar.ts";
 export const en: Record<string, string> = {
   // Brand & common
   app_name: "Obsidian",
@@ -2702,4 +2703,6 @@ export const en: Record<string, string> = {
   "top.options": "Button options",
   "top.moveTo": "Move to",
   "top.prioReset": "Default priority",
+  // Obsidian Radar
+  ...radarStrings("en-US"),
 };

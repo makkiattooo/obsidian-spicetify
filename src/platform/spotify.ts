@@ -1026,6 +1026,14 @@ export class SpotifyPlatform {
   route(): string {
     return String(S()?.Platform?.History?.location?.pathname ?? "");
   }
+  /** The query part of the address, "?…" or "". */
+  search(): string {
+    return String(S()?.Platform?.History?.location?.search ?? "");
+  }
+  /** Changes the address without a new history entry, so Back skips it. */
+  replacePath(path: string): void {
+    S()?.Platform?.History?.replace?.(path);
+  }
   uriToPath(uri: string): string | null {
     if (uri === "spotify:collection:tracks" || uri.endsWith(":collection")) return "/collection/tracks";
     const m = /^spotify:(artist|album|playlist|track|show|episode|user|genre|page|section):([^:]+)/.exec(uri);

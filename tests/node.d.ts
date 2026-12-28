@@ -11,7 +11,8 @@ declare module "node:assert/strict" {
     notEqual<T>(actual: T, expected: T, msg?: string): void;
     deepEqual<T>(actual: T, expected: T, msg?: string): void;
     doesNotThrow(fn: () => unknown, msg?: string): void;
-    rejects(fn: () => Promise<unknown>, msg?: string): Promise<void>;
+    rejects(fn: Promise<unknown> | (() => Promise<unknown>), expected?: string | ((e: any) => boolean)): Promise<void>;
+    match(actual: string, expected: RegExp, msg?: string): void;
   };
   export default assert;
 }

@@ -51,11 +51,31 @@
   };
   const library = Array.from({ length: EMPTY ? 0 : num("library", 300) }, (_, i) => entity(i));
 
+  // Radar: an upcoming release, concerts and merchandise in the shapes of a live client
+  const soon = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 19) + "Z";
+  const gig = (i) => ({ data: { uri: "spotify:concert:" + id("co", i), title: i === 2 ? "Harbour Festival" : ARTISTS[i % 8] + " live", festival: i === 2, startDateIsoString: soon(10 + i * 9), location: { city: ["Warsaw", "Berlin", "London"][i % 3], name: "Hall " + (i + 1), country: ["PL", "DE", "GB"][i % 3] }, artists: { items: [{ data: { profile: { name: ARTISTS[i % 8] } } }] } } });
+  const goods = (i) => ({ uri: "spotify:merch:" + i, nameV2: ["Tidal Memory Vinyl LP", "Signed CD", "Tour Hoodie", "Tote Bag"][i % 4] + " " + (i + 1), description: "Harness product. ".repeat(8), price: (15 + i * 5) + ",00 " + (i % 4 === 3 ? "EUR" : "USD"), url: "https://shop.spotify.com/p/" + i, image: { sources: [{ url: img(i), width: 640 }] } });
+  const rel = (i) => ({ uri: "spotify:album:" + id("al", i), name: ALBUMS[i % 5] + (i > 4 ? " (Deluxe)" : ""), type: i % 3 === 0 ? "SINGLE" : "ALBUM", date: { year: 2026 - i, month: 3, day: 4, precision: "DAY" }, tracks: { totalCount: 10 }, coverArt: { sources: [{ url: img(i), width: 300 }] } });
+  const pre = () => ({ uri: "spotify:prerelease:" + id("pr", 1), releaseDate: { isoString: soon(17), precision: "MINUTE" }, preReleaseContent: { name: "The Next Record", type: "ALBUM", uri: "spotify:album:" + id("al", 9), coverArt: { sources: [{ url: img(4), width: 640 }] }, tracks: { totalCount: 6, items: all.slice(0, 6).map((t, i) => ({ track: { uri: t.uri, name: t.name, trackNumber: i + 1, duration: { totalMilliseconds: t.duration.milliseconds }, playability: { playable: i < 2 } } })) } } });
+  const radarParts = (v) => EMPTY ? { goods: { concerts: { items: [] }, merch: { items: [] } }, discography: {} } : {
+    uri: v.uri, preRelease: pre(), goods: { concerts: { totalCount: 14, items: [0, 1, 2].map(gig) }, merch: { items: [0, 1, 2].map(goods) } },
+    discography: { latest: rel(0), albums: { totalCount: 8, items: Array.from({ length: 8 }, (_, i) => ({ releases: { items: [rel(i)] } })) } },
+    relatedContent: { relatedArtists: { items: [1, 2, 3].map((i) => ({ uri: artist(i).uri, profile: { name: artist(i).name } })) } },
+  };
+  const radarMock = (def, v) => {
+    if (def === "ArtistConcerts") return { data: { concerts: { concerts: { items: Array.from({ length: EMPTY ? 0 : 27 }, (_, i) => gig(i)) } }, ...(v.includeNearby ? { nearby: { concerts: { items: [gig(0)] }, locationName: "Warsaw" } } : {}) } };
+    if (def === "albumPreRelease") return { data: { lookup: [{ data: pre() }] } };
+    if (def === "queryAlbumMerch") return { data: { albumUnion: { merch: { items: [3, 4, 5].map(goods) } } } };
+    if (def === "queryArtistDiscographyAll") return { data: { artistUnion: { discography: { all: { totalCount: 12, items: Array.from({ length: 12 }, (_, i) => ({ releases: { items: [rel(i)] } })) } } } } };
+    if (def === "concert") return { data: { concert: { ...gig(0).data, uri: v.uri, offers: { items: [{ providerName: "Harness Tickets", url: "https://tickets.example/1", minPrice: 30, maxPrice: 60, currency: "EUR" }] } } } };
+    return null;
+  };
+
   const locHooks = new Set();
   const History = {
     location: { pathname: qs.get("route") ?? "/" },
     listen(f) { locHooks.add(f); return () => locHooks.delete(f); },
-    push(p) { History.location = { pathname: typeof p === "string" ? p : p.pathname }; for (const f of [...locHooks]) f(History.location); },
+    push(p) { const [pathname, q] = (typeof p === "string" ? p : p.pathname).split("?"); History.location = { pathname, search: q ? "?" + q : (p.search ?? "") }; for (const f of [...locHooks]) f(History.location); },
     goBack() {}, goForward() {},
   };
   const fireSong = () => { papi.emit("update", {}); player.emit("songchange", { data: S.Player.data }); };
@@ -90,15 +110,17 @@
       if (url.includes("new-releases")) return { albums: { items: Array.from({ length: EMPTY ? 0 : 12 }, (_, i) => ({ uri: "spotify:album:" + id("nr", i), name: ALBUMS[i % 5] + " " + i, artists: [artist(i)], images: [{ url: img(i % 9) }] })) } };
       return {};
     }) },
-    GraphQL: { Definitions: { queryArtistOverview: "queryArtistOverview", getTrack: "getTrack", getAlbum: "getAlbum", searchModalResults: "searchModalResults", queryWhatsNewFeed: "queryWhatsNewFeed" }, Request: (def, v) => answer("graphql", def + " " + (v.uri ?? v.searchTerm ?? ""), () => {
+    GraphQL: { Definitions: { queryArtistOverview: "queryArtistOverview", getTrack: "getTrack", getAlbum: "getAlbum", searchModalResults: "searchModalResults", queryWhatsNewFeed: "queryWhatsNewFeed" }, Request: (raw, v) => { const def = typeof raw === "string" ? raw : raw.name; return answer("graphql", def + " " + (v.uri ?? v.artistUri ?? v.searchTerm ?? ""), () => {
       const sources = [{ url: img(3), width: 320 }];
-      if (def === "queryArtistOverview") return { data: { artistUnion: { visuals: { avatarImage: { sources } }, stats: { monthlyListeners: 1234567, followers: 98765 }, profile: { verified: true, biography: { text: "Fixture biography used by the test harness. ".repeat(6) } } } } };
+      const radar = radarMock(def, v, sources);
+      if (radar) return radar;
+      if (def === "queryArtistOverview") return { data: { artistUnion: { ...radarParts(v, sources), visuals: { avatarImage: { sources } }, stats: { monthlyListeners: 1234567, followers: 98765, worldRank: 321, topCities: { items: ["Warsaw", "Berlin", "London"].map((c, i) => ({ city: c, country: "PL", numberOfListeners: 40000 - i * 9000 })) } }, profile: { name: ARTISTS[Number(/ar(\d{4})/.exec(v.uri)?.[1] ?? 0) % 8], pinnedItem: { title: "Pick of " + v.uri.slice(-4), subtitle: "Playlist", itemV2: { data: { uri: library[0]?.uri ?? "spotify:playlist:x" } } }, externalLinks: { items: [{ name: "instagram", url: "https://instagram.com/harness" }] }, verified: true, biography: { text: "Fixture biography used by the test harness. ".repeat(6) } } } } };
       const ent = (x) => ({ data: { uri: x.uri, name: x.name, profile: { name: x.name }, artists: { items: (x.artists ?? []).map((a) => ({ profile: { name: a.name } })) }, coverArt: { sources: [{ url: img(2), width: 300 }] } } });
       if (def === "searchModalResults") { const m = (l) => ({ items: l.filter((x) => x.name.toLowerCase().includes(v.searchTerm)).slice(0, 5).map(ent) }), kind = (k) => m(library.filter((x) => x.type === k)); return { data: { searchV2: { topResultsV2: { itemsV2: [] }, tracksV2: { items: m(all).items.map((item) => ({ item })) }, albumsV2: kind("album"), artists: kind("artist"), playlists: kind("playlist") } } }; }
       if (def === "queryWhatsNewFeed") return { data: { whatsNewFeedItems: { items: Array.from({ length: EMPTY ? 0 : 12 }, (_, i) => ({ content: ent({ uri: "spotify:album:" + id("nr", i), name: ALBUMS[i % 5] + " " + i, artists: [artist(i)] }) })) } } };
       if (def === "getTrack") return { data: { trackUnion: { albumOfTrack: { coverArt: { sources } } } } };
       return { data: { albumUnion: { coverArt: { sources }, type: "ALBUM", date: { year: 2024 }, tracksV2: { totalCount: 2, items: [{ track: { duration: { totalMilliseconds: 200000 } } }, { track: { duration: { totalMilliseconds: 210000 } } }] } } } };
-    }) },
+    }); } },
     Platform: {
       version: "mock", History, Session: { locale: "en" }, UserAPI: { _user: { uri: "spotify:user:harness" }, getUser: async () => ({ displayName: "Tester" }) },
       PlayerAPI: { _events: papi, _state: {}, async play(...a) { cmd("PlayerAPI.play", ...a); const i = all.findIndex((t) => t.uri === (a[2]?.skipTo?.uri ?? a[0]?.uri)); if (i >= 0) go(i); }, async seekTo(ms) { cmd("seekTo", ms); setPos(ms); }, async getQueue() { return { current: cur(), queued: [], nextUp: state.queue }; }, async clearQueue() { cmd("clearQueue"); state.queue = []; papi.emit("queue_update", {}); }, async reorderQueue(...a) { cmd("reorderQueue", ...a); } },

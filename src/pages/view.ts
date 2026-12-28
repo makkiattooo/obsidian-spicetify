@@ -19,6 +19,8 @@ import { mountSearch } from "./search.ts";
 import { mountBrowse } from "./browse.ts";
 import { mountProfile } from "./profile.ts";
 import { mountShow } from "./show.ts";
+import { mountRadar } from "../radar/ui/view.ts";
+import { watchNativeArtist } from "../radar/entry.ts";
 import type { ClientServices } from "../platform/client.ts";
 
 export interface PageDeps { platform: SpotifyPlatform; store: ConfigStore; history: HistoryService; client: ClientServices; openSettings: (category?: string) => void; openInsights: () => void }
@@ -32,7 +34,7 @@ export interface PageContext extends PageDeps {
   /** Call once the first content is in place, so the old scroll position can be restored. */
   ready: () => void;
 }
-export interface Target { view: PageView; uri: string }
+export interface Target { view: PageView | "radar"; uri: string }
 
 export function resolve(path: string): Target | null {
   const p = path.split("?")[0].split("/").filter(Boolean);
@@ -58,6 +60,7 @@ export class PageHost {
   /** Pages that failed since the last reload are left to Spotify, instead of failing again on every visit. */
   private failed = new Set<string>();
   private offline = false;
+  private native: (() => void) | null = null;
   private deps: PageDeps;
 
   constructor(deps: PageDeps) { this.deps = deps; }
@@ -65,14 +68,27 @@ export class PageHost {
   init(): void {
     this.scope.add(this.deps.platform.events.on("route", () => this.sync()));
     this.scope.add(this.deps.platform.events.on("online", (up) => { if (up) { this.failed.clear(); this.sync(this.offline); } }));
-    this.scope.add(this.deps.store.events.on("change", ({ keys }) => { if (keys.includes("pageViews") || keys.includes("language")) this.sync(keys.includes("language")); }));
+    this.scope.add(this.deps.store.events.on("change", ({ keys }) => { if (keys.includes("pageViews") || keys.includes("language") || keys.includes("radar")) this.sync(keys.includes("language") || (keys.includes("radar") && this.page?.target.view === "artist")); }));
     this.sync();
   }
 
+  /** The route's page, or Radar over an artist: `/artist/<id>?radar`. Radar does not depend on Obsidian's artist page. */
+  private target(): { target: Target; on: boolean } | null {
+    const target: Target | null = resolve(this.deps.platform.route());
+    if (!target) return null;
+    const cfg = this.deps.store.get();
+    if (target.view === "artist" && cfg.radar.enabled && new URLSearchParams(this.deps.platform.search()).has("radar")) return { target: { view: "radar", uri: target.uri }, on: true };
+    return { target, on: cfg.pageViews[target.view as PageView] && !this.failed.has(target.uri) };
+  }
+
   sync(force = false): void {
-    const target = resolve(this.deps.platform.route());
-    const on = !!target && this.deps.store.get().pageViews[target.view] && !this.failed.has(target.uri);
-    if (on && !force && this.page?.target.uri === target!.uri && this.page.root.isConnected) return;
+    const found = this.target(), target = found?.target ?? null, on = found?.on === true;
+    // Spotify's own artist page gets the Radar button when Obsidian's is not drawn
+    this.native?.();
+    this.native = null;
+    const cfg = this.deps.store.get();
+    if (!on && target?.view === "artist" && cfg.radar.enabled && cfg.radar.entry) this.native = watchNativeArtist(this.deps.platform, target.uri);
+    if (on && !force && this.page?.target.uri === target!.uri && this.page.target.view === target!.view && this.page.root.isConnected) return;
     // the next query of a search keeps its page, so the results change without a flash
     if (on && !force && this.page?.update && this.page.target.view === target!.view && this.page.root.isConnected && this.page.update(target!)) { this.page.target = target!; return; }
     this.close();
@@ -97,11 +113,12 @@ export class PageHost {
         this.failed.add(target.uri);
         this.close();
       },
-      ready: () => { const y = this.positions.get(target.uri); if (y && !scope.isDisposed) root.scrollTop = y; },
+      ready: () => { const y = this.positions.get(`${target.view}:${target.uri}`); if (y && !scope.isDisposed) root.scrollTop = y; },
     };
     scope.timeout(() => { if (navigator.onLine === false && root.querySelector(".ob-page-wait")) this.waitForNetwork(page); }, 1500);
     try {
-      if (target.view === "search") page.update = mountSearch(ctx);
+      if (target.view === "radar") mountRadar(ctx);
+      else if (target.view === "search") page.update = mountSearch(ctx);
       else (target.view === "browse" ? mountBrowse : target.view === "profile" ? mountProfile : target.view === "show" ? mountShow : target.view === "artist" ? mountArtist : mountCollection)(ctx);
     } catch (e) { ctx.giveUp(e); }
   }
@@ -119,17 +136,18 @@ export class PageHost {
     document.documentElement.removeAttribute("data-ob-page");
     if (!p) return;
     this.page = null;
-    this.positions.delete(p.target.uri);
-    if (p.root.scrollTop > 0) this.positions.set(p.target.uri, p.root.scrollTop);
+    const key = `${p.target.view}:${p.target.uri}`;
+    this.positions.delete(key);
+    if (p.root.scrollTop > 0) this.positions.set(key, p.root.scrollTop);
     if (this.positions.size > 40) this.positions.delete(this.positions.keys().next().value!);
     p.scope.dispose();
     p.root.remove();
   }
 
-  dispose(): void { this.close(); this.scope.dispose(); }
+  dispose(): void { this.native?.(); this.close(); this.scope.dispose(); }
 }
 
-function skeleton(view: PageView): HTMLElement {
+function skeleton(view: Target["view"]): HTMLElement {
   if (view === "search" || view === "browse") return h("div", { class: "ob-page-wait", "aria-busy": "true" }, h("span", { class: "ob-sk", style: "width:260px;height:34px;margin:12px 0 28px" }), h("div", { class: "ob-egrid" }, ...Array.from({ length: 12 }, () => h("span", { class: "ob-sk ob-sk-card" }))));
   return h("div", { class: "ob-page-wait", "aria-busy": "true" }, h("div", { class: "ob-hero" }, h("span", { class: "ob-hero-art ob-sk" }), h("div", { class: "ob-hero-txt" }, h("span", { class: "ob-sk", style: "width:120px;height:14px" }), h("span", { class: "ob-sk", style: "width:min(60%,420px);height:52px" }), h("span", { class: "ob-sk", style: "width:220px;height:14px" }))),
     ...Array.from({ length: 8 }, () => h("span", { class: "ob-sk ob-sk-row" })));
